@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -10,7 +9,7 @@ import pytest
 from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.exceptions import NonZeroResponse
 from custom_components.glinet_router.api.modules.modem import ModemModule
-from custom_components.glinet_router.const import CONF_PARALLEL_REQUESTS, FEATURE_CELLULAR
+from custom_components.glinet_router.const import FEATURE_CELLULAR
 from custom_components.glinet_router.diagnostics import async_get_config_entry_diagnostics
 from custom_components.glinet_router.entities.sensor_descriptions import (
     HUB_SENSORS,
@@ -32,7 +31,6 @@ def values(hub):
 def make_hub(firmware="4.7.19"):
     hub = GLinetHub.__new__(GLinetHub)
     hub._sw_version = firmware
-    hub._settings = {}
     hub._cached_modem_info = None
     hub._api = SimpleNamespace(
         modem=SimpleNamespace(
@@ -171,54 +169,6 @@ async def test_malformed_router_modem_payloads_do_not_abort_the_update(malformed
     assert list(hub._modems) == ["2-1"]
     assert values(hub) == ("28", "ABCDEF")
     assert hub.fetch_traffic_config.await_count == 1
-
-
-async def test_serving_cell_is_read_once_per_distinct_bus():
-    hub = make_hub()
-    hub.router_api.modem.get_info.return_value = {
-        "modems": [{"bus": "2-1", "slot": 1}, {"bus": "2-1", "slot": 2}, {"bus": "3-1"}]
-    }
-    hub.router_api.modem.get_status.return_value = {"modems": []}
-
-    await hub.fetch_cellular_status()
-
-    # One RPC per distinct bus (2-1 and 3-1), not one per modem record.
-    assert hub.router_api.modem.get_serving_cell.await_count == 2
-    assert [c.args[0] for c in hub.router_api.modem.get_serving_cell.await_args_list] == [
-        "2-1",
-        "3-1",
-    ]
-    assert [m["cell_info"] for m in hub._cellular_status["modems"]] == [
-        deepcopy(CELL),
-        deepcopy(CELL),
-        deepcopy(CELL),
-    ]
-
-
-@pytest.mark.parametrize("parallel", [False, True], ids=["sequential", "parallel"])
-async def test_serving_cell_queries_respect_the_parallel_requests_setting(parallel):
-    hub = make_hub()
-    hub._settings = {CONF_PARALLEL_REQUESTS: parallel}
-    hub.router_api.modem.get_info.return_value = {"modems": [{"bus": "2-1"}, {"bus": "3-1"}]}
-    hub.router_api.modem.get_status.return_value = {"modems": []}
-
-    in_flight = 0
-    peak = 0
-
-    async def slow(bus):
-        nonlocal in_flight, peak
-        in_flight += 1
-        peak = max(peak, in_flight)
-        await asyncio.sleep(0)
-        in_flight -= 1
-        return {"band": 28, "id": bus}
-
-    hub.router_api.modem.get_serving_cell.side_effect = slow
-
-    await hub.fetch_cellular_status()
-
-    assert peak == (2 if parallel else 1)
-    assert hub.router_api.modem.get_serving_cell.await_count == 2
 
 
 @pytest.mark.parametrize("malformed", [None, "1-1", 7, []])

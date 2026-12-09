@@ -1529,7 +1529,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._modems = {_modem_key(modem): modem for modem in modems}
 
         if not self.is_firmware_4_9_or_above:
-            await self._refresh_serving_cells(modems)
+            for modem in modems:
+                bus = modem["bus"]  # guaranteed by _merge_modem_lists
+                modem["cell_info"] = await self._invoke_optional_api(
+                    lambda bus=bus: self.router_api.modem.get_serving_cell(bus)
+                ) or modem.get("cell_info", {})
 
         if self.is_firmware_4_9_or_above and self._modems:
             await self._apply_49_sim_config_to_modems(self._modems)
@@ -1544,33 +1548,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
         }
 
         await self.fetch_traffic_config()
-
-    async def _refresh_serving_cells(self, modems: list[dict[str, Any]]) -> None:
-        """Refresh cell_info for pre-4.9 modems, one bus per distinct modem."""
-        buses: list[str] = []
-        seen: set[str] = set()
-        for modem in modems:
-            bus = str(modem["bus"])  # guaranteed by _merge_modem_lists
-            if bus not in seen:
-                seen.add(bus)
-                buses.append(bus)
-        if not buses:
-            return
-
-        async def fetch(bus: str) -> dict[str, Any] | None:
-            return await self._invoke_optional_api(
-                lambda bus=bus: self.router_api.modem.get_serving_cell(bus)
-            )
-
-        if self.parallel_requests:
-            responses = await asyncio.gather(*(fetch(bus) for bus in buses))
-        else:
-            responses = [await fetch(bus) for bus in buses]
-
-        by_bus = dict(zip(buses, responses, strict=True))
-        for modem in modems:
-            bus = str(modem["bus"])
-            modem["cell_info"] = by_bus.get(bus) or modem.get("cell_info", {})
 
     async def fetch_traffic_config(self) -> None:
         bus = self._traffic_config_bus()
