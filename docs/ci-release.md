@@ -94,6 +94,32 @@ with `asyncio.run` — as a first-result hook it also short-circuits
 the default test runner, and every test silently reports as
 passing without ever executing.
 
+## Dependency updates
+
+Dependabot opens pip and GitHub Actions PRs against `development`
+(see [`.github/dependabot.yml`](../.github/dependabot.yml)).
+
+`pytest-homeassistant-custom-component` pins **exact** versions of
+`homeassistant`, `pytest` and `pytest-asyncio`:
+
+| Package | Pinned to |
+| --- | --- |
+| `homeassistant` | `==2026.10.4` |
+| `pytest` | `==9.0.3` |
+| `pytest-asyncio` | `==1.4.0` |
+
+None of the three is declared directly in `pyproject.toml`; they all
+arrive transitively through `pytest-homeassistant-custom-component`.
+Declaring any of them again with a looser range only produces a
+version Dependabot wants to bump that the resolver then rejects, so
+install fails with `ResolutionImpossible` before the test step runs.
+Because both the `qualor` and `Test and lint` jobs start with
+`pip install -e ".[test]"`, such a bump fails **both** checks.
+
+To move to a newer Home Assistant (or `pytest-asyncio`), wait for a
+`pytest-homeassistant-custom-component` release that pins the target
+versions, then bump that single package.
+
 ## Related Pages
 
 - [Developer Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/developer-reference) — Contributing, tooling, and project structure.

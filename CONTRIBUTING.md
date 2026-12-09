@@ -310,8 +310,13 @@ README's [Feature Matrix](README.md#features).
 - The only hard runtime dependency is `aiohttp`, which is shipped with
   Home Assistant. Please justify any new dependency in the PR
   description.
-- Dev / test dependencies (pytest, pytest-asyncio, ruff, etc.) are
-  fine and live in `pyproject.toml` under `[project.optional-dependencies]`.
+- Dev / test dependencies (pytest, ruff, etc.) are fine and live in
+  `pyproject.toml` under `[project.optional-dependencies]`.
+- Do **not** re-declare `homeassistant`, `pytest` or `pytest-asyncio`.
+  `pytest-homeassistant-custom-component` already pins all three to
+  exact versions (`==`), so a second, looser declaration can never win
+  and only breaks dependency resolution when Dependabot tries to bump
+  it. Let that package own them.
 
 ---
 
