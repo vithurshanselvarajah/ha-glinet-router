@@ -12,8 +12,7 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
     `modem/get_info`). The APN, signal metrics, and the cellular WAN IP
     all come from that single response. The legacy **overall signal
     strength**, **RSSI** and **network** sensors are still registered on
-    4.7.x and 4.8.x because those firmwares still report the underlying
-    values.
+    4.8 because the firmware still reports the underlying values.
   - **Firmware 4.9+** uses the newer per-slot modem API. Several changes:
     - The 4.9 firmware dropped the legacy **overall signal strength**
       and **RSSI** readings — the corresponding Home Assistant sensors
@@ -42,7 +41,7 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 
 ### Sensors
 
-| Entity | Description | 4.7.x / 4.8 source | 4.9+ source |
+| Entity | Description | 4.8 source | 4.9+ source |
 | --- | --- | --- | --- |
 | **Cellular WAN IPv4** | The IP address assigned to the cellular internet interface. Hidden when cellular internet is unavailable. | `modem.get_status` → `modems[].network.ipv4.ip` | Bodyless `modem/get_network_info` → `networks[].ipv4.ip` (per active SIM slot). |
 | **Cellular WAN IPv6** | The IPv6 address assigned to the cellular internet interface. Hidden when cellular internet is unavailable. | `modem.get_status` → `modems[].network.ipv6.ip` | Bodyless `modem/get_network_info` → `networks[].ipv6.ip`. |
@@ -52,26 +51,25 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 | **Cellular RSRP** | Reference Signal Received Power in dBm. | `modem.get_status` → `modems[].simcard.signal.rsrp` | `modem.get_status` → `modems[].simcard.signal.rsrp`. |
 | **Cellular RSRQ** | Reference Signal Received Quality in dB. | `modem.get_status` → `modems[].simcard.signal.rsrq` | `modem.get_status` → `modems[].simcard.signal.rsrq`. |
 | **Cellular SINR** | Signal-to-Interference-plus-Noise Ratio in dB. | `modem.get_status` → `modems[].simcard.signal.sinr` | `modem.get_status` → `modems[].simcard.signal.sinr`. |
-| **Cellular signal** | Overall signal strength in dBm. **Firmware 4.7.x / 4.8 only.** | `modem.get_status` → `modems[].simcard.signal.rssi` | Not registered — the 4.9 firmware no longer reports it. |
-| **Cellular RSSI** | Received Signal Strength Indicator in dBm. **Firmware 4.7.x / 4.8 only.** | `modem.get_status` → `modems[].simcard.signal.rssi` | Not registered — the 4.9 firmware no longer reports it. |
-| **Cellular network** | Network operator / service type. **Firmware 4.7.x / 4.8 only.** | `modem.get_status` → `modems[].simcard.carrier` | Not registered — it duplicated `Cellular band`. |
+| **Cellular signal** | Overall signal strength in dBm. **Firmware 4.8 only.** | `modem.get_status` → `modems[].simcard.signal.rssi` | Not registered — the 4.9 firmware no longer reports it. |
+| **Cellular RSSI** | Received Signal Strength Indicator in dBm. **Firmware 4.8 only.** | `modem.get_status` → `modems[].simcard.signal.rssi` | Not registered — the 4.9 firmware no longer reports it. |
+| **Cellular network** | Network operator / service type. **Firmware 4.8 only.** | `modem.get_status` → `modems[].simcard.carrier` | Not registered — it duplicated `Cellular band`. |
 
-> **Firmware 4.9+ only**: `Cellular signal`, `Cellular RSSI`, and `Cellular network` are no longer registered. The 4.9 firmware no longer surfaces the underlying values for the first two, and `Cellular network` duplicated `Cellular band`. The `Cellular band` sensor above is the canonical replacement. On firmware 4.7.x and 4.8 these three sensors remain available, because those firmwares still report the values they read.
+> **Firmware 4.9+ only**: `Cellular signal`, `Cellular RSSI`, and `Cellular network` are no longer registered. The 4.9 firmware no longer surfaces the underlying values for the first two, and `Cellular network` duplicated `Cellular band`. The `Cellular band` sensor above is the canonical replacement. On firmware 4.8 these three sensors remain available, because that firmware still reports the values they read.
 
-Band and cell ID are refreshed together. On firmware 4.7.x and 4.8 the
-integration issues one extra read-only `get_cells_info` call per modem bus per
-update; 4.9+ reuses its existing `cell_info`. Only `type: servingcell` is
-selected, never a neighbour. Missing or unsupported cell data leaves the cell
-ID unknown; an existing status band is retained when available. No AT commands
-or modem settings are used. Both sensors use normal HA history, so cell changes
-are recorded even while the band stays the same. Cell IDs are redacted from
-downloaded diagnostics.
+Band and cell ID are refreshed together. Firmware before 4.9 requires one extra
+read-only `get_cells_info` call per modem bus per update; 4.9+ reuses its existing
+`cell_info`. Only `type: servingcell` is selected, never a neighbour. Missing or
+unsupported cell data leaves the cell ID unknown; an existing status band is
+retained when available. No AT commands or modem settings are used. Both sensors
+use normal HA history, so cell changes are recorded even while the band stays
+the same. Cell IDs are redacted from downloaded diagnostics.
 
 ### Per-SIM Traffic & Data Limit Sensors
 
 A `CellularTrafficSensor` triplet is created for **every SIM slot the router actually reports** (i.e. slots whose `traffic_total` is non-zero). Each triplet is a `(slot, sim_type)` keyed bundle of three diagnostics:
 
-| Entity | Description | 4.7.x / 4.8 source | 4.9+ source |
+| Entity | Description | 4.8 source | 4.9+ source |
 | --- | --- | --- | --- |
 | **`Cellular SIM {slot} traffic total`** | Cumulative bytes consumed by this SIM since the last reset. `TOTAL_INCREASING` state class so Home Assistant can compute deltas / dashboard statistics. | `modem/get_traffic_config` → `sim{slot}_traffic_total` | `modem/get_traffic_config` → `traffic[slot].traffic_total` |
 | **`Cellular SIM {slot} days until reset`** | Whole-day countdown to the data limit's next reset. `None` when the limit is disabled or the period is unsupported. | `modem/get_traffic_config` → `sim{slot}_limit.{reset_period,day,hour,month}` | `modem/get_traffic_config` → `limit[slot].{reset_period,day,hour,month}` |
@@ -93,7 +91,7 @@ The `data limit` sensor carries the following diagnostic attributes for automati
 
 A `WanStatusSensor` is created for every interface in the `kmwan/get_status` response that you monitor (see the **Wan Status Monitors** option in the integration configuration).
 
-On firmware 4.7.x and 4.8 there is a single `Cellular status` sensor backed by the `modem_0001` interface.
+On firmware 4.8 there is a single `Cellular status` sensor backed by the `modem_0001` interface.
 
 On firmware 4.9 there are additional per-slot sensors:
 - `Cellular status` — backed by `modem_0001` (the aggregate). The integration resolves this to the active per-slot interface (`modem_0001_s1` or `modem_0001_s2`) so the sensor correctly shows Up when the cellular link is up.
@@ -101,7 +99,7 @@ On firmware 4.9 there are additional per-slot sensors:
 - `Cellular SIM 2 status` — backed by `modem_0001_s2`.
 
 The `Cellular status` sensor's `extra_state_attributes` include:
-- `interface` — the actual interface name the sensor read from (e.g. `modem_0001_s1` on 4.9+, `modem_0001` on 4.7.x / 4.8).
+- `interface` — the actual interface name the sensor read from (e.g. `modem_0001_s1` on 4.9+, `modem_0001` on 4.8).
 - `interface_name` — the display label (e.g. `Cellular SIM 1`).
 - `requested_interface` — the original interface name the sensor was registered with (always `modem_0001` for the cellular status sensor).
 - `ipv4_status` / `ipv6_status` — the human-readable Up/Down/Unknown per protocol.
@@ -120,7 +118,7 @@ Each `fetch_cellular_status` refresh issues the following JSON-RPC calls (4.9 fi
 | 3 | `modem/get_network_status` | `{}` (bodyless) | Aggregated dial / status info for every active network. |
 | 4 | `modem/get_network_info` | `{}` (bodyless) | Per-slot IPv4/IPv6 lease + cell-info (band, RSRP, RSRQ, SINR, mode). |
 | 5 | `modem/get_sim_config` (per bus) | `{"bus": "0001:01:00.0"}` | ICCID-keyed SIM records carrying the APN. One call per distinct modem bus. |
-| 6 | `modem/get_traffic_config` (per bus) | `{"bus": "<discovered>"}` | Per-SIM cumulative traffic and (optional) data-limit configuration. Drives the per-SIM traffic / days-until-reset / data-limit sensors. The bus is read off the discovered modem record: the full PCI bus (e.g. `0001:01:00.0`) on 4.7.x / 4.8, or the short bus extracted from the per-slot interface name (e.g. `0001` for `modem_0001_s1` / `modem_0001_s2`) on 4.9+. |
+| 6 | `modem/get_traffic_config` (per bus) | `{"bus": "<discovered>"}` | Per-SIM cumulative traffic and (optional) data-limit configuration. Drives the per-SIM traffic / days-until-reset / data-limit sensors. The bus is read off the discovered modem record: the full PCI bus (e.g. `0001:01:00.0`) on 4.8, or the short bus extracted from the per-slot interface name (e.g. `0001` for `modem_0001_s1` / `modem_0001_s2`) on 4.9+. |
 
 Steps 3 and 4 use the bodyless form on 4.9 — the response carries a `networks` array with one entry per active slot, indexed by `(bus, slot)`. The integration tries every bus alias for each target so the short logical bus (`0001`) and the full PCI bus (`0001:01:00.0`) both resolve to the same modem record.
 
@@ -128,11 +126,11 @@ If the bodyless call returns no entries for a target, the integration falls back
 
 ---
 
-## Migration Notes (pre-4.9 → 4.9+)
+## Migration Notes (4.8 → 4.9+)
 
-When upgrading from firmware 4.7.x or 4.8 to 4.9, the following entity-registry changes happen automatically on the next Home Assistant reload:
+When upgrading from firmware 4.8 to 4.9, the following entity-registry changes happen automatically on the next Home Assistant reload:
 
-- **`Cellular signal`**, **`Cellular RSSI`**, **`Cellular network`** — removed from the entity registry on firmware 4.9+. These sensors are no longer registered there, and any existing entities from a prior 4.7.x / 4.8 install are cleaned up by the hub's `async_initialize_hub` pass. On firmware 4.7.x and 4.8 they stay registered and keep working, because those firmwares still report the underlying values.
+- **`Cellular signal`**, **`Cellular RSSI`**, **`Cellular network`** — removed from the entity registry on firmware 4.9+. These sensors are no longer registered there, and any existing entities from a prior 4.8 install are cleaned up by the hub's `async_initialize_hub` pass. On firmware 4.8 they stay registered and keep working, because that firmware still reports the underlying values.
 - **`Cellular status`** — the unique_id is unchanged (`glinet_sensor/<device_mac>/wan_status_modem_0001`), so the existing entity keeps its history. On 4.9+ the sensor now resolves to the active per-slot interface and reports the real Up/Down state.
 - **`Cellular WAN IPv4` / `Cellular WAN IPv6`** — the unique_ids are unchanged, and the IP values are now sourced from the bodyless `modem/get_network_info` call.
 - **`Cellular APN`** — the unique_id is unchanged, and the APN is now sourced from `modem/get_sim_config` on 4.9+.

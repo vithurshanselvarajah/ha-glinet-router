@@ -1,8 +1,8 @@
 # Modem API Coverage
 
 This page summarizes the GL.iNet SDK 4.0 modem API behavior used by the integration.
-The integration supports both the pre-4.9 aggregate modem API (firmware 4.7.x / 4.8)
-and the firmware 4.9+ per-slot modem API.
+The integration supports both the firmware 4.8 aggregate modem API and the firmware
+4.9+ per-slot modem API.
 
 The modem API uses the same JSON-RPC `/rpc` structure as the rest of the router API:
 
@@ -25,7 +25,7 @@ The modem API uses the same JSON-RPC `/rpc` structure as the rest of the router 
 | `modem/get_status` | Lists modem status, current SIM, SIM registration, carrier, signal, network state, IP data, traffic counters, unread SMS count. |
 | `modem/get_cells_info` | Takes the discovered `bus`; the `get_serving_cell` wrapper selects the `servingcell` entry from `cells`. The hub stores it as `cell_info` for the band and cell-ID sensors. Errors use the existing optional-API handling. No extra request on 4.9+. |
 | `modem/get_sms_list` | Lists SMS messages with identifier, phone number, text, and timestamp. |
-| `modem/get_traffic_config` | Reads the per-SIM cumulative traffic counters and (optional) data-limit configuration. The 4.7.x / 4.8 response uses flat keys: `sim{slot}_traffic_total` and `sim{slot}_limit` (`enable`, `threshold`, `unit`, `reset_period`, `day`, `hour`, `month`). |
+| `modem/get_traffic_config` | Reads the per-SIM cumulative traffic counters and (optional) data-limit configuration. The 4.8 response uses flat keys: `sim{slot}_traffic_total` and `sim{slot}_limit` (`enable`, `threshold`, `unit`, `reset_period`, `day`, `hour`, `month`). |
 
 ### Firmware 4.9+
 
@@ -156,8 +156,8 @@ exposes `default_bus` for compatibility and also includes `default_slot` when av
 
 ## Firmware Compatibility Notes
 
-- Firmware 4.7.x / 4.8.x keep using the original aggregate endpoints and send the
-  same SMS payloads as before.
+- Firmware 4.8.x keeps using the original aggregate endpoints and sends the same SMS
+  payloads as before.
 - Firmware 4.9+ uses the new per-slot read endpoints and normalized output. Existing
   cellular sensors continue to read signal, network type, and IP data from the same
   Home Assistant attributes.
