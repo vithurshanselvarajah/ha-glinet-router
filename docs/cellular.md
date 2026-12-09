@@ -1,6 +1,6 @@
 # Cellular (Optional Feature)
 
-The **Cellular** feature enables signal and network monitoring for GL.iNet routers equipped with internal or USB cellular modems.
+The **Cellular** feature enables useful signal and network monitoring for GL.iNet routers equipped with internal or USB cellular modems.
 
 ## Setup Configuration
 
