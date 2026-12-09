@@ -3,7 +3,8 @@ API_PATH = "/rpc"
 INTEGRATION_NAME = "GL.iNet Router"
 DEFAULT_URL = "http://192.168.8.1"
 DEFAULT_USERNAME = "root"
-DEFAULT_PASSWORD = "ChangeMe!"
+# Factory default on GL.iNet routers, surfaced as the config-flow placeholder.
+DEFAULT_PASSWORD = "ChangeMe!"  # noqa: S105
 CONF_TITLE = "title"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_ENABLED_FEATURES = "enabled_features"
@@ -118,7 +119,7 @@ ATTR_RECIPIENT = "recipient"
 ATTR_TEXT = "text"
 
 ATTR_SSID = "ssid"
-ATTR_PASSWORD = "password"
+ATTR_PASSWORD = "password"  # noqa: S105 - attribute name, not a secret
 ATTR_REMEMBER = "remember"
 ATTR_BSSID = "bssid"
 ATTR_ALL_BAND = "all_band"
@@ -137,7 +138,7 @@ ATTR_TEMP_HIGH_ENABLED = "temp_high_enabled"
 ATTR_TEMP_LOW = "temp_low"
 ATTR_TEMP_LOW_ENABLED = "temp_low_enabled"
 ATTR_MAIN = "main"
-ATTR_WIFI_PASSWORD = "wifi_password"
+ATTR_WIFI_PASSWORD = "wifi_password"  # noqa: S105 - attribute name, not a secret
 ATTR_WIFI_2G = "wifi_2g"
 ATTR_WIFI_5G = "wifi_5g"
 ATTR_LAN = "lan"
