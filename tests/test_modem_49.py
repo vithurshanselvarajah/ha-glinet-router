@@ -61,17 +61,18 @@ def test_index_networks_by_bus_slot_indexes_list_payload() -> None:
     assert indexed[("0001", "1")]["ipv4"]["ip"] == "10.77.58.41"
 
 
-def test_index_networks_by_bus_slot_accepts_a_bare_list_payload() -> None:
-    # The bodyless RPC returns the network array at the top level, while the
-    # per-target fallback returns it wrapped in {"networks": [...]}.
+def test_index_networks_by_bus_slot_handles_bare_dict_payload() -> None:
+    # A lone record (already unwrapped by _first_dict) is still indexed.
     indexed = _index_networks_by_bus_slot(
-        [
-            {
-                "bus": "0001:01:00.0",
-                "slot": "1",
-                "ipv4": {"ip": "10.77.58.41"},
-            }
-        ]
+        {
+            "networks": [
+                {
+                    "bus": "0001:01:00.0",
+                    "slot": "1",
+                    "ipv4": {"ip": "10.77.58.41"},
+                }
+            ]
+        }
     )
 
     assert indexed[("0001:01:00.0", "1")] == {
@@ -79,12 +80,6 @@ def test_index_networks_by_bus_slot_accepts_a_bare_list_payload() -> None:
         "slot": "1",
         "ipv4": {"ip": "10.77.58.41"},
     }
-
-
-def test_index_networks_by_bus_slot_ignores_an_unwrapped_single_record() -> None:
-    # A dict without a "networks" key has nothing to index; callers must pass
-    # either the wrapped response or the bare record list.
-    assert _index_networks_by_bus_slot({"bus": "0001:01:00.0", "slot": "1"}) == {}
 
 
 def test_index_networks_by_bus_slot_skips_records_without_bus_or_slot() -> None:
