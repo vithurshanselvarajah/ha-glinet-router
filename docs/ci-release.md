@@ -116,6 +116,11 @@ install fails with `ResolutionImpossible` before the test step runs.
 Because both the `qualor` and `Test and lint` jobs start with
 `pip install -e ".[test]"`, such a bump fails **both** checks.
 
+For the same reason there is no separate `pytest` declaration — the
+`test` extra lists only `pytest-cov` and
+`pytest-homeassistant-custom-component`. `aioresponses` was removed:
+nothing imported it.
+
 To move to a newer Home Assistant (or `pytest-asyncio`), wait for a
 `pytest-homeassistant-custom-component` release that pins the target
 versions, then bump that single package.
