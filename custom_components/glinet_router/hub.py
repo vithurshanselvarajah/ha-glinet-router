@@ -1527,6 +1527,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
             dict(info_response or {}).get("modems", []),
             dict(status_response or {}).get("modems", []),
         )
+        if not self.is_firmware_4_9_or_above:
+            for modem in modems:
+                modem["cell_info"] = await self._invoke_optional_api(
+                    lambda bus=modem["bus"]: self.router_api.modem.get_serving_cell(bus)
+                ) or modem.get("cell_info", {})
         self._modems = {_modem_key(modem): modem for modem in modems if modem.get("bus")}
 
         if self.is_firmware_4_9_or_above and self._modems:

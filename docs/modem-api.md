@@ -17,12 +17,13 @@ The modem API uses the same JSON-RPC `/rpc` structure as the rest of the router 
 
 ## Read APIs Used
 
-### Firmware 4.8.x
+### Firmware 4.7.x / 4.8.x
 
 | API | Purpose |
 | --- | --- |
 | `modem/get_info` | Lists modem hardware, bus identifiers, ports, SIM data, SMS support, IMEI, modem name/version/vendor. |
 | `modem/get_status` | Lists modem status, current SIM, SIM registration, carrier, signal, network state, IP data, traffic counters, unread SMS count. |
+| `modem/get_cells_info` | Takes the discovered `bus`; the `get_serving_cell` wrapper selects the `servingcell` entry from `cells`. The hub stores it as `cell_info` for the band and cell-ID sensors. Errors use the existing optional-API handling. No extra request on 4.9+. |
 | `modem/get_sms_list` | Lists SMS messages with identifier, phone number, text, and timestamp. |
 | `modem/get_traffic_config` | Reads the per-SIM cumulative traffic counters and (optional) data-limit configuration. The 4.8 response uses flat keys: `sim{slot}_traffic_total` and `sim{slot}_limit` (`enable`, `threshold`, `unit`, `reset_period`, `day`, `hour`, `month`). |
 
