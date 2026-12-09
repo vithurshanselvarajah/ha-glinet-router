@@ -199,11 +199,17 @@ class ModemModule(BaseModule):
         network_statuses: dict[tuple[str, str], dict[str, Any]] | None = None,
         network_infos: dict[tuple[str, str], dict[str, Any]] | None = None,
     ) -> dict[str, Any] | None:
+        network_status: dict[str, Any] = {}
+        network_info: dict[str, Any] = {}
+        use_per_target_calls = True
         if network_statuses is not None and network_infos is not None:
             network_status, network_info = _lookup_network_pair(
                 target, network_statuses, network_infos
             )
-        else:
+            # Some 4.9 firmware returns empty bodyless responses. Fall back to the
+            # documented per-target calls rather than reporting a blank modem.
+            use_per_target_calls = not network_status and not network_info
+        if use_per_target_calls:
             params = dict(target)
             try:
                 network_status_response = await self._call("modem", "get_network_status", params)

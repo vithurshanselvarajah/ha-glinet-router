@@ -65,6 +65,35 @@ posts a warning comment and applies the `wrong-target` and
 → `main` release. It does **not** auto-close the PR — the
 maintainer decides what to do with it.
 
+## Qualor
+
+`.github/workflows/qualor.yml` runs on pull requests and on pushes
+to `main`/tags. Fork pull requests are skipped because they do not
+receive repository secrets. See
+[`qualor.yml`](../qualor.yml) for the analysis configuration.
+
+The workflow runs the test suite with coverage before scanning:
+
+```bash
+python -m pytest -q \
+  --cov=custom_components/glinet_router \
+  --cov-report=xml:.qualor/coverage.xml
+```
+
+`qualor.yml` imports that Cobertura report. Coverage is scoped to
+`custom_components/glinet_router` so test and tooling files do not
+dilute the numbers. Reports are written under `.qualor/`, which
+Qualor excludes from its own scan.
+
+Qualor's default gate requires **80% coverage on new code** once a
+change touches at least 20 lines. Keep `pytest-cov` results
+trustworthy: coverage is collected by `pytest-asyncio` (configured
+with `asyncio_mode = "auto"` in `pyproject.toml`). Do **not**
+reintroduce a `pytest_pyfunc_call` hook that runs coroutine tests
+with `asyncio.run` — as a first-result hook it also short-circuits
+the default test runner, and every test silently reports as
+passing without ever executing.
+
 ## Related Pages
 
 - [Developer Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/developer-reference) — Contributing, tooling, and project structure.

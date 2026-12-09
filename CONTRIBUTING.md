@@ -205,8 +205,15 @@ CI runs the same checks on every PR (see
   `custom_components/glinet_router/`.
 - Use `pytest` and `pytest-asyncio`. Network calls are mocked — no
   test should require a live router.
+- Coroutine tests are driven by `pytest-asyncio` (`asyncio_mode =
+  "auto"`). Never add a `pytest_pyfunc_call` hook that runs them
+  yourself: it stops the plugin chain and every test silently
+  "passes" without running.
 - Run `python -m pytest -q` before pushing. CI will reject a PR if
   the test suite fails.
+- Check coverage for new code with
+  `python -m pytest -q --cov=custom_components/glinet_router --cov-report=term-missing`.
+  Qualor gates release PRs at 80% coverage on new code.
 
 ---
 

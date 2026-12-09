@@ -125,6 +125,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=scan_seconds),
         )
@@ -1092,9 +1093,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 self._wifi_ifaces = {}
                 return
             if not self._connect_error:
-                _LOGGER.exception(
-                    "GL.iNet router %s returned a router error response", self._host
-                )
+                _LOGGER.exception("GL.iNet router %s returned a router error response", self._host)
             self._connect_error = True
             return
         except TimeoutError:
@@ -2110,9 +2109,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     @property
     def online_client_count(self) -> int:
-        return sum(
-            1 for client in self._all_clients_raw if _coerce_online(client.get("online"))
-        )
+        return sum(1 for client in self._all_clients_raw if _coerce_online(client.get("online")))
 
     @property
     def current_traffic_download(self) -> int:

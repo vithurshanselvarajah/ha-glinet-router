@@ -158,6 +158,20 @@ async def test_missing_serving_id_does_not_use_neighbour_id():
     assert values(hub) == ("28", None)
 
 
+@pytest.mark.parametrize("malformed", [None, "1-1", 7, []])
+def test_cellular_sensors_ignore_malformed_modem_entries(malformed):
+    hub = SimpleNamespace(
+        cellular_status={
+            "modems": [
+                malformed,
+                {"bus": "2-1", "cell_info": CELL},
+            ]
+        }
+    )
+    assert SENSORS["cellular_band"].value_fn(hub) == "28"
+    assert SENSORS["cellular_cell_id"].value_fn(hub) == "ABCDEF"
+
+
 def test_new_sensor_is_gated_by_cellular_feature_and_has_no_statistics_class():
     hub = SimpleNamespace(
         feature_enabled=lambda feature: feature == FEATURE_CELLULAR, is_firmware_4_9_or_above=False
