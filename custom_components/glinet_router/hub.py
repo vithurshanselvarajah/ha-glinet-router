@@ -2105,12 +2105,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     @property
     def online_client_count(self) -> int:
-        if self._devices:
-            return sum(1 for device in self._devices.values() if device.is_connected)
         return sum(
-            1
-            for client in self._all_clients_raw
-            if _coerce_online(client.get("online"))
+            1 for client in self._all_clients_raw if _coerce_online(client.get("online"))
         )
 
     @property

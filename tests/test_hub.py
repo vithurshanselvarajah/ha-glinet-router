@@ -1835,6 +1835,52 @@ async def test_online_client_count_handles_string_online_field(monkeypatch) -> N
     assert hub.online_client_count == 1
 
 
+async def test_online_client_count_uses_raw_total_even_with_stale_tracked_devices(
+    monkeypatch,
+) -> None:
+    import custom_components.glinet_router.hub as hub_module
+
+    monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._options = {"consider_home": 0}
+    hub._settings = {CONF_ADD_ALL_DEVICES: False}
+    hub._factory_mac = "00:00:00:00:00:00"
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", unique_id="unique_id")
+    hub.hass = MagicMock()
+    hub._all_clients_raw = []
+
+    mock_dr = MagicMock()
+    mock_dr.async_get_device_by_connection.return_value = None
+    import homeassistant.helpers.device_registry as dr
+
+    monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
+
+    hub._api = types.SimpleNamespace(
+        clients=types.SimpleNamespace(get_online=AsyncMock(), get_list=AsyncMock())
+    )
+
+    stale_device = ClientDeviceInfo("aa:bb:cc:dd:ee:ff")
+    stale_device.apply_update(None, consider_home=0)
+    hub._devices = {"aa:bb:cc:dd:ee:ff": stale_device}
+
+    online_payload = {
+        f"11:22:33:44:55:{i:02X}": {"online": True, "mac": f"11:22:33:44:55:{i:02X}"}
+        for i in range(1, 8)
+    }
+    raw_payload = {
+        "clients": [
+            {"mac": mac, "online": True} for mac in online_payload.keys()
+        ]
+        + [{"mac": "aa:bb:cc:dd:ee:ff", "online": False}]
+    }
+    hub._invoke_api = AsyncMock(side_effect=[online_payload, raw_payload])
+
+    await hub.fetch_connected_devices()
+
+    assert hub.online_client_count == 7
+
+
 async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_ADD_ALL_DEVICES: False}
