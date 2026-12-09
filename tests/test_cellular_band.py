@@ -120,6 +120,16 @@ async def test_current_status_cell_info_is_preserved_if_cells_query_is_unavailab
     assert values(hub) == ("28", "ABCDEF")
 
 
+async def test_serving_cell_rpc_is_skipped_when_status_already_carries_cell_info():
+    hub = make_hub()
+    hub.router_api.modem.get_status.return_value = {"modems": [{"bus": "2-1", "cell_info": CELL}]}
+
+    await hub.fetch_cellular_status()
+
+    hub.router_api.modem.get_serving_cell.assert_not_awaited()
+    assert values(hub) == ("28", "ABCDEF")
+
+
 async def test_firmware_49_reuses_cell_info_without_extra_requests():
     hub = make_hub("4.9.0")
     hub.router_api.modem.get_status.return_value = {
