@@ -618,6 +618,29 @@ def test_parallel_requests_property_explicit_true() -> None:
     assert hub.parallel_requests is True
 
 
+async def test_fetch_wifi_interfaces_records_router_error_and_keeps_polling() -> None:
+    from custom_components.glinet_router.api.exceptions import NonZeroResponse
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "192.168.8.1"
+    hub._wifi_supported = True
+    hub._wifi_ifaces = {"old": object()}
+    hub._token_error = False
+    hub._connect_error = False
+    hub.refresh_session_token = _noop
+    hub._api = types.SimpleNamespace(
+        wifi=types.SimpleNamespace(get_interfaces=AsyncMock(side_effect=NonZeroResponse("boom")))
+    )
+
+    await hub.fetch_wifi_interfaces()
+
+    # A generic router error disables the WiFi poll but is not treated as
+    # "method not found", so the cached interfaces are left untouched.
+    assert hub._connect_error is True
+    assert hub._wifi_supported is True
+    assert list(hub._wifi_ifaces) == ["old"]
+
+
 def test_firmware_version_tuple_decodes_sw_version() -> None:
     from custom_components.glinet_router.hub import GLinetHub
 

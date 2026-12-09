@@ -5,13 +5,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from homeassistant.components.diagnostics import async_redact_data
 
 from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.exceptions import NonZeroResponse
 from custom_components.glinet_router.api.modules.modem import ModemModule
 from custom_components.glinet_router.const import FEATURE_CELLULAR
-from custom_components.glinet_router.diagnostics import TO_REDACT
+from custom_components.glinet_router.diagnostics import async_get_config_entry_diagnostics
 from custom_components.glinet_router.entities.sensor_descriptions import (
     HUB_SENSORS,
     _sensor_is_enabled,
@@ -158,6 +157,20 @@ async def test_missing_serving_id_does_not_use_neighbour_id():
     assert values(hub) == ("28", None)
 
 
+@pytest.mark.parametrize("malformed", [{"model": "no-bus"}, {}, {"bus": ""}, None, "1-1"])
+async def test_malformed_router_modem_payloads_do_not_abort_the_update(malformed):
+    hub = make_hub()
+    hub.router_api.modem.get_info.return_value = {"modems": [malformed]}
+    hub.router_api.modem.get_status.return_value = {"modems": [malformed, {"bus": "2-1"}]}
+
+    await hub.fetch_cellular_status()
+
+    # The bus-less entry is dropped, the healthy one still updates the sensors.
+    assert list(hub._modems) == ["2-1"]
+    assert values(hub) == ("28", "ABCDEF")
+    assert hub.fetch_traffic_config.await_count == 1
+
+
 @pytest.mark.parametrize("malformed", [None, "1-1", 7, []])
 def test_cellular_sensors_ignore_malformed_modem_entries(malformed):
     hub = SimpleNamespace(
@@ -183,7 +196,60 @@ def test_new_sensor_is_gated_by_cellular_feature_and_has_no_statistics_class():
     assert description.state_class is None
 
 
-def test_diagnostics_redact_cell_id_but_keep_band():
-    data = async_redact_data({"cell_info": CELL}, TO_REDACT)
-    assert data["cell_info"]["id"] == "**REDACTED**"
-    assert data["cell_info"]["band"] == 28
+def _diagnostics_hub(modems):
+    return SimpleNamespace(
+        hub_name="GL.iNet GL-X2000",
+        device_mac="AA:BB:CC:DD:EE:FF",
+        router_model="GL-X2000",
+        firmware_version="4.7.19",
+        router_status=None,
+        wifi_interfaces={},
+        repeater_connected=None,
+        repeater_status=None,
+        cellular_status={"modems": modems},
+        default_modem_bus="2-1",
+        active_vpn_connections=[],
+        tailscale_connected=None,
+        zerotier_status=None,
+        adguard_status=None,
+        led_enabled=None,
+        fan_speed=None,
+        fan_running=None,
+        fan_temperature_threshold=None,
+        wg_server_connected_users=0,
+        ovpn_server_connected_users=0,
+        sms_messages={},
+        tracked_devices={},
+        enabled_features={FEATURE_CELLULAR},
+    )
+
+
+async def test_diagnostics_expose_cell_info_without_the_serving_cell_id():
+    modem = {
+        "bus": "2-1",
+        "model": "Quectel RM520N-GL",
+        "status": 0,
+        "signal": 4,
+        "network_type": "LTE",
+        "cell_info": deepcopy(CELL),
+        "simcard": {"apn": "mob.asm.net"},
+    }
+    entry = SimpleNamespace(
+        runtime_data=_diagnostics_hub([modem]),
+        as_dict=lambda: {"entry_id": "entry", "data": {"host": "192.168.8.1"}},
+    )
+
+    result = await async_get_config_entry_diagnostics(SimpleNamespace(data={}, options={}), entry)
+
+    cellular = result["hub_state"]["cellular"]
+    assert cellular["modems"][0]["cell_info"] == {
+        "type": "servingcell",
+        "mode": "LTE FDD",
+        "band": 28,
+        "id": "**REDACTED**",
+    }
+    assert cellular["default_bus"] == "2-1"
+    # The diagnostics document is a redacted copy; hub state must stay intact.
+    assert modem["cell_info"]["id"] == "ABCDEF"
+    # Other identifying fields are still redacted in the same payload.
+    assert cellular["modems"][0]["apn"] == "**REDACTED**"
