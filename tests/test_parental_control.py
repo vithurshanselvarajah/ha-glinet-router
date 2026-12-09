@@ -211,6 +211,7 @@ async def test_client_entities_are_associated_with_client_device() -> None:
         access_control_mode="black",
         set_single_device_block=AsyncMock(),
         async_request_refresh=AsyncMock(),
+        router_device_id="device_id",
         parental_groups={"group1": ParentalGroup("group1", "Kids", macs=["aa:bb"])},
         parental_group_for_device=lambda mac: None,
         assign_device_to_parental_group=AsyncMock(),
@@ -228,9 +229,14 @@ async def test_client_entities_are_associated_with_client_device() -> None:
 async def test_fetch_all_data_includes_and_resets_parental_control() -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_ENABLED_FEATURES: [FEATURE_PARENTAL_CONTROL]}
-    hub._entry = SimpleNamespace(entry_id="entry")
+    hub._entry = SimpleNamespace(entry_id="entry", async_on_unload=lambda fn: None)
     hub._host = "192.168.8.1"
     hub.hass = object()
+    hub._api = SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub._last_upgrade_check = None
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
     called: list[str] = []
 
     async def record(name: str) -> None:
@@ -248,7 +254,7 @@ async def test_fetch_all_data_includes_and_resets_parental_control() -> None:
 
     await hub.fetch_all_data()
 
-    assert called == ["system", "kmwan", "clients", "wifi", "fan", "led", "parental", "access"]
+    assert called == ["system", "kmwan", "clients", "fan", "led", "wifi", "parental", "access"]
 
     hub._settings = {CONF_ENABLED_FEATURES: []}
     hub._parental_status = ParentalStatus(enabled=True)
@@ -276,6 +282,7 @@ async def test_async_initialize_hub_cleans_up_parental_control_entities(
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
 
     entries = [
         SimpleNamespace(

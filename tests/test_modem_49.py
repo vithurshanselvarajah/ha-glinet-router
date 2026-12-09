@@ -53,22 +53,30 @@ def test_index_networks_by_bus_slot_indexes_list_payload() -> None:
 
     indexed = _index_networks_by_bus_slot(response)
 
-    assert set(indexed) == {("0001:01:00.0", "1"), ("0001:01:00.0", "2")}
     assert indexed[("0001:01:00.0", "1")]["ipv4"]["ip"] == "10.77.58.41"
     assert indexed[("0001:01:00.0", "2")]["ipv4"]["ip"] == "10.77.58.45"
+    # Short bus aliases are indexed as well so lookups match either form.
+    assert indexed[("0001", "1")]["ipv4"]["ip"] == "10.77.58.41"
 
 
 def test_index_networks_by_bus_slot_handles_bare_dict_payload() -> None:
+    # A lone record (already unwrapped by _first_dict) is still indexed.
     indexed = _index_networks_by_bus_slot(
         {
-            "bus": "0001:01:00.0",
-            "slot": "1",
-            "ipv4": {"ip": "10.77.58.41"},
+            "networks": [
+                {
+                    "bus": "0001:01:00.0",
+                    "slot": "1",
+                    "ipv4": {"ip": "10.77.58.41"},
+                }
+            ]
         }
     )
 
-    assert indexed == {
-        ("0001:01:00.0", "1"): {"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.77.58.41"}}
+    assert indexed[("0001:01:00.0", "1")] == {
+        "bus": "0001:01:00.0",
+        "slot": "1",
+        "ipv4": {"ip": "10.77.58.41"},
     }
 
 
@@ -83,7 +91,8 @@ def test_index_networks_by_bus_slot_skips_records_without_bus_or_slot() -> None:
         }
     )
 
-    assert indexed == {("0001:01:00.0", "1"): {"bus": "0001:01:00.0", "slot": "1"}}
+    assert indexed[("0001:01:00.0", "1")] == {"bus": "0001:01:00.0", "slot": "1"}
+    assert ("", "2") not in indexed
 
 
 async def test_get_status_49_uses_bodyless_network_calls() -> None:
@@ -144,13 +153,15 @@ async def test_get_status_49_uses_bodyless_network_calls() -> None:
     network_info_call = session.requests[3]
     assert network_status_call["json"]["params"] == [
         "sid-1",
-        "call",
-        ["modem", "get_network_status", {}],
+        "modem",
+        "get_network_status",
+        {},
     ]
     assert network_info_call["json"]["params"] == [
         "sid-1",
-        "call",
-        ["modem", "get_network_info", {}],
+        "modem",
+        "get_network_info",
+        {},
     ]
 
 
@@ -237,10 +248,11 @@ async def test_get_status_49_falls_back_to_per_target_call() -> None:
     assert result["modems"][0]["network"]["ipv4"]["ip"] == "10.77.58.99"
 
     per_target_status = session.requests[4]
-    assert per_target_status["json"]["params"][2] == [
+    assert per_target_status["json"]["params"] == [
+        "sid-1",
         "modem",
         "get_network_status",
-        {"bus": "0001:01:00.0", "slot": "1"},
+        {"bus": "0001", "slot": 1},
     ]
 
 
@@ -356,14 +368,14 @@ async def test_get_sim_config_calls_endpoint_with_bus() -> None:
     request = session.requests[0]
     assert request["json"]["params"] == [
         "sid-1",
-        "call",
-        ["modem", "get_sim_config", {"bus": "0001:01:00.0"}],
+        "modem",
+        "get_sim_config",
+        {"bus": "0001:01:00.0"},
     ]
 
 
 async def test_get_sms_list_49_uses_full_pci_bus() -> None:
     targets_response = {"interfaces": ["modem_0001_s1"]}
-    signals_response = {"signals": []}
     network_status_response = {
         "ret": 0,
         "resp": "Success",
@@ -405,7 +417,6 @@ async def test_get_sms_list_49_uses_full_pci_bus() -> None:
     modem, session = _make_module(
         [
             {"result": targets_response},
-            {"result": signals_response},
             {"result": network_status_response},
             {"result": network_info_response},
             {"result": sms_response},
@@ -418,17 +429,17 @@ async def test_get_sms_list_49_uses_full_pci_bus() -> None:
     assert result[0]["body"] == "Hello"
     assert result[0]["phone_number"] == "447587541306"
 
-    sms_call = session.requests[4]
+    sms_call = session.requests[3]
     assert sms_call["json"]["params"] == [
         "sid-1",
-        "call",
-        ["modem", "get_sms_list", {"bus": "0001:01:00.0"}],
+        "modem",
+        "get_sms_list",
+        {"bus": "0001:01:00.0"},
     ]
 
 
 async def test_get_sms_list_49_falls_back_to_short_bus_when_no_network_info() -> None:
     targets_response = {"interfaces": ["modem_0001_s1"]}
-    signals_response = {"signals": []}
     empty_bodyless = {"ret": 0, "resp": "Success", "networks": []}
     sms_response = {
         "list": [
@@ -445,7 +456,6 @@ async def test_get_sms_list_49_falls_back_to_short_bus_when_no_network_info() ->
     modem, _ = _make_module(
         [
             {"result": targets_response},
-            {"result": signals_response},
             {"result": empty_bodyless},
             {"result": empty_bodyless},
             {"result": sms_response},

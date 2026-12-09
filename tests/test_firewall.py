@@ -232,9 +232,14 @@ async def test_hub_get_firewall_rule_summaries_returns_names_and_ids() -> None:
 async def test_fetch_all_data_includes_and_resets_firewall_state() -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_ENABLED_FEATURES: [FEATURE_FIREWALL]}
-    hub._entry = SimpleNamespace(entry_id="entry")
+    hub._entry = SimpleNamespace(entry_id="entry", async_on_unload=lambda fn: None)
     hub._host = "192.168.8.1"
     hub.hass = object()
+    hub._api = SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub._last_upgrade_check = None
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
     called: list[str] = []
 
     async def record(name: str) -> None:
@@ -259,9 +264,9 @@ async def test_fetch_all_data_includes_and_resets_firewall_state() -> None:
         "system",
         "kmwan",
         "clients",
-        "wifi",
         "fan",
         "led",
+        "wifi",
         "firewall_rules",
         "dmz",
         "port_forwards",
