@@ -82,7 +82,7 @@ def pytest_configure() -> None:
         const.CONF_HOST = "host"
         const.CONF_MAC = "mac"
         const.CONF_MODEL = "model"
-        const.CONF_PASSWORD = "password"  # noqa: S105 - config key, not a secret
+        const.CONF_PASSWORD = "password"
         const.CONF_USERNAME = "username"
         const.PERCENTAGE = "%"
         const.EntityCategory = types.SimpleNamespace(DIAGNOSTIC="diagnostic", CONFIG="config")
@@ -98,9 +98,7 @@ def pytest_configure() -> None:
         helpers.selector.TextSelector = lambda *args, **kwargs: None
         helpers.selector.TextSelectorConfig = lambda *args, **kwargs: None
         helpers.selector.TextSelectorType = types.SimpleNamespace(
-            URL="url",
-            PASSWORD="password",  # noqa: S106 - selector type, not a secret
-            TEXT="text",
+            URL="url", PASSWORD="password", TEXT="text"
         )
         helpers.selector.SelectSelector = lambda *args, **kwargs: None
         helpers.selector.SelectSelectorConfig = lambda *args, **kwargs: None
