@@ -1,6 +1,6 @@
 # Cellular (Optional Feature)
 
-The **Cellular** feature enables signal and network monitoring for GL.iNet routers equipped with internal or USB cellular modems.
+The **Cellular** feature enables useful signal and network monitoring for GL.iNet routers equipped with internal or USB cellular modems.
 
 ## Setup Configuration
 
@@ -8,7 +8,7 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 
 - **Option key**: `cellular`
 - **Firmware support**:
-  - **Firmware 4.8.x** uses the aggregate modem API (`modem/get_status` and
+  - **Firmware 4.7.x / 4.8.x** uses the aggregate modem API (`modem/get_status` and
     `modem/get_info`). The APN, signal metrics, and the cellular WAN IP
     all come from that single response. The legacy **overall signal
     strength**, **RSSI** and **network** sensors are still registered on
@@ -46,7 +46,8 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 | **Cellular WAN IPv4** | The IP address assigned to the cellular internet interface. Hidden when cellular internet is unavailable. | `modem.get_status` → `modems[].network.ipv4.ip` | Bodyless `modem/get_network_info` → `networks[].ipv4.ip` (per active SIM slot). |
 | **Cellular WAN IPv6** | The IPv6 address assigned to the cellular internet interface. Hidden when cellular internet is unavailable. | `modem.get_status` → `modems[].network.ipv6.ip` | Bodyless `modem/get_network_info` → `networks[].ipv6.ip`. |
 | **Cellular APN** | Access Point Name used for the cellular connection. | `modem.get_status` → `modems[].simcard.apn` | Per-bus `modem/get_sim_config` → ICCID-keyed record → `apn`. |
-| **Cellular band** | Active frequency band / service type (e.g., `LTE Band 4`). | `modem.get_status` → `modems[].simcard.band` | `modem.get_status` → `modems[].simcard.band` (preserved in 4.9 normalised status). |
+| **Cellular band** | Serving frequency band (e.g., `28`), with existing status-band strings retained as a fallback. | `modem/get_cells_info` → serving cell `band`; otherwise status `band`. | Normalized modem `cell_info.band`; otherwise status `band`. |
+| **Serving cell ID** | Cell identifier as reported by the router (including hexadecimal strings). Not a physical mast identifier. | `modem/get_cells_info` → serving cell `id`. | Normalized modem `cell_info.id`, when available. |
 | **Cellular RSRP** | Reference Signal Received Power in dBm. | `modem.get_status` → `modems[].simcard.signal.rsrp` | `modem.get_status` → `modems[].simcard.signal.rsrp`. |
 | **Cellular RSRQ** | Reference Signal Received Quality in dB. | `modem.get_status` → `modems[].simcard.signal.rsrq` | `modem.get_status` → `modems[].simcard.signal.rsrq`. |
 | **Cellular SINR** | Signal-to-Interference-plus-Noise Ratio in dB. | `modem.get_status` → `modems[].simcard.signal.sinr` | `modem.get_status` → `modems[].simcard.signal.sinr`. |
@@ -55,6 +56,14 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 | **Cellular network** | Network operator / service type. **Firmware 4.8 only.** | `modem.get_status` → `modems[].simcard.carrier` | Not registered — it duplicated `Cellular band`. |
 
 > **Firmware 4.9+ only**: `Cellular signal`, `Cellular RSSI`, and `Cellular network` are no longer registered. The 4.9 firmware no longer surfaces the underlying values for the first two, and `Cellular network` duplicated `Cellular band`. The `Cellular band` sensor above is the canonical replacement. On firmware 4.8 these three sensors remain available, because that firmware still reports the values they read.
+
+Band and cell ID are refreshed together. Firmware before 4.9 requires one extra
+read-only `get_cells_info` call per modem bus per update; 4.9+ reuses its existing
+`cell_info`. Only `type: servingcell` is selected, never a neighbour. Missing or
+unsupported cell data leaves the cell ID unknown; an existing status band is
+retained when available. No AT commands or modem settings are used. Both sensors
+use normal HA history, so cell changes are recorded even while the band stays
+the same. Cell IDs are redacted from downloaded diagnostics.
 
 ### Per-SIM Traffic & Data Limit Sensors
 

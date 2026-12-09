@@ -54,6 +54,17 @@ def _get_cellular_ip(hub: GLinetHub, version: str) -> str | None:
     return None
 
 
+def _get_cellular_cell_value(hub: GLinetHub, field: str) -> str | None:
+    for modem in hub.cellular_status.get("modems", []):
+        if not isinstance(modem, dict):
+            continue
+        cell = modem.get("cell_info")
+        value = cell.get(field) if isinstance(cell, dict) else None
+        if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
+            return str(value)
+    return None
+
+
 def _get_traffic_sim(hub: GLinetHub, slot: int) -> dict[str, Any] | None:
     sim_data = getattr(hub, "traffic_sim_data", None)
     if not isinstance(sim_data, dict):
@@ -487,11 +498,17 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         has_entity_name=True,
         icon="mdi:cellphone-wireless",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda hub: get_first_value(
-            hub.cellular_status,
-            ("band", "network_type", "service_type"),
-            nested=("modem", "cellular", "sim"),
+        value_fn=lambda hub: (
+            _get_cellular_cell_value(hub, "band") or get_first_value(hub.cellular_status, ("band",))
         ),
+    ),
+    HubSensorEntityDescription(
+        key="cellular_cell_id",
+        name="Serving cell ID",
+        has_entity_name=True,
+        icon="mdi:radio-tower",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda hub: _get_cellular_cell_value(hub, "id"),
     ),
     HubSensorEntityDescription(
         key="sms_messages",
@@ -652,6 +669,7 @@ FEATURE_SENSOR_MAP: dict[str, str] = {
     "cellular_rsrq": FEATURE_CELLULAR,
     "cellular_sinr": FEATURE_CELLULAR,
     "cellular_band": FEATURE_CELLULAR,
+    "cellular_cell_id": FEATURE_CELLULAR,
     "cellular_apn": FEATURE_CELLULAR,
     "sms_messages": FEATURE_SMS,
     "repeater_state": FEATURE_REPEATER,

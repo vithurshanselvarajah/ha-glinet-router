@@ -11,6 +11,17 @@ from .base import BaseModule
 
 
 class ModemModule(BaseModule):
+    async def get_serving_cell(self, bus: str) -> dict[str, Any]:
+        """Read the serving cell, excluding neighbour cells, on legacy firmware."""
+        response = await self._call("modem", "get_cells_info", {"bus": bus})
+        cells = response.get("cells") if isinstance(response, dict) else None
+        if not isinstance(cells, list):
+            return {}
+        for cell in cells:
+            if isinstance(cell, dict) and cell.get("type") == "servingcell":
+                return cell
+        return {}
+
     async def get_status(self) -> dict[str, Any]:
         if await self._uses_modem_49_api:
             return await self._get_status_49()

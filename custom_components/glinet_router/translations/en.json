@@ -116,6 +116,9 @@
       "cellular_signal": {
         "name": "Cellular signal"
       },
+      "cellular_cell_id": {
+        "name": "Serving cell ID"
+      },
       "cellular_network": {
         "name": "Cellular network"
       },
