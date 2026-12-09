@@ -264,50 +264,67 @@ async def test_get_status_49_falls_back_to_per_target_call() -> None:
 
 
 @pytest.mark.parametrize(
-    ("status_networks", "info_networks"),
+    ("status_networks", "info_networks", "expected_half", "refetched"),
     [
-        # Only the status half answers: the info half must be fetched per target.
-        ([{"bus": "0001:01:00.0", "slot": "1", "status": 0, "iccid": "AAA"}], []),
-        # Only the info half answers: the status half must be fetched per target.
-        ([], [{"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.77.58.99"}}]),
+        # Only the status half answered: keep it, refetch just the info half.
+        (
+            [{"bus": "0001:01:00.0", "slot": "1", "status": 0, "iccid": "BULK"}],
+            [],
+            "status",
+            "info",
+        ),
+        # Only the info half answered: keep it, refetch just the status half.
+        ([], [{"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.1.1.1"}}], "info", "status"),
     ],
     ids=["status-only", "info-only"],
 )
-async def test_get_status_49_fills_missing_half_when_bodyless_half_matches(
+async def test_get_status_49_refetches_only_the_missing_half(
     status_networks: list[dict[str, Any]],
     info_networks: list[dict[str, Any]],
+    expected_half: str,
+    refetched: str,
 ) -> None:
     targets_response = {"interfaces": ["modem_0001_s1"]}
     signals_response = {"signals": []}
     per_target_status = {
         "ret": 0,
         "resp": "Success",
-        "networks": [{"bus": "0001:01:00.0", "slot": "1", "status": 0, "iccid": "ZZZ"}],
+        "networks": [{"bus": "0001:01:00.0", "slot": "1", "status": 9, "iccid": "PER-TARGET"}],
     }
     per_target_info = {
         "ret": 0,
         "resp": "Success",
-        "networks": [{"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.77.58.99"}}],
+        "networks": [{"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.9.9.9"}}],
     }
 
+    # Only the refetched half consumes an extra response.
+    fallback = per_target_info if refetched == "info" else per_target_status
     modem, session = _make_module(
         [
             {"result": targets_response},
             {"result": signals_response},
             {"result": {"ret": 0, "resp": "Success", "networks": status_networks}},
             {"result": {"ret": 0, "resp": "Success", "networks": info_networks}},
-            {"result": per_target_status},
-            {"result": per_target_info},
+            {"result": fallback},
         ]
     )
 
     result = await modem.get_status()
 
+    # Only one extra request: the half the bulk call did not answer.
+    assert len(session.requests) == 5
+    assert session.requests[4]["json"]["params"][2] == f"get_network_{refetched}"
+
     modem_record = result["modems"][0]
-    # Both halves end up populated even though only one bodyless lookup matched.
-    assert modem_record["iccid"] == "ZZZ"
-    assert modem_record["network"]["ipv4"]["ip"] == "10.77.58.99"
-    assert len(session.requests) == 6
+    # The half that did arrive in bulk is preserved, not overwritten.
+    if expected_half == "status":
+        # status arrived in bulk, info was refetched per target.
+        assert modem_record["iccid"] == "BULK"
+        assert modem_record["network"]["ipv4"]["ip"] == "10.9.9.9"
+    else:
+        # info arrived in bulk, status was refetched per target.
+        assert modem_record["iccid"] == "PER-TARGET"
+        assert modem_record["network"]["ipv4"]["ip"] == "10.1.1.1"
 
 
 def test_bus_aliases_expand_pci_to_short_form() -> None:
