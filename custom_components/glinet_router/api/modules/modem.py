@@ -207,23 +207,18 @@ class ModemModule(BaseModule):
                 target, network_statuses, network_infos
             )
             # Some 4.9 firmware answers only one of the two bodyless calls for a
-            # target. Refetch only the half that came back empty, keeping what the
-            # bulk response already gave us.
+            # target. Fall back to the documented per-target requests so the
+            # missing half (cell_info / WAN IP) is filled in either case.
             use_per_target_calls = not network_status or not network_info
         if use_per_target_calls:
             params = dict(target)
-            fetch_status = not network_status
-            fetch_info = not network_info
             try:
-                if fetch_status:
-                    response = await self._call("modem", "get_network_status", params)
-                    network_status = _first_dict(dict(response).get("networks"))
-                if fetch_info:
-                    response = await self._call("modem", "get_network_info", params)
-                    network_info = _first_dict(dict(response).get("networks"))
+                network_status_response = await self._call("modem", "get_network_status", params)
+                network_info_response = await self._call("modem", "get_network_info", params)
             except NonZeroResponse:
-                if not network_status and not network_info:
-                    return None
+                return None
+            network_status = _first_dict(dict(network_status_response).get("networks"))
+            network_info = _first_dict(dict(network_info_response).get("networks"))
         signal = signals.get(str(target.get("slot", "")), {})
         cell_info = dict(network_info.get("cell_info") or {})
         bus = str(network_status.get("bus") or network_info.get("bus") or target["bus"])
