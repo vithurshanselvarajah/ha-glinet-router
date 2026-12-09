@@ -17,7 +17,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
       - name: Install test dependencies
@@ -38,7 +38,7 @@ jobs:
       - name: Make the vulnerability database cache writable
         run: mkdir -p .qualor/trivy && chmod 0777 .qualor/trivy
       # Install dependencies (JS/TS, Go) or build (Java) here, before the scan.
-      - uses: qualor-dev/scan-action@v0.19.0
+      - uses: qualor-dev/scan-action@4e40deb99a74225324e55ecd62b1dba5737b1f21 # v0.19.0
         with:
           server-url: https://qualor.vithuselservices.co.uk
           project-key: vithurshanselvarajah/ha-glinet-router
