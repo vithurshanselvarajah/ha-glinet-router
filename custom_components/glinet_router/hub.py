@@ -1551,12 +1551,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         seen: set[str] = set()
         for modem in modems:
             bus = str(modem["bus"])  # guaranteed by _merge_modem_lists
-            # This poll's status payload already carried the cell data, so an
-            # extra get_cells_info round trip would only repeat it.
-            if modem.get("cell_info") or bus in seen:
-                continue
-            seen.add(bus)
-            buses.append(bus)
+            if bus not in seen:
+                seen.add(bus)
+                buses.append(bus)
         if not buses:
             return
 
