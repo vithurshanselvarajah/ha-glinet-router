@@ -206,10 +206,9 @@ class ModemModule(BaseModule):
             network_status, network_info = _lookup_network_pair(
                 target, network_statuses, network_infos
             )
-            # Some 4.9 firmware answers only one of the two bodyless calls for a
-            # target. Fall back to the documented per-target requests so the
-            # missing half (cell_info / WAN IP) is filled in either case.
-            use_per_target_calls = not network_status or not network_info
+            # Some 4.9 firmware returns empty bodyless responses. Fall back to the
+            # documented per-target calls rather than reporting a blank modem.
+            use_per_target_calls = not network_status and not network_info
         if use_per_target_calls:
             params = dict(target)
             try:
