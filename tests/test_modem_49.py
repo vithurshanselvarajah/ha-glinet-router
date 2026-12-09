@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.const import FIRMWARE_4_9
 from custom_components.glinet_router.api.modules.modem import (
@@ -254,6 +256,53 @@ async def test_get_status_49_falls_back_to_per_target_call() -> None:
         "get_network_status",
         {"bus": "0001", "slot": 1},
     ]
+
+
+@pytest.mark.parametrize(
+    ("status_networks", "info_networks"),
+    [
+        # Only the status half answers: the info half must be fetched per target.
+        ([{"bus": "0001:01:00.0", "slot": "1", "status": 0, "iccid": "AAA"}], []),
+        # Only the info half answers: the status half must be fetched per target.
+        ([], [{"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.77.58.99"}}]),
+    ],
+    ids=["status-only", "info-only"],
+)
+async def test_get_status_49_fills_missing_half_when_bodyless_half_matches(
+    status_networks: list[dict[str, Any]],
+    info_networks: list[dict[str, Any]],
+) -> None:
+    targets_response = {"interfaces": ["modem_0001_s1"]}
+    signals_response = {"signals": []}
+    per_target_status = {
+        "ret": 0,
+        "resp": "Success",
+        "networks": [{"bus": "0001:01:00.0", "slot": "1", "status": 0, "iccid": "ZZZ"}],
+    }
+    per_target_info = {
+        "ret": 0,
+        "resp": "Success",
+        "networks": [{"bus": "0001:01:00.0", "slot": "1", "ipv4": {"ip": "10.77.58.99"}}],
+    }
+
+    modem, session = _make_module(
+        [
+            {"result": targets_response},
+            {"result": signals_response},
+            {"result": {"ret": 0, "resp": "Success", "networks": status_networks}},
+            {"result": {"ret": 0, "resp": "Success", "networks": info_networks}},
+            {"result": per_target_status},
+            {"result": per_target_info},
+        ]
+    )
+
+    result = await modem.get_status()
+
+    modem_record = result["modems"][0]
+    # Both halves end up populated even though only one bodyless lookup matched.
+    assert modem_record["iccid"] == "ZZZ"
+    assert modem_record["network"]["ipv4"]["ip"] == "10.77.58.99"
+    assert len(session.requests) == 6
 
 
 def test_bus_aliases_expand_pci_to_short_form() -> None:
