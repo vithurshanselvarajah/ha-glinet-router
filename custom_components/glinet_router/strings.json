@@ -121,6 +121,9 @@
       "cellular_band": {
         "name": "Cellular band"
       },
+      "cellular_cell_id": {
+        "name": "Serving cell ID"
+      },
       "cellular_network": {
         "name": "Cellular network"
       },

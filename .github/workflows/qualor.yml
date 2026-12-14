@@ -17,6 +17,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+      - name: Run tests and generate coverage
+        run: |
+          mkdir -p .qualor
+          python -m pytest -q \
+            --cov=custom_components/glinet_router \
+            --cov-report=xml:.qualor/coverage.xml
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .qualor/trivy
@@ -25,7 +38,7 @@ jobs:
       - name: Make the vulnerability database cache writable
         run: mkdir -p .qualor/trivy && chmod 0777 .qualor/trivy
       # Install dependencies (JS/TS, Go) or build (Java) here, before the scan.
-      - uses: qualor-dev/scan-action@v0.15
+      - uses: qualor-dev/scan-action@v0.19.0
         with:
           server-url: https://qualor.vithuselservices.co.uk
           project-key: vithurshanselvarajah/ha-glinet-router

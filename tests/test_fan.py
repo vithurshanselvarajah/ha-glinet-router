@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -17,7 +17,7 @@ def mock_api():
 
 @pytest.fixture
 def mock_hub(hass, mock_api):
-    entry = AsyncMock()
+    entry = MagicMock()
     entry.options = {}
     entry.data = {"host": "http://192.168.8.1", "password": "pass"}
     entry.entry_id = "test_entry"

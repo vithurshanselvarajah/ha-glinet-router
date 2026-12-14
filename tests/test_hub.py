@@ -83,6 +83,13 @@ async def test_fetch_connected_devices_marks_existing_devices_away_on_empty_clie
     import custom_components.glinet_router.hub as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", fake_dispatcher_send)
+
+    import homeassistant.helpers.device_registry as dr
+
+    mock_dr = MagicMock()
+    mock_dr.async_get_device_by_connection.return_value = None
+    monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
+
     hub = _hub_with_devices()
 
     await hub.fetch_connected_devices()
@@ -111,13 +118,16 @@ async def test_fetch_tailscale_state_treats_timeout_as_optional() -> None:
 
 async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._sw_version = "4.7.19"
     hub._cached_modem_info = None
     hub._settings = {}
     hub._cellular_status = {}
     hub._default_modem_bus = None
+    hub._sw_version = "4.7.19"
     responses = [
         {"modems": [{"bus": "1-1", "sms_support": True, "name": "Quectel"}]},
         {"modems": [{"bus": "1-1", "simcard": {"carrier": "CMCC"}}]},
+        {},
     ]
 
     async def invoke_optional_api(_: Any) -> dict[str, Any]:
@@ -125,8 +135,11 @@ async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
 
     hub._invoke_optional_api = invoke_optional_api
     hub._api = types.SimpleNamespace(
-        modem=types.SimpleNamespace(get_info=object(), get_status=object())
+        modem=types.SimpleNamespace(
+            get_info=object(), get_status=object(), get_serving_cell=object()
+        )
     )
+    hub.fetch_traffic_config = AsyncMock()
 
     await hub.fetch_cellular_status()
 
@@ -138,18 +151,21 @@ async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
             "sms_support": True,
             "name": "Quectel",
             "simcard": {"carrier": "CMCC"},
+            "cell_info": {},
         }
     ]
 
 
 async def test_fetch_cellular_status_extracts_apn() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._sw_version = "4.7.19"
     hub._cached_modem_info = None
     hub._settings = {}
     hub._cellular_status = {}
     responses = [
         {"modems": [{"bus": "1-1"}]},
         {"modems": [{"bus": "1-1", "simcard": {"apn": "test.apn"}}]},
+        {},
     ]
 
     async def invoke_optional_api(_: Any) -> dict[str, Any]:
@@ -157,8 +173,11 @@ async def test_fetch_cellular_status_extracts_apn() -> None:
 
     hub._invoke_optional_api = invoke_optional_api
     hub._api = types.SimpleNamespace(
-        modem=types.SimpleNamespace(get_info=object(), get_status=object())
+        modem=types.SimpleNamespace(
+            get_info=object(), get_status=object(), get_serving_cell=object()
+        )
     )
+    hub.fetch_traffic_config = AsyncMock()
 
     await hub.fetch_cellular_status()
 
@@ -173,7 +192,6 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
     hub._default_modem_bus = None
     hub._sw_version = "4.9.0"
     hub._api = None
-    hub.is_firmware_4_9_or_above = True
 
     info_response = {
         "modems": [{"bus": "0001:01:00.0", "iccid": "8944200204977051694F", "slot": "1"}]
@@ -214,8 +232,8 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
         if callable_ is hub._api.modem.get_status:
             status_calls.append(callable_)
             return status_response
-        if callable_.__name__ == "<lambda>" or "get_sim_config" in str(callable_):
-            sim_calls.append(str(callable_.__closure__[0].cell_contents))
+        if callable_.__defaults__ and callable_.__defaults__[0] == "0001:01:00.0":
+            sim_calls.append(str(callable_.__defaults__[0]))
             return sim_config_response
         return None
 
@@ -225,8 +243,10 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
             get_info=lambda: info_response,
             get_status=lambda: status_response,
             get_sim_config=lambda bus: sim_config_response,
+            get_traffic_config=lambda bus: {},
         )
     )
+    hub.fetch_traffic_config = AsyncMock()
 
     await hub.fetch_cellular_status()
 
@@ -243,7 +263,6 @@ async def test_fetch_cellular_status_keeps_4_8_apn_source() -> None:
     hub._default_modem_bus = None
     hub._sw_version = "4.8.3"
     hub._api = None
-    hub.is_firmware_4_9_or_above = False
 
     info_response = {"modems": [{"bus": "0001:01:00.0", "iccid": "ICCID-1"}]}
     status_response = {
@@ -360,6 +379,10 @@ async def test_fetch_all_data_skips_disabled_features(monkeypatch) -> None:
     hub._host = "192.168.8.1"
     hub._last_upgrade_check = None
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
 
     called: list[str] = []
 
@@ -415,9 +438,9 @@ async def test_fetch_all_data_skips_disabled_features(monkeypatch) -> None:
         "system",
         "kmwan",
         "clients",
-        "wifi",
         "fan",
         "led",
+        "wifi",
         "repeater_status",
         "repeater_config",
         "saved_networks",
@@ -441,6 +464,10 @@ async def test_fetch_all_data_runs_tasks_in_parallel_when_enabled(
     hub._host = "192.168.8.1"
     hub._last_upgrade_check = None
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
     hub.refresh_session_token = _noop
 
     started: list[str] = []
@@ -493,7 +520,9 @@ async def test_fetch_all_data_runs_tasks_in_parallel_when_enabled(
     hub.fetch_led_status = fake_fetch_led_status
 
     async def _release() -> None:
-        await asyncio.sleep(0)
+        while len(started) < 6:
+            await asyncio.sleep(0)
+        assert completed == []
         events.set()
 
     release_task = asyncio.create_task(_release())
@@ -501,7 +530,7 @@ async def test_fetch_all_data_runs_tasks_in_parallel_when_enabled(
     await release_task
 
     assert set(started) == {"system", "kmwan", "clients", "wifi", "fan", "led"}
-    assert completed == []
+    assert set(completed) == set(started)
 
 
 async def test_fetch_all_data_runs_tasks_sequentially_by_default(
@@ -520,33 +549,24 @@ async def test_fetch_all_data_runs_tasks_sequentially_by_default(
     hub._host = "192.168.8.1"
     hub._last_upgrade_check = None
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
     hub.refresh_session_token = _noop
 
     order: list[str] = []
     started: dict[str, asyncio.Event] = {}
     completed: dict[str, asyncio.Event] = {}
 
-    async def _ordered_fetch(name: str) -> None:
-        order.append(f"{name}:start")
-        started[name].set()
-        await completed[name].wait()
-        order.append(f"{name}:end")
+    def _ordered_fetch(name: str):
+        async def _fetch() -> None:
+            order.append(f"{name}:start")
+            started[name].set()
+            await completed[name].wait()
+            order.append(f"{name}:end")
 
-    for name in (
-        "system",
-        "kmwan",
-        "clients",
-        "wifi",
-        "fan",
-        "led",
-    ):
-        started[name] = asyncio.Event()
-        completed[name] = asyncio.Event()
-        setattr(
-            hub,
-            f"fetch_{name.replace('clients', 'connected_devices').replace('led', 'led_status')}",
-            _ordered_fetch(name),
-        )
+        return _fetch
 
     expected_names = [
         "system_status",
@@ -561,10 +581,12 @@ async def test_fetch_all_data_runs_tasks_sequentially_by_default(
         expected_names,
         strict=True,
     ):
+        started[name] = asyncio.Event()
+        completed[name] = asyncio.Event()
         setattr(hub, f"fetch_{attr}", _ordered_fetch(name))
 
     async def _drive() -> None:
-        for name in ("system", "kmwan", "clients", "wifi", "fan", "led"):
+        for name in ("system", "kmwan", "clients", "fan", "led", "wifi"):
             await started[name].wait()
             completed[name].set()
 
@@ -573,7 +595,7 @@ async def test_fetch_all_data_runs_tasks_sequentially_by_default(
     await drive_task
 
     expected_order = []
-    for name in ("system", "kmwan", "clients", "wifi", "fan", "led"):
+    for name in ("system", "kmwan", "clients", "fan", "led", "wifi"):
         expected_order.append(f"{name}:start")
         expected_order.append(f"{name}:end")
     assert order == expected_order
@@ -651,6 +673,10 @@ async def test_fetch_all_data_with_no_optional_features_still_runs_core_fetches(
     hub._host = "192.168.8.1"
     hub._last_upgrade_check = None
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
 
     called: list[str] = []
 
@@ -683,7 +709,7 @@ async def test_fetch_all_data_with_no_optional_features_still_runs_core_fetches(
     hub.fetch_led_status = fake_fetch_led_status
     await hub.fetch_all_data()
 
-    assert called == ["system", "kmwan", "clients", "wifi", "fan", "led"]
+    assert called == ["system", "kmwan", "clients", "fan", "led", "wifi"]
     assert hub._wireguard_clients == {}
     assert hub._wireguard_connections is None
     assert hub._tailscale_config == {}
@@ -702,6 +728,10 @@ async def test_fetch_all_data_includes_wireguard_when_enabled(monkeypatch) -> No
     hub._host = "192.168.8.1"
     hub._last_upgrade_check = None
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
 
     called: list[str] = []
 
@@ -751,6 +781,10 @@ async def test_fetch_all_data_skips_upgrade_info_within_a_day(monkeypatch) -> No
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._host = "192.168.8.1"
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
     hub._last_upgrade_check = utcnow() - timedelta(hours=12)
 
     called: list[str] = []
@@ -788,7 +822,7 @@ async def test_fetch_all_data_skips_upgrade_info_within_a_day(monkeypatch) -> No
     await hub.fetch_all_data()
 
     assert "upgrade" not in called
-    assert called == ["system", "kmwan", "clients", "wifi", "fan", "led"]
+    assert called == ["system", "kmwan", "clients", "fan", "led", "wifi"]
 
 
 async def test_fetch_all_data_runs_upgrade_info_after_a_day(monkeypatch) -> None:
@@ -797,6 +831,10 @@ async def test_fetch_all_data_runs_upgrade_info_after_a_day(monkeypatch) -> None
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._host = "192.168.8.1"
     hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = True
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
     hub._last_upgrade_check = utcnow() - timedelta(days=2)
 
     called: list[str] = []
@@ -834,7 +872,7 @@ async def test_fetch_all_data_runs_upgrade_info_after_a_day(monkeypatch) -> None
     await hub.fetch_all_data()
 
     assert "upgrade" in called
-    assert called[0:6] == ["system", "kmwan", "upgrade", "clients", "wifi", "fan"]
+    assert called[0:6] == ["system", "kmwan", "upgrade", "clients", "fan", "led"]
 
 
 async def test_scan_wifi_networks_stores_results(monkeypatch) -> None:
@@ -1119,6 +1157,7 @@ async def test_async_initialize_hub_cleans_up_orphaned_entities(monkeypatch) -> 
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
 
     orphan_entry = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_signal",
@@ -1271,6 +1310,7 @@ async def test_async_initialize_hub_cleans_up_repeater_entities_when_disabled(
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
 
     repeater_entries = [
         types.SimpleNamespace(
@@ -1349,6 +1389,7 @@ async def test_async_initialize_hub_cleans_up_unselected_wan_status_sensors(
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
 
     selected_wan = types.SimpleNamespace(
         entity_id="sensor.ethernet_1_status",
@@ -1413,6 +1454,7 @@ async def test_async_initialize_hub_cleans_up_unselected_cellular_ip_sensors(
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
 
     selected_ipv4 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv4",
@@ -1735,11 +1777,13 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
     hub._invoke_api = AsyncMock(
         side_effect=[
             online_payload,
-            {"clients": [
-                {"mac": "00:11:22:33:44:55", "online": True},
-                {"mac": "11:22:33:44:55:66", "online": True},
-                {"mac": "22:33:44:55:66:77", "online": False},
-            ]},
+            {
+                "clients": [
+                    {"mac": "00:11:22:33:44:55", "online": True},
+                    {"mac": "11:22:33:44:55:66", "online": True},
+                    {"mac": "22:33:44:55:66:77", "online": False},
+                ]
+            },
         ]
     )
 
@@ -1780,13 +1824,15 @@ async def test_online_client_count_uses_raw_router_payload_when_discovery_disabl
                 "11:22:33:44:55:66": {"online": True, "mac": "11:22:33:44:55:66"},
                 "aa:bb:cc:dd:ee:ff": {"online": True, "mac": "aa:bb:cc:dd:ee:ff"},
             },
-            {"clients": [
-                {"mac": "00:11:22:33:44:55", "online": True},
-                {"mac": "11:22:33:44:55:66", "online": True},
-                {"mac": "aa:bb:cc:dd:ee:ff", "online": True},
-                {"mac": "de:ad:be:ef:00:01", "online": False},
-                {"mac": "de:ad:be:ef:00:02", "online": False},
-            ]},
+            {
+                "clients": [
+                    {"mac": "00:11:22:33:44:55", "online": True},
+                    {"mac": "11:22:33:44:55:66", "online": True},
+                    {"mac": "aa:bb:cc:dd:ee:ff", "online": True},
+                    {"mac": "de:ad:be:ef:00:01", "online": False},
+                    {"mac": "de:ad:be:ef:00:02", "online": False},
+                ]
+            },
         ]
     )
 
@@ -1823,10 +1869,12 @@ async def test_online_client_count_handles_string_online_field(monkeypatch) -> N
     hub._invoke_api = AsyncMock(
         side_effect=[
             {"aa:bb:cc:dd:ee:ff": {"online": "true", "mac": "aa:bb:cc:dd:ee:ff"}},
-            {"clients": [
-                {"mac": "aa:bb:cc:dd:ee:ff", "online": "true"},
-                {"mac": "11:22:33:44:55:66", "online": "false"},
-            ]},
+            {
+                "clients": [
+                    {"mac": "aa:bb:cc:dd:ee:ff", "online": "true"},
+                    {"mac": "11:22:33:44:55:66", "online": "false"},
+                ]
+            },
         ]
     )
 
@@ -1869,9 +1917,7 @@ async def test_online_client_count_uses_raw_total_even_with_stale_tracked_device
         for i in range(1, 8)
     }
     raw_payload = {
-        "clients": [
-            {"mac": mac, "online": True} for mac in online_payload.keys()
-        ]
+        "clients": [{"mac": mac, "online": True} for mac in online_payload.keys()]
         + [{"mac": "aa:bb:cc:dd:ee:ff", "online": False}]
     }
     hub._invoke_api = AsyncMock(side_effect=[online_payload, raw_payload])
@@ -1888,6 +1934,7 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
 
     unknown_tracker = types.SimpleNamespace(
         entity_id="device_tracker.unknown", unique_id="aa:bb:cc:dd:ee:ff", domain="device_tracker"
@@ -1929,21 +1976,29 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
     mock_dr.async_remove_device.assert_not_called()
 
 
-async def test_async_initialize_hub_keeps_known_devices(monkeypatch) -> None:
+async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entries(
+    monkeypatch,
+) -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_ADD_ALL_DEVICES: False}
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub.hass = MagicMock()
     hub._late_init_complete = True
     hub._factory_mac = "00:11:22:33:44:55"
+    hub._sw_version = "4.7.19"
+    hub._devices = {}
 
     known_tracker = types.SimpleNamespace(
-        entity_id="device_tracker.known", unique_id="aa:bb:cc:dd:ee:ff", domain="device_tracker"
+        entity_id="device_tracker.known",
+        unique_id="aa:bb:cc:dd:ee:ff",
+        domain="device_tracker",
+        original_name=None,
     )
     known_sensor = types.SimpleNamespace(
         entity_id="sensor.known_bandwidth",
         unique_id="glinet_client_sensor/aa:bb:cc:dd:ee:ff/download",
         domain="sensor",
+        original_name=None,
     )
 
     mock_er = MagicMock()
@@ -1959,11 +2014,13 @@ async def test_async_initialize_hub_keeps_known_devices(monkeypatch) -> None:
         MagicMock(return_value=[known_tracker, known_sensor]),
     )
 
-    # Device already exists in HA — should be preserved even with discovery off
+    # The device is also owned by another config entry, so it is not an
+    # integration-created unknown device and must be preserved.
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = types.SimpleNamespace(
-        id="device_id", name="Known Device"
-    )
+    mock_dr.async_get_devices.return_value = [
+        types.SimpleNamespace(id="device_id", name="Known Device", config_entry_id="test_entry"),
+        types.SimpleNamespace(id="shared_id", name="Known Device", config_entry_id="other_entry"),
+    ]
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
 
     hub.refresh_session_token = _noop
@@ -2122,11 +2179,12 @@ def _noop_arg(*args, **kwargs) -> None:
 
 
 def _make_entry(data: dict[str, Any] | None = None, options: dict[str, Any] | None = None):
-    entry = SimpleNamespace()
+    entry = MagicMock()
     entry.data = data or {"host": "http://192.168.8.1", "password": "pass"}
     entry.options = options or {}
     entry.entry_id = "test_entry"
     entry.unique_id = "aa:bb:cc:dd:ee:ff"
+    entry.async_on_unload = lambda fn: None
     return entry
 
 
@@ -2206,6 +2264,7 @@ def test_apply_option_updates_without_scan_interval_keeps_default() -> None:
 
 
 def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
+    import custom_components.glinet_router.hub as hub_module
     from custom_components.glinet_router.api.client import GLinetApiClient
 
     captured: dict[str, Any] = {}
@@ -2214,6 +2273,7 @@ def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
         captured.update(kwargs)
 
     monkeypatch.setattr(GLinetApiClient, "__init__", fake_constructor)
+    monkeypatch.setattr(hub_module, "async_get_clientsession", lambda _: object())
 
     entry = _make_entry(
         data={
@@ -2231,6 +2291,7 @@ def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
 
 
 def test_create_api_client_defaults_verify_ssl_to_false(monkeypatch) -> None:
+    import custom_components.glinet_router.hub as hub_module
     from custom_components.glinet_router.api.client import GLinetApiClient
 
     captured: dict[str, Any] = {}
@@ -2239,6 +2300,7 @@ def test_create_api_client_defaults_verify_ssl_to_false(monkeypatch) -> None:
         captured.update(kwargs)
 
     monkeypatch.setattr(GLinetApiClient, "__init__", fake_constructor)
+    monkeypatch.setattr(hub_module, "async_get_clientsession", lambda _: object())
 
     entry = _make_entry(data={"host": "http://192.168.8.1", "password": "pass"})
     hub = GLinetHub(MagicMock(), entry)

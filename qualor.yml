@@ -1,0 +1,6 @@
+version: 1
+
+coverage:
+  reports:
+    - path: .qualor/coverage.xml
+      format: cobertura

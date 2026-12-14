@@ -190,6 +190,7 @@ async def test_set_vpn_tunnel_uses_wg_client_vpn_client() -> None:
     from custom_components.glinet_router.hub import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {}
     hub._vpn_tunnels = {}
     hub._vpn_tunnel_connections = None
 
@@ -361,7 +362,11 @@ def test_reconcile_vpn_tunnels_removes_stale_switches() -> None:
             self._hub = hub
             self._tunnel = tunnel
             self.entity_id = entity_id
-            self.async_remove = AsyncMock()
+            self.async_remove = AsyncMock(
+                side_effect=lambda *, force_remove=False: removed_states.append(
+                    (self._tunnel_id, self.entity_id, force_remove)
+                )
+            )
 
     entities = [
         _StubVpnTunnelSwitch(stub_hub, stub_hub.vpn_tunnels[1], "switch.tunnel_1"),
@@ -389,5 +394,5 @@ def test_reconcile_vpn_tunnels_removes_stale_switches() -> None:
     assert "switch.tunnel_2" in removed_registry
     assert 2 not in vpn_tunnel_switches
     assert 1 in vpn_tunnel_switches
-    for entity in entities:
-        entity.async_remove.assert_awaited()
+    entities[0].async_remove.assert_not_awaited()
+    entities[1].async_remove.assert_awaited_once()

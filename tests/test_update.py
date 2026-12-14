@@ -37,7 +37,7 @@ def _make_entity(
     return GLinetFirmwareUpdateEntity(FakeHub(info, config or {}, status or {}))
 
 
-def test_update_entity_exposes_release_notes_and_install_when_download_url_exists() -> None:
+async def test_update_entity_exposes_release_notes_and_install_when_download_url_exists() -> None:
     entity = _make_entity(
         {
             "current_version": "4.0.0",
@@ -56,12 +56,14 @@ def test_update_entity_exposes_release_notes_and_install_when_download_url_exist
     assert entity.title == "Firmware"
     assert entity.installed_version == "4.0.0"
     assert entity.latest_version == "4.0.1"
-    assert entity.release_summary == "https://dl.gl-inet.com/router/x3000/stable"
-    assert entity.release_notes == "https://dl.gl-inet.com/router/x3000/stable"
+    assert entity.release_summary is None
+    assert await entity.async_release_notes() == "https://dl.gl-inet.com/router/x3000/stable"
     assert entity.auto_update is True
     assert entity.in_progress is True
     assert entity.update_percentage == 42
-    assert int(entity.supported_features) == 3
+    assert int(entity.supported_features) == int(
+        UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES
+    )
 
 
 def test_update_entity_omits_install_without_download_url() -> None:

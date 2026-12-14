@@ -221,7 +221,7 @@ def test_cellular_ip_sensors_are_enabled() -> None:
 
 
 def test_get_cellular_ip_resolves_correctly() -> None:
-    from custom_components.glinet_router.entities.sensor import _get_cellular_ip
+    from custom_components.glinet_router.entities.sensor_descriptions import _get_cellular_ip
 
     hub = types.SimpleNamespace(
         cellular_status={
@@ -501,7 +501,7 @@ def test_cellular_status_keeps_aggregate_on_firmware_4_8() -> None:
 
 
 def test_normalise_traffic_config_4_8_with_one_sim_present() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": True,
@@ -551,7 +551,7 @@ def test_normalise_traffic_config_4_8_with_one_sim_present() -> None:
 
 
 def test_normalise_traffic_config_4_8_when_no_sim_has_traffic() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": False,
@@ -568,7 +568,7 @@ def test_normalise_traffic_config_4_8_when_no_sim_has_traffic() -> None:
 
 
 def test_normalise_traffic_config_4_8_tolerates_missing_limit_block() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     response = {
         "sim1_traffic_total": 42,
@@ -586,7 +586,7 @@ def test_normalise_traffic_config_4_8_tolerates_missing_limit_block() -> None:
 
 
 def test_normalise_traffic_config_4_9_with_traffic_and_limit() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": True,
@@ -630,7 +630,7 @@ def test_normalise_traffic_config_4_9_with_traffic_and_limit() -> None:
 
 
 def test_normalise_traffic_config_4_9_handles_only_traffic_array() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": False,
@@ -651,7 +651,7 @@ def test_normalise_traffic_config_4_9_handles_only_traffic_array() -> None:
 
 
 def test_normalise_traffic_config_4_9_handles_esim_type() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     response = {
         "traffic": [
@@ -666,14 +666,14 @@ def test_normalise_traffic_config_4_9_handles_esim_type() -> None:
 
 
 def test_normalise_traffic_config_returns_empty_for_non_dict() -> None:
-    from custom_components.glinet_router.hub import _normalise_traffic_config
+    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
 
     assert _normalise_traffic_config(None, is_firmware_4_9=True) == []
     assert _normalise_traffic_config("not-a-dict", is_firmware_4_9=False) == []
 
 
 def test_compute_days_until_reset_disabled_returns_none() -> None:
-    from custom_components.glinet_router.hub import _compute_days_until_reset
+    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
 
     record = {
         "limit_enabled": False,
@@ -686,7 +686,7 @@ def test_compute_days_until_reset_disabled_returns_none() -> None:
 
 
 def test_compute_days_until_reset_unknown_period_returns_none() -> None:
-    from custom_components.glinet_router.hub import _compute_days_until_reset
+    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
 
     record = {
         "limit_enabled": True,
@@ -701,7 +701,7 @@ def test_compute_days_until_reset_unknown_period_returns_none() -> None:
 def test_compute_days_until_reset_month_anchor_in_future() -> None:
     from datetime import datetime
 
-    from custom_components.glinet_router.hub import _compute_days_until_reset
+    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
 
     now = datetime.now()
     target_day = 5 if now.day < 5 else 20
@@ -720,6 +720,8 @@ def test_compute_days_until_reset_month_anchor_in_future() -> None:
 def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
     from custom_components.glinet_router.entities.sensor import (
         CellularTrafficSensor,
+    )
+    from custom_components.glinet_router.entities.sensor_descriptions import (
         _build_cellular_traffic_descriptions,
         _get_traffic_sim,
         _traffic_sim_present,
@@ -729,6 +731,7 @@ def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
         device_mac="00:11:22:33:44:55",
         device_info={},
         hass=object(),
+        last_update_success=True,
         traffic_sim_data={
             1: {
                 "slot": 1,
@@ -813,6 +816,7 @@ def test_cellular_traffic_sensor_unavailable_when_sim_missing() -> None:
         device_mac="AA:BB:CC:DD:EE:FF",
         device_info={},
         hass=object(),
+        last_update_success=True,
         traffic_sim_data={},
     )
 
@@ -837,6 +841,7 @@ async def test_register_cellular_limit_sensors_creates_when_limit_enabled() -> N
         device_mac="00:11:22:33:44:55",
         device_info={},
         hass=object(),
+        last_update_success=True,
         traffic_sim_data={
             1: {
                 "slot": 1,
@@ -907,6 +912,8 @@ async def test_register_cellular_limit_sensors_creates_when_limit_enabled() -> N
 async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None:
     from unittest.mock import MagicMock
 
+    import homeassistant.helpers.entity_registry as er_module
+
     from custom_components.glinet_router.entities import sensor as sensor_module
 
     registry_store: dict[str, MagicMock] = {}
@@ -924,8 +931,10 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
     def _async_entries(_registry, _eid):
         return list(registry_store.values())
 
-    sensor_module.er.async_get = _async_get
-    sensor_module.er.async_entries_for_config_entry = _async_entries
+    original_get = er_module.async_get
+    original_entries = er_module.async_entries_for_config_entry
+    er_module.async_get = _async_get
+    er_module.async_entries_for_config_entry = _async_entries
 
     hub = MagicMock()
     hub.feature_enabled.return_value = True
@@ -966,6 +975,9 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
     callback()
     assert any("data_limit" in uid for uid in added)
     assert any("days_until_reset" in uid for uid in added)
+
+    er_module.async_get = original_get
+    er_module.async_entries_for_config_entry = original_entries
 
 
 def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:

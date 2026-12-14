@@ -205,8 +205,15 @@ CI runs the same checks on every PR (see
   `custom_components/glinet_router/`.
 - Use `pytest` and `pytest-asyncio`. Network calls are mocked — no
   test should require a live router.
+- Coroutine tests are driven by `pytest-asyncio` (`asyncio_mode =
+  "auto"`). Never add a `pytest_pyfunc_call` hook that runs them
+  yourself: it stops the plugin chain and every test silently
+  "passes" without running.
 - Run `python -m pytest -q` before pushing. CI will reject a PR if
   the test suite fails.
+- Check coverage for new code with
+  `python -m pytest -q --cov=custom_components/glinet_router --cov-report=term-missing`.
+  Qualor gates release PRs at 80% coverage on new code.
 
 ---
 
@@ -303,8 +310,17 @@ README's [Feature Matrix](README.md#features).
 - The only hard runtime dependency is `aiohttp`, which is shipped with
   Home Assistant. Please justify any new dependency in the PR
   description.
-- Dev / test dependencies (pytest, pytest-asyncio, ruff, etc.) are
-  fine and live in `pyproject.toml` under `[project.optional-dependencies]`.
+- Dev / test dependencies (pytest-cov, ruff, etc.) are fine and live
+  in `pyproject.toml` under `[project.optional-dependencies]`.
+- Do **not** re-declare `homeassistant`, `pytest` or `pytest-asyncio`.
+  `pytest-homeassistant-custom-component` already pins all three to
+  exact versions (`==`), so a second, looser declaration can never win
+  and only breaks dependency resolution when Dependabot tries to bump
+  it. Let that package own them.
+- Keep `manifest.json` → `requirements` and `pyproject.toml` →
+  `dependencies` in step. Home Assistant installs the former at
+  runtime; CI installs the latter. A stale pin in one silently ships a
+  different version than the tests exercised.
 
 ---
 

@@ -11,6 +11,17 @@ from .base import BaseModule
 
 
 class ModemModule(BaseModule):
+    async def get_serving_cell(self, bus: str) -> dict[str, Any]:
+        """Read the serving cell, excluding neighbour cells, on legacy firmware."""
+        response = await self._call("modem", "get_cells_info", {"bus": bus})
+        cells = response.get("cells") if isinstance(response, dict) else None
+        if not isinstance(cells, list):
+            return {}
+        for cell in cells:
+            if isinstance(cell, dict) and cell.get("type") == "servingcell":
+                return cell
+        return {}
+
     async def get_status(self) -> dict[str, Any]:
         if await self._uses_modem_49_api:
             return await self._get_status_49()
@@ -188,11 +199,17 @@ class ModemModule(BaseModule):
         network_statuses: dict[tuple[str, str], dict[str, Any]] | None = None,
         network_infos: dict[tuple[str, str], dict[str, Any]] | None = None,
     ) -> dict[str, Any] | None:
+        network_status: dict[str, Any] = {}
+        network_info: dict[str, Any] = {}
+        use_per_target_calls = True
         if network_statuses is not None and network_infos is not None:
             network_status, network_info = _lookup_network_pair(
                 target, network_statuses, network_infos
             )
-        else:
+            # Some 4.9 firmware returns empty bodyless responses. Fall back to the
+            # documented per-target calls rather than reporting a blank modem.
+            use_per_target_calls = not network_status and not network_info
+        if use_per_target_calls:
             params = dict(target)
             try:
                 network_status_response = await self._call("modem", "get_network_status", params)

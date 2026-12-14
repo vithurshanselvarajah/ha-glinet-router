@@ -1,4 +1,6 @@
 .pytest_cache/
+.coverage
+.qualor/
 .ruff_cache/
 .mypy_cache/
 __pycache__/

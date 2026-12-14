@@ -13,16 +13,17 @@ authors = [
     { name = "Vithurshan Selvarajah" },
 ]
 dependencies = [
-    "homeassistant>=2026.10.4",
-    "passlib>=1.7.4",
+    "passlib>=1.9.6",
 ]
 
 [project.optional-dependencies]
+# pytest, pytest-asyncio and homeassistant are pinned exactly by
+# pytest-homeassistant-custom-component, so they are intentionally not
+# declared here. Declaring them again lets Dependabot propose a bump that
+# the resolver then rejects.
 test = [
-    "pytest>=8.0",
-    "pytest-asyncio>=1.4.0",
+    "pytest-cov>=7.1.0",
     "pytest-homeassistant-custom-component>=0.13.375",
-    "aioresponses>=0.7.9",
 ]
 
 [tool.ruff]

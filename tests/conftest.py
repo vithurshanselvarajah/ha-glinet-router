@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-import inspect
 import sys
 import types
 from dataclasses import dataclass
@@ -281,13 +279,3 @@ def pytest_configure() -> None:
         sys.modules["homeassistant.components.select"] = select
         sys.modules["homeassistant.components.binary_sensor"] = binary_sensor
         sys.modules["homeassistant.components.update"] = update
-
-
-def pytest_pyfunc_call(pyfuncitem: Any) -> bool:
-    testfunction = pyfuncitem.obj
-    if not inspect.iscoroutinefunction(testfunction):
-        return False
-
-    kwargs = {name: pyfuncitem.funcargs[name] for name in pyfuncitem._fixtureinfo.argnames}
-    asyncio.run(testfunction(**kwargs))
-    return True

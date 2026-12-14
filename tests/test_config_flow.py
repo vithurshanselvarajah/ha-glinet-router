@@ -171,7 +171,7 @@ def test_parallel_requests_default_is_false() -> None:
 
 async def test_process_user_input_stores_parallel_requests(monkeypatch) -> None:
 
-    def fake_init(self, host: str, hass: Any) -> None:
+    def fake_init(self, host: str, hass: Any, verify_ssl: bool = False) -> None:
         self.host = host
         self.username = DEFAULT_USERNAME
         self.router_mac = "00:00:00:00:00:00"
@@ -202,7 +202,7 @@ async def test_process_user_input_stores_parallel_requests(monkeypatch) -> None:
 
 async def test_process_user_input_defaults_parallel_requests(monkeypatch) -> None:
 
-    def fake_init(self, host: str, hass: Any) -> None:
+    def fake_init(self, host: str, hass: Any, verify_ssl: bool = False) -> None:
         self.host = host
         self.username = DEFAULT_USERNAME
         self.router_mac = "00:00:00:00:00:00"
