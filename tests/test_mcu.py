@@ -55,7 +55,7 @@ async def test_hub_mcu_actions_call_api_and_cache_config() -> None:
         async def set_oled_config(self, config: dict[str, Any]) -> None:
             api_calls.append(("set_oled_config", config))
 
-    async def invoke_api(api_callable: Any) -> Any:
+    async def invoke_api(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     async def invoke_optional_api(api_callable: Any) -> Any:

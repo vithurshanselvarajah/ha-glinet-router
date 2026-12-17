@@ -12,7 +12,7 @@ from custom_components.glinet_router.api.exceptions import AuthenticationError
 from custom_components.glinet_router.coordinator import GLinetHub
 
 
-async def _passthrough(callable_):
+async def _passthrough(callable_, **_):
     return await callable_()
 
 
@@ -1080,3 +1080,44 @@ async def test_recovery_inside_a_poll_keeps_the_router_available() -> None:
     assert hub._unreachable is False
 
     await hub._async_update_data()
+
+
+async def test_a_failed_action_raises_home_assistant_error() -> None:
+    hub = _orchestration_hub()
+
+    async def boom():
+        raise NonZeroResponse("code -1: reboot rejected")
+
+    with pytest.raises(HomeAssistantError):
+        await hub._invoke_api(boom, action="reboot")
+
+
+async def test_an_unreachable_action_raises_home_assistant_error() -> None:
+    hub = _orchestration_hub()
+
+    async def boom():
+        raise TimeoutError
+
+    with pytest.raises(HomeAssistantError):
+        await hub._invoke_api(boom, action="reboot")
+
+
+async def test_a_failed_poll_still_returns_none_instead_of_raising() -> None:
+    hub = _orchestration_hub()
+
+    async def boom():
+        raise NonZeroResponse("code -1: nope")
+
+    assert await hub._invoke_api(boom) is None
+
+
+async def test_hub_actions_surface_router_failures() -> None:
+    hub = _orchestration_hub()
+
+    async def boom(*_args, **_kwargs):
+        raise NonZeroResponse("code -1: rejected")
+
+    hub._api = SimpleNamespace(system=SimpleNamespace(reboot=boom))
+
+    with pytest.raises(HomeAssistantError):
+        await hub.reboot()

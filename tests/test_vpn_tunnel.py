@@ -210,7 +210,7 @@ async def test_set_vpn_tunnel_uses_wg_client_vpn_client() -> None:
 
     hub._api = _StubApi()
 
-    async def _invoke(api_callable: Any) -> Any:
+    async def _invoke(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     hub._invoke_api = _invoke

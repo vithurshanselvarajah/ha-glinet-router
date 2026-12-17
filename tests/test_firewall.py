@@ -162,7 +162,7 @@ async def test_hub_firewall_mutations_call_api_and_refresh() -> None:
         async def set_wan_access(self, config: dict[str, Any]) -> None:
             api_calls.append(("set_wan_access", config))
 
-    async def invoke_api(api_callable: Any) -> Any:
+    async def invoke_api(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     async def fetch_firewall_rules() -> None:

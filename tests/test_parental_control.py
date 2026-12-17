@@ -169,7 +169,7 @@ async def test_hub_parental_mutations_call_api_and_refresh() -> None:
         async def set_single_mac(self, mode: str, operate: str, mac: str) -> None:
             calls.append(("set_single_mac", mode, operate, mac))
 
-    async def invoke_api(api_callable: Any) -> Any:
+    async def invoke_api(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     async def refresh_parental() -> None:

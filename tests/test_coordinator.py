@@ -40,7 +40,7 @@ def _hub_with_devices() -> GLinetHub:
     return hub
 
 
-async def _invoke_api_empty_clients(_: Any) -> dict[str, dict[str, Any]]:
+async def _invoke_api_empty_clients(_: Any, **__: Any) -> dict[str, dict[str, Any]]:
     return {}
 
 
@@ -878,7 +878,7 @@ async def test_fetch_all_data_runs_upgrade_info_after_a_day(monkeypatch) -> None
 async def test_scan_wifi_networks_stores_results(monkeypatch) -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._api = types.SimpleNamespace()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub._settings = {}
     hub._factory_mac = "00:00:00:00:00:00"
     hub.hass = object()
@@ -942,7 +942,7 @@ async def test_connect_to_wifi_calls_router_api_and_refreshes_status(monkeypatch
         called.append("fetch_status")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.connect_to_wifi("test-ssid", "pass", remember=False, bssid="aa:bb")
@@ -982,7 +982,7 @@ async def test_connect_to_open_wifi_omits_empty_optional_fields(monkeypatch) -> 
         called.append("fetch_status")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.connect_to_wifi("open-ssid", "")
@@ -1017,7 +1017,7 @@ async def test_disconnect_wifi_calls_router_api_and_refreshes_status(monkeypatch
         called.append("fetch_status")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.disconnect_wifi()
@@ -1042,7 +1042,7 @@ async def test_set_repeater_band_updates_config(monkeypatch) -> None:
         called.append("fetch_config")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_config = fake_fetch_repeater_config
 
     await hub.set_repeater_band("5g")
@@ -1063,7 +1063,7 @@ async def test_set_repeater_smart_reconnect_updates_config() -> None:
         called.append("fetch_config")
 
     hub._api = SimpleNamespace(repeater=RepeaterModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_config = fake_fetch_repeater_config
 
     await hub.set_repeater_smart_reconnect(True)
@@ -1088,7 +1088,7 @@ async def test_set_repeater_bare_mode_calls_expected_methods() -> None:
         called.append("fetch_status")
 
     hub._api = SimpleNamespace(repeater=RepeaterModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.set_repeater_bare_mode(True)
@@ -1137,7 +1137,7 @@ async def test_get_saved_wifi_networks_and_remove_saved_wifi_network(monkeypatch
     class RouterApi:
         repeater = RepeaterModule()
 
-    async def invoke_api(callable: Any) -> Any:
+    async def invoke_api(callable: Any, **_: Any) -> Any:
         return await callable()
 
     hub._api = RouterApi()
@@ -2171,7 +2171,7 @@ async def test_fetch_wg_server_status(monkeypatch) -> None:
             return {"server": {"status": 1}, "peers": [{"status": 1}, {"status": 0}]}
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.fetch_wg_server_status()
 
@@ -2214,7 +2214,7 @@ async def test_fetch_wg_server_status_counts_peers_without_status_by_handshake(
             }
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.fetch_wg_server_status()
 
@@ -2237,7 +2237,7 @@ async def test_start_wg_server(monkeypatch) -> None:
             return {"server": {"status": 1}}
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.start_wg_server()
     assert "start" in called
@@ -2257,7 +2257,7 @@ async def test_stop_wg_server(monkeypatch) -> None:
             return {"server": {"status": 0}}
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.stop_wg_server()
     assert "stop" in called
