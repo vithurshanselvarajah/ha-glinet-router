@@ -206,8 +206,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._late_init_complete = False
         self._connect_error = False
         self._token_error = False
+        self._unreachable = False
 
     async def _async_update_data(self) -> None:
+        self._unreachable = False
         try:
             await self.fetch_all_data()
             await self._async_cleanup_stale_devices()
@@ -215,6 +217,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             raise
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
+        if self._unreachable:
+            raise UpdateFailed(f"GL.iNet router {self._host} did not respond")
 
     @property
     def enabled_features(self) -> set[str]:
@@ -671,31 +675,41 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if self._token_error or self._connect_error:
                 await self.refresh_session_token()
             response = await api_callable()
-        except TimeoutError:
+        except (TimeoutError, ClientError, OSError):
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s did not respond in time", self._host)
+                _LOGGER.info("GL.iNet router %s did not respond in time", self._host, exc_info=True)
             self._connect_error = True
+            self._unreachable = True
             return None
         except (TokenError, AuthenticationError):
             if not self._connect_error:
-                _LOGGER.warning(
+                _LOGGER.info(
                     "GL.iNet router %s rejected the token or access was denied; "
                     "a reauthentication will be attempted",
                     self._host,
+                    exc_info=True,
                 )
             self._connect_error = True
             self._token_error = True
             return None
         except NonZeroResponse:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned a router error response", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned a router error response",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
             return None
         except ConfigEntryAuthFailed:
             raise
         except Exception:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned an unexpected error", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned an unexpected error",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
             return None
 
@@ -705,6 +719,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self._connect_error:
             self._connect_error = False
             _LOGGER.info("Reconnected to GL.iNet router %s", self._host)
+        self._unreachable = False
         return response
 
     async def _invoke_optional_api(self, api_callable: Callable[[], Awaitable[T]]) -> T | None:
@@ -1083,10 +1098,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
             response = await self.router_api.wifi.get_interfaces()
         except (TokenError, AuthenticationError):
             if not self._connect_error:
-                _LOGGER.warning(
+                _LOGGER.info(
                     "GL.iNet router %s rejected the token or access was denied; "
                     "a reauthentication will be attempted",
                     self._host,
+                    exc_info=True,
                 )
             self._connect_error = True
             self._token_error = True
@@ -1104,17 +1120,26 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 self._wifi_ifaces = {}
                 return
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned a router error response", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned a router error response",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
             return
-        except TimeoutError:
+        except (TimeoutError, ClientError, OSError):
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s did not respond in time", self._host)
+                _LOGGER.info("GL.iNet router %s did not respond in time", self._host, exc_info=True)
             self._connect_error = True
+            self._unreachable = True
             return
         except Exception:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned an unexpected error", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned an unexpected error",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
             return
 
@@ -1124,6 +1149,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self._connect_error:
             self._connect_error = False
             _LOGGER.info("Reconnected to GL.iNet router %s", self._host)
+        self._unreachable = False
 
         if not response:
             return

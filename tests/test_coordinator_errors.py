@@ -626,6 +626,7 @@ def _orchestration_hub(*, features=(), parallel=False, wifi=False, upgrade_due=F
     hub._host = "router"
     hub._token_error = False
     hub._connect_error = False
+    hub._unreachable = False
     hub._wifi_supported = wifi
     hub._settings = {"enabled_features": list(features), "parallel_requests": parallel}
     from datetime import timedelta
@@ -1018,3 +1019,64 @@ async def test_ovpn_server_status_clears_when_unavailable() -> None:
 
     assert hub._ovpn_server_status == {}
     assert hub._ovpn_server_users == ["stale"]
+
+
+async def test_unreachable_router_marks_entities_unavailable() -> None:
+    hub = _orchestration_hub()
+
+    async def unreachable():
+        hub._unreachable = True
+
+    hub.fetch_system_status = unreachable
+
+    with pytest.raises(UpdateFailed):
+        await hub._async_update_data()
+
+
+async def test_reachable_router_does_not_raise() -> None:
+    hub = _orchestration_hub()
+
+    await hub._async_update_data()
+
+
+async def test_lost_connection_is_logged_before_raising() -> None:
+    hub = _orchestration_hub()
+    hub._connect_error = False
+
+    async def timeout_call():
+        raise TimeoutError
+
+    await hub._invoke_api(timeout_call)
+
+    assert hub._unreachable is True
+    assert hub._connect_error is True
+
+
+async def test_successful_call_leaves_the_router_reachable() -> None:
+    hub = _orchestration_hub()
+
+    async def call():
+        return "ok"
+
+    assert await hub._invoke_api(call) == "ok"
+    assert hub._unreachable is False
+    assert hub._connect_error is False
+
+
+async def test_recovery_inside_a_poll_keeps_the_router_available() -> None:
+    hub = _orchestration_hub()
+    hub.refresh_session_token = AsyncMock()
+
+    async def flaky():
+        raise TimeoutError
+
+    async def healthy():
+        return "ok"
+
+    await hub._invoke_api(flaky)
+    assert hub._unreachable is True
+
+    await hub._invoke_api(healthy)
+    assert hub._unreachable is False
+
+    await hub._async_update_data()
