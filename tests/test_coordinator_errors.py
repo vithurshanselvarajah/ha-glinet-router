@@ -904,3 +904,51 @@ def test_vpn_tunnels_skips_malformed_entries() -> None:
         asyncio.run(hub.fetch_vpn_tunnels())
 
     assert hub._vpn_tunnels == {}
+
+
+def test_scalar_properties_reflect_internal_state() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._all_clients_raw = [{"online": True}, {"online": "false"}, {"online": 1}]
+    hub._all_connected_clients = {
+        "a": {"rx": 10, "tx": 20, "total_rx": 100, "total_tx": 200},
+        "b": {"rx": 1, "tx": 2, "total_rx": 10, "total_tx": 20},
+    }
+    hub._traffic_sim_data = {1: {"slot": 1}}
+    hub._traffic_config_save_to_flash = True
+    hub._tailscale_config = {"enabled": True}
+    hub._tailscale_connection = True
+    hub._zerotier_status = SimpleNamespace(connected=True)
+    hub._sms_messages = {"m": object()}
+    hub._router_status = RouterStatus()
+
+    assert hub.online_client_count == 2
+    assert hub.current_traffic_download == 11
+    assert hub.current_traffic_upload == 22
+    assert hub.total_traffic_download == 110
+    assert hub.total_traffic_upload == 220
+    assert hub.traffic_sim_data == {1: {"slot": 1}}
+    assert hub.traffic_config_save_to_flash is True
+    assert hub.has_tailscale is True
+    assert hub.tailscale_settings == {"enabled": True}
+    assert hub.tailscale_connected is True
+    assert hub.has_zerotier is True
+    assert hub.zerotier_connected is True
+    assert hub.sms_messages == {"m": hub.sms_messages["m"]}
+
+
+def test_zerotier_connected_is_none_without_status() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._zerotier_status = None
+    assert hub.zerotier_connected is None
+    assert hub.has_zerotier is False
+
+
+def test_traffic_counters_tolerate_missing_values() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._all_connected_clients = {"a": {}, "b": SimpleNamespace()}
+    assert hub.current_traffic_download == 0
+    assert hub.current_traffic_upload == 0
+    assert hub.total_traffic_download == 0
+    assert hub.total_traffic_upload == 0
