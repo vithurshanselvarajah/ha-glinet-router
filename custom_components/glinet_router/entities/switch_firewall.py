@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from .switch_base import GLinetSwitchBase
 
 _LOGGER = logging.getLogger(__name__)

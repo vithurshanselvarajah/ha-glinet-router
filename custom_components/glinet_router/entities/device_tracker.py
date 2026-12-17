@@ -9,7 +9,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import ClientDeviceInfo
 
 if TYPE_CHECKING:

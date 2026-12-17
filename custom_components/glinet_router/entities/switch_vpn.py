@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import OpenVpnClient, VpnTunnel, VpnTunnelType, WireGuardClient
 from .switch_base import GLinetSwitchBase
 

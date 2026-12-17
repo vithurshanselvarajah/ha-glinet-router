@@ -114,7 +114,7 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
-    from .hub import GLinetHub
+    from .coordinator import GLinetHub
 
 
 @dataclass(frozen=True)

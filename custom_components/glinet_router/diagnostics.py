@@ -14,7 +14,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
-from .hub import GLinetHub
+from .coordinator import GLinetHub
 
 TO_REDACT = {
     CONF_HOST,

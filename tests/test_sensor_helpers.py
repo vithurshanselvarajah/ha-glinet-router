@@ -512,7 +512,7 @@ def test_cellular_status_keeps_aggregate_on_firmware_4_8() -> None:
 
 
 def test_normalise_traffic_config_4_8_with_one_sim_present() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": True,
@@ -562,7 +562,7 @@ def test_normalise_traffic_config_4_8_with_one_sim_present() -> None:
 
 
 def test_normalise_traffic_config_4_8_when_no_sim_has_traffic() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": False,
@@ -579,7 +579,7 @@ def test_normalise_traffic_config_4_8_when_no_sim_has_traffic() -> None:
 
 
 def test_normalise_traffic_config_4_8_tolerates_missing_limit_block() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "sim1_traffic_total": 42,
@@ -597,7 +597,7 @@ def test_normalise_traffic_config_4_8_tolerates_missing_limit_block() -> None:
 
 
 def test_normalise_traffic_config_4_9_with_traffic_and_limit() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": True,
@@ -641,7 +641,7 @@ def test_normalise_traffic_config_4_9_with_traffic_and_limit() -> None:
 
 
 def test_normalise_traffic_config_4_9_handles_only_traffic_array() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": False,
@@ -662,7 +662,7 @@ def test_normalise_traffic_config_4_9_handles_only_traffic_array() -> None:
 
 
 def test_normalise_traffic_config_4_9_handles_esim_type() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "traffic": [
@@ -677,14 +677,14 @@ def test_normalise_traffic_config_4_9_handles_esim_type() -> None:
 
 
 def test_normalise_traffic_config_returns_empty_for_non_dict() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     assert _normalise_traffic_config(None, is_firmware_4_9=True) == []
     assert _normalise_traffic_config("not-a-dict", is_firmware_4_9=False) == []
 
 
 def test_compute_days_until_reset_disabled_returns_none() -> None:
-    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
+    from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
     record = {
         "limit_enabled": False,
@@ -697,7 +697,7 @@ def test_compute_days_until_reset_disabled_returns_none() -> None:
 
 
 def test_compute_days_until_reset_unknown_period_returns_none() -> None:
-    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
+    from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
     record = {
         "limit_enabled": True,
@@ -712,7 +712,7 @@ def test_compute_days_until_reset_unknown_period_returns_none() -> None:
 def test_compute_days_until_reset_month_anchor_in_future() -> None:
     from datetime import datetime
 
-    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
+    from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
     now = datetime.now()
     target_day = 5 if now.day < 5 else 20

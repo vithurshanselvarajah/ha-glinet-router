@@ -7,7 +7,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_REPEATER
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry

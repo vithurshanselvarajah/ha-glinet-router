@@ -9,7 +9,7 @@ from homeassistant.components.update import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .hub import GLinetHub
+from .coordinator import GLinetHub
 from .utils import pick_first
 
 if TYPE_CHECKING:
@@ -104,7 +104,7 @@ class GLinetFirmwareUpdateEntity(CoordinatorEntity[GLinetHub], UpdateEntity):
             return None
 
     def _firmware_install_payload(self) -> dict[str, Any] | None:
-        from .hub import _FIRMWARE_INFO_ALIASES
+        from .coordinator import _FIRMWARE_INFO_ALIASES
 
         info = self._hub.upgrade_info
         payload: dict[str, Any] = {

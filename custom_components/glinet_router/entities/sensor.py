@@ -15,7 +15,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_CELLULAR, FEATURE_REPEATER
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import ClientDeviceInfo
 from ..utils import channel_to_band
 from .sensor_descriptions import (

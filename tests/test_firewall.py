@@ -10,8 +10,8 @@ from custom_components.glinet_router.const import (
     CONF_ENABLED_FEATURES,
     FEATURE_FIREWALL,
 )
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.entities.switch import GLinetDMZSwitch, GLinetWANAccessSwitch
-from custom_components.glinet_router.hub import GLinetHub
 from custom_components.glinet_router.models import ClientDeviceInfo
 from tests.test_api_client import FakeSession
 
@@ -316,7 +316,7 @@ async def test_fetch_kmwan_status_stores_response() -> None:
 
 
 async def test_cleanup_stale_devices_removes_unknown_device_entities(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     hub = GLinetHub.__new__(GLinetHub)
     mac = "aa:bb:cc:dd:ee:ff"

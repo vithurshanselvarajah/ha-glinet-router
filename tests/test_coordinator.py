@@ -17,7 +17,7 @@ from custom_components.glinet_router.const import (
     FEATURE_WG_CLIENT,
     FEATURE_WG_SERVER,
 )
-from custom_components.glinet_router.hub import GLinetHub, utcnow
+from custom_components.glinet_router.coordinator import GLinetHub, utcnow
 from custom_components.glinet_router.models import ClientDeviceInfo, RepeaterState, RepeaterStatus
 
 
@@ -80,7 +80,7 @@ async def test_fetch_connected_devices_marks_existing_devices_away_on_empty_clie
     def fake_dispatcher_send(_: Any, event: str) -> None:
         calls.append(event)
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", fake_dispatcher_send)
 
@@ -602,7 +602,7 @@ async def test_fetch_all_data_runs_tasks_sequentially_by_default(
 
 
 def test_parallel_requests_property_default() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {}
@@ -611,7 +611,7 @@ def test_parallel_requests_property_default() -> None:
 
 def test_parallel_requests_property_explicit_true() -> None:
     from custom_components.glinet_router.const import CONF_PARALLEL_REQUESTS
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_PARALLEL_REQUESTS: True}
@@ -619,7 +619,7 @@ def test_parallel_requests_property_explicit_true() -> None:
 
 
 def test_firmware_version_tuple_decodes_sw_version() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._sw_version = "4.9.0"
@@ -636,7 +636,7 @@ def test_firmware_version_tuple_decodes_sw_version() -> None:
 
 
 def test_is_firmware_4_9_or_above_uses_sw_version() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._api = None
@@ -906,7 +906,7 @@ async def test_scan_wifi_networks_stores_results(monkeypatch) -> None:
     def fake_dispatcher_send(hass: Any, event: str) -> None:
         calls.append(event)
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", fake_dispatcher_send)
 
@@ -1674,7 +1674,7 @@ async def test_async_cleanup_keeps_entities_when_cell_state_is_unknown(monkeypat
 
 
 async def test_fetch_cellular_status_dispatches_cellular_status_event(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     dispatched: list[str] = []
     monkeypatch.setattr(
@@ -1713,7 +1713,7 @@ async def test_fetch_cellular_status_dispatches_cellular_status_event(monkeypatc
 async def test_fetch_traffic_config_dispatches_event_when_sim_data_updates(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     dispatched: list[str] = []
     monkeypatch.setattr(
@@ -1768,7 +1768,7 @@ def test_event_cellular_traffic_config_updated_is_per_mac() -> None:
 
 
 async def test_register_periodic_cleanup_registers_interval_tracker(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     captured: dict = {}
 
@@ -1834,7 +1834,7 @@ async def test_async_cleanup_orphaned_sensor_entities_runs_with_no_rules() -> No
 
 
 async def test_fetch_connected_devices_respects_add_all_devices_option(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1870,7 +1870,7 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
     monkeypatch,
 ) -> None:
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1924,7 +1924,7 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
 async def test_online_client_count_uses_raw_router_payload_when_discovery_disabled(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1973,7 +1973,7 @@ async def test_online_client_count_uses_raw_router_payload_when_discovery_disabl
 
 
 async def test_online_client_count_handles_string_online_field(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -2015,7 +2015,7 @@ async def test_online_client_count_handles_string_online_field(monkeypatch) -> N
 async def test_online_client_count_uses_raw_total_even_with_stale_tracked_devices(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -2264,7 +2264,7 @@ async def test_stop_wg_server(monkeypatch) -> None:
 
 
 async def test_cleanup_stale_devices_removes_known_device_entities(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     hub = GLinetHub.__new__(GLinetHub)
     mac = "aa:bb:cc:dd:ee:ff"
@@ -2393,7 +2393,7 @@ def test_apply_option_updates_without_scan_interval_keeps_default() -> None:
 
 
 def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
     from custom_components.glinet_router.api.client import GLinetApiClient
 
     captured: dict[str, Any] = {}
@@ -2420,7 +2420,7 @@ def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
 
 
 def test_create_api_client_defaults_verify_ssl_to_false(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
     from custom_components.glinet_router.api.client import GLinetApiClient
 
     captured: dict[str, Any] = {}

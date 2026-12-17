@@ -19,7 +19,7 @@ from ..const import (
     FEATURE_WG_SERVER,
     FEATURE_ZEROTIER,
 )
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import VpnTunnel, VpnTunnelType
 from .switch_base import GLinetSwitchBase
 from .switch_core import LedSwitch, WifiApSwitch

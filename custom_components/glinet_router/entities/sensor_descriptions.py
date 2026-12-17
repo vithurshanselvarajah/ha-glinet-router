@@ -28,7 +28,7 @@ from ..const import (
     LEGACY_CELLULAR_SENSOR_KEYS,
     WAN_INTERFACE_NAMES,
 )
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import ClientDeviceInfo, RepeaterState
 from ..utils import get_first_int, get_first_value
 

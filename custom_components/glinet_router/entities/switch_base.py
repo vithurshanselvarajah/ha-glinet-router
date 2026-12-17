@@ -9,7 +9,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 
 _LOGGER = logging.getLogger(__name__)
 

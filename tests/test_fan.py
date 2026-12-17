@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.glinet_router.api.exceptions import NonZeroResponse
-from custom_components.glinet_router.hub import GLinetHub
+from custom_components.glinet_router.coordinator import GLinetHub
 
 
 @pytest.fixture

@@ -75,7 +75,7 @@ from .const import (
     LEGACY_CELLULAR_SENSOR_KEYS,
     SUPERSEDED_CELLULAR_SENSOR_KEYS,
 )
-from .hub_helpers import (
+from .coordinator_helpers import (
     _FIRMWARE_INFO_ALIASES,
     EntityCleanupRule,
     _extract_access_macs,

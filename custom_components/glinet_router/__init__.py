@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-    from .hub import GLinetHub
+    from .coordinator import GLinetHub
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    from .hub import GLinetHub
+    from .coordinator import GLinetHub
 
     hub = GLinetHub(hass, entry)
     await hub.async_initialize_hub()

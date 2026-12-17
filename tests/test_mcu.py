@@ -5,9 +5,9 @@ from typing import Any
 
 from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.models import RouterStatus
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.entities.binary_sensor import GLinetBatteryAbnormalBinarySensor
 from custom_components.glinet_router.entities.sensor import HUB_SENSORS
-from custom_components.glinet_router.hub import GLinetHub
 from tests.test_api_client import FakeSession
 
 

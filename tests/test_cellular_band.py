@@ -11,12 +11,12 @@ from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.exceptions import NonZeroResponse
 from custom_components.glinet_router.api.modules.modem import ModemModule
 from custom_components.glinet_router.const import FEATURE_CELLULAR
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.diagnostics import TO_REDACT
 from custom_components.glinet_router.entities.sensor_descriptions import (
     HUB_SENSORS,
     _sensor_is_enabled,
 )
-from custom_components.glinet_router.hub import GLinetHub
 from tests.test_api_client import FakeSession
 
 # GL-X2000 / 4.7.19 capture: personal identifiers omitted; cell IDs substituted.

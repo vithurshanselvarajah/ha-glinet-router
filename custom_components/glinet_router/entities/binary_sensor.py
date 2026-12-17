@@ -7,7 +7,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_MCU_BATTERY, FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import ParentalGroup
 
 if TYPE_CHECKING:

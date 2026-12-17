@@ -5,7 +5,7 @@ from typing import Any
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.entity import DeviceInfo
 
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import ClientDeviceInfo, ParentalGroup
 from .switch_base import GLinetSwitchBase
 
