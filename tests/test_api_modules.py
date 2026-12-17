@@ -200,3 +200,120 @@ async def test_wg_server_peer_list_and_mutation_helpers() -> None:
 async def test_wg_server_peer_list_defaults_to_empty() -> None:
     module = _module(WgServerModule, {})
     assert await module.get_peer_list() == []
+
+
+from custom_components.glinet_router.api.modules.repeater import RepeaterModule
+from custom_components.glinet_router.api.modules.vpn_client import VpnClientModule
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [("get_status", {"a": 1}), ("get_tunnel", {"tunnels": []})],
+)
+async def test_vpn_client_readers(method, expected) -> None:
+    module = _module(VpnClientModule, expected)
+    assert await getattr(module, method)() == expected
+
+
+async def test_vpn_client_set_tunnel_without_via() -> None:
+    module = _module(VpnClientModule, {"ok": 1})
+    await module.set_tunnel(1, True)
+    module._call.assert_awaited_once_with(
+        "vpn-client", "set_tunnel", {"enabled": True, "tunnel_id": 1}
+    )
+
+
+async def test_vpn_client_set_tunnel_with_via() -> None:
+    module = _module(VpnClientModule, {"ok": 1})
+    await module.set_tunnel(1, False, via={"type": "wireguard"})
+    module._call.assert_awaited_once_with(
+        "vpn-client",
+        "set_tunnel",
+        {"enabled": False, "tunnel_id": 1, "via": {"type": "wireguard"}},
+    )
+
+
+async def test_vpn_client_set_tunnel_by_peer_optional_fields() -> None:
+    module = _module(VpnClientModule, {"ok": 1})
+    await module.set_tunnel_by_peer(True, "wireguard")
+    module._call.assert_awaited_once_with(
+        "vpn-client", "set_tunnel", {"enabled": True, "type": "wireguard"}
+    )
+
+
+async def test_vpn_client_set_tunnel_by_peer_includes_ids() -> None:
+    module = _module(VpnClientModule, {"ok": 1})
+    await module.set_tunnel_by_peer(True, "openvpn", group_id=1, peer_id=2, tunnel_id=3)
+    module._call.assert_awaited_once_with(
+        "vpn-client",
+        "set_tunnel",
+        {"enabled": True, "type": "openvpn", "group_id": 1, "peer_id": 2, "tunnel_id": 3},
+    )
+
+
+@pytest.mark.parametrize(
+    ("method", "response", "expected"),
+    [
+        ("get_status", {"a": 1}, {"a": 1}),
+        ("get_config", {"ssid": "x"}, {"ssid": "x"}),
+        ("set_config", None, {}),
+        ("set_config", {"ok": 1}, {"ok": 1}),
+        ("disconnect", None, {}),
+        ("enter_bare_mode", {"ok": 1}, {"ok": 1}),
+        ("exit_bare_mode", None, {}),
+        ("get_channel_prompt", {"ok": 1}, {"ok": 1}),
+        ("set_channel_prompt", None, {}),
+        ("remove_saved_ap", None, {}),
+    ],
+)
+async def test_repeater_helpers(method, response, expected) -> None:
+    module = _module(RepeaterModule, response)
+    if method in {"set_config", "set_channel_prompt"}:
+        assert await getattr(module, method)({}) == expected
+    elif method == "remove_saved_ap":
+        assert await getattr(module, method)("x") == expected
+    else:
+        assert await getattr(module, method)() == expected
+
+
+async def test_repeater_scan_uses_long_timeout_and_extracts_results() -> None:
+    client = SimpleNamespace(
+        sid="s",
+        _build_sid_payload=lambda *args: {"args": args},
+        _send_request=AsyncMock(return_value={"res": [{"ssid": "a"}]}),
+    )
+    module = RepeaterModule(client)
+
+    assert await module.scan({"refresh": True}) == [{"ssid": "a"}]
+    assert client._send_request.await_args.kwargs["timeout_seconds"] == 30
+
+
+async def test_repeater_connect_uses_long_timeout() -> None:
+    client = SimpleNamespace(
+        sid="s",
+        _build_sid_payload=lambda *args: {"args": args},
+        _send_request=AsyncMock(return_value={"ok": 1}),
+    )
+    module = RepeaterModule(client)
+
+    assert await module.connect({"ssid": "x"}) == {"ok": 1}
+    assert client._send_request.await_args.kwargs["timeout_seconds"] == 5
+
+
+async def test_repeater_connect_returns_empty_when_no_payload() -> None:
+    client = SimpleNamespace(
+        sid="s",
+        _build_sid_payload=lambda *args: {"args": args},
+        _send_request=AsyncMock(return_value={}),
+    )
+    assert await RepeaterModule(client).connect({}) == {}
+
+
+async def test_repeater_saved_ap_list_extracts_entries() -> None:
+    module = _module(RepeaterModule, {"res": [{"ssid": "a"}, {"ssid": "b"}]})
+    assert await module.get_saved_ap_list() == [{"ssid": "a"}, {"ssid": "b"}]
+
+
+async def test_repeater_saved_ap_list_defaults_to_empty() -> None:
+    module = _module(RepeaterModule, {})
+    assert await module.get_saved_ap_list() == []
