@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.glinet_router.api.exceptions import NonZeroResponse
+from custom_components.glinet_router.api.modules import modem as modem_module
 from custom_components.glinet_router.api.modules.modem import ModemModule
 
 
@@ -197,9 +198,6 @@ async def test_49_info_lists_modems_from_status() -> None:
     info = await module._get_info_49()
 
     assert info == {"modems": [{"bus": "0001", "slot": 1, "iccid": "x", "sms_support": True}]}
-
-
-from custom_components.glinet_router.api.modules import modem as modem_module
 
 
 def test_latest_signals_by_slot_keeps_newest() -> None:
