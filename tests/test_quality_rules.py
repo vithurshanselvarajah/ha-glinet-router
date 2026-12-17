@@ -204,3 +204,30 @@ def test_services_are_registered_only_from_async_setup() -> None:
         if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_setup"
     )
     assert "async_setup_services(hass)" in ast.unparse(setup)
+
+
+def test_client_unique_ids_share_one_segment() -> None:
+    offenders: list[str] = []
+    for path in (INTEGRATION / "entities").rglob("*.py"):
+        for line in path.read_text().splitlines():
+            if "uid/" not in line:
+                continue
+            for platform in ("sensor/", "switch/", "button/", "select/", "binary_sensor/"):
+                if f"uid/{platform}" in line:
+                    offenders.append(f"{path.name}: {line.strip()}")
+    assert offenders == []
+
+
+def test_extract_mac_from_entry_handles_malformed_ids() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.coordinator import GLinetHub
+
+    entry = lambda uid, domain="sensor": SimpleNamespace(unique_id=uid, domain=domain)  # noqa: E731
+    mac = "aa:bb:cc:dd:ee:ff"
+
+    assert GLinetHub._extract_mac_from_entry(entry(mac, "device_tracker")) == mac
+    assert GLinetHub._extract_mac_from_entry(entry(f"uid/client/{mac}/rx_rate")) == mac
+    assert GLinetHub._extract_mac_from_entry(entry(f"uid/client/{mac}/internet_access")) == mac
+    assert GLinetHub._extract_mac_from_entry(entry("uid/client/short")) is None
+    assert GLinetHub._extract_mac_from_entry(entry("uid/00:11:22:33:44:55/uptime")) is None

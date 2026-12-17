@@ -228,7 +228,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if entry.domain == TRACKER_DOMAIN:
             return entry.unique_id
         if entry.unique_id.startswith("uid/client/"):
-            return entry.unique_id.split("/")[2]
+            parts = entry.unique_id.split("/")
+            if len(parts) >= 4 and parts[2]:
+                return parts[2]
         return None
 
     def _wan_status_entity_selected(self, unique_id: str) -> bool:
