@@ -432,8 +432,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
             else:
-                if format_mac(info[CONF_MAC]) != entry.unique_id:
-                    return self.async_abort(reason="wrong_device")
+                await self.async_set_unique_id(format_mac(info[CONF_MAC]))
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
                 return self.async_update_reload_and_abort(
                     entry,
                     data_updates={
