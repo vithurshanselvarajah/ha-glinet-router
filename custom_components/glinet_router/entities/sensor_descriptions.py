@@ -120,7 +120,7 @@ def _cellular_mode(hub: GLinetHub) -> str | None:
         nr_mode = str(nr.get("mode") or "").strip() or "NR5G"
         if lte:
             return nr_mode if _is_nr_standalone(nr_mode) else "5G NSA"
-        return "5G SA" if _is_nr_standalone(nr_mode) else nr_mode
+        return "5G SA" if _is_nr_standalone(nr_mode) else "5G NSA"
     if lte:
         return str(lte.get("mode") or "").strip() or None
     return get_first_value(hub.cellular_status, ("network_type", "service_type"))
@@ -219,7 +219,7 @@ def _build_cellular_traffic_descriptions(
             sim_type=sim_type,
             requires_limit=True,
             value_fn=lambda hub, current_slot, current_sim_type: (
-                record.get("threshold")
+                _threshold_bytes(record)
                 if (record := _get_traffic_sim(hub, current_slot)) is not None
                 and _traffic_sim_limit_enabled(hub, current_slot)
                 else None
@@ -231,6 +231,20 @@ def _build_cellular_traffic_descriptions(
             ),
         ),
     )
+
+
+_UNIT_MULTIPLIERS = {"KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
+
+
+def _threshold_bytes(record: dict[str, Any]) -> int | None:
+    threshold = record.get("threshold")
+    multiplier = _UNIT_MULTIPLIERS.get(str(record.get("unit") or "").upper())
+    if threshold is None or multiplier is None:
+        return None
+    try:
+        return int(threshold) * multiplier
+    except (TypeError, ValueError):
+        return None
 
 
 def _cellular_traffic_attributes(hub: GLinetHub, slot: int) -> dict[str, Any] | None:

@@ -785,7 +785,7 @@ def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
     by_key = {d.key: d for d in descs}
     assert by_key["traffic_total"].value_fn(hub, 1, 0) == 4096
     assert by_key["days_until_reset"].value_fn(hub, 1, 0) == 12
-    assert by_key["data_limit"].value_fn(hub, 1, 0) == 10
+    assert by_key["data_limit"].value_fn(hub, 1, 0) == 10 * 1024**3
 
     for d in descs:
         assert d.value_fn(hub, 2, 0) is None
@@ -1040,6 +1040,58 @@ def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
     assert by_key["traffic_total"].requires_limit is False
     assert by_key["days_until_reset"].requires_limit is True
     assert by_key["data_limit"].requires_limit is True
+
+
+def test_data_limit_is_reported_in_bytes_using_the_router_unit() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _build_cellular_traffic_descriptions,
+    )
+
+    desc = {d.key: d for d in _build_cellular_traffic_descriptions(1, 0)}["data_limit"]
+    hub = types.SimpleNamespace(
+        traffic_sim_data={
+            1: {
+                "slot": 1,
+                "sim_type": 0,
+                "limit_enabled": True,
+                "threshold": 5,
+                "unit": "GB",
+                "traffic_total": 1024,
+            }
+        }
+    )
+    assert desc.value_fn(hub, 1, 0) == 5 * 1024**3
+
+
+def test_data_limit_is_unknown_without_a_recognised_unit() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _build_cellular_traffic_descriptions,
+    )
+
+    desc = {d.key: d for d in _build_cellular_traffic_descriptions(1, 0)}["data_limit"]
+    hub = types.SimpleNamespace(
+        traffic_sim_data={
+            1: {
+                "slot": 1,
+                "sim_type": 0,
+                "limit_enabled": True,
+                "threshold": 5,
+                "unit": None,
+                "traffic_total": 1024,
+            }
+        }
+    )
+    assert desc.value_fn(hub, 1, 0) is None
+
+
+def test_nsa_is_labelled_5g_nsa_even_without_the_lte_anchor() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    desc = next(d for d in HUB_SENSORS if d.key == "cellular_mode")
+    hub = types.SimpleNamespace(
+        cellular_status={"modems": [{"cell_info_nr": {"mode": "NR5G-NSA", "band": 78}}]}
+    )
+    assert desc.value_fn(hub) == "5G NSA"
 
 
 def test_every_hub_sensor_declares_an_mdi_icon() -> None:
