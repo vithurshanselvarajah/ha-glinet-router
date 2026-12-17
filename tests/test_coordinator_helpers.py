@@ -274,7 +274,6 @@ def test_days_until_reset_year_rolls_forward() -> None:
 
 
 def test_days_until_reset_month_rolls_to_next_year() -> None:
-    now = utcnow().replace(tzinfo=None)
     record = {
         "limit_enabled": True,
         "reset_period": "month",
