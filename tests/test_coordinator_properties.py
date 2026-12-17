@@ -117,8 +117,9 @@ def test_is_firmware_4_9_or_above_uses_cached_version() -> None:
 
 
 def test_router_api_requires_initialisation() -> None:
+    hub = _hub()
     with pytest.raises(RuntimeError):
-        _hub().router_api
+        assert hub.router_api is not None
 
 
 def test_router_device_id_resolves_device() -> None:
