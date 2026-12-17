@@ -50,7 +50,6 @@ async def async_setup_entry(
 class GLinetDevice(GLinetEntity, ScannerEntity):
     _attr_source_type = SourceType.ROUTER
     _attr_icon = "mdi:radar"
-    _attr_should_poll = False
 
     def __init__(self, hub: GLinetHub, device: ClientDeviceInfo) -> None:
         super().__init__(hub)

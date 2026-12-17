@@ -83,14 +83,8 @@ def test_device_tracker_names_itself_after_the_device() -> None:
     assert tracker._attr_device_info["name"] == "Phone"
 
 
-def test_quality_scale_file_declares_every_rule() -> None:
-    import yaml
-
-    declared = yaml.safe_load((INTEGRATION / "quality_scale.yaml").read_text())["rules"]
-    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
-
-    assert manifest["quality_scale"] == "bronze"
-    bronze = {
+TIER_RULES = {
+    "bronze": {
         "action-setup",
         "appropriate-polling",
         "brands",
@@ -111,8 +105,33 @@ def test_quality_scale_file_declares_every_rule() -> None:
         "test-before-configure",
         "test-before-setup",
         "unique-config-entry",
-    }
-    for rule in bronze:
+    },
+    "silver": {
+        "action-exceptions",
+        "config-entry-unloading",
+        "docs-configuration-parameters",
+        "docs-installation-parameters",
+        "entity-unavailable",
+        "integration-owner",
+        "log-when-unavailable",
+        "parallel-updates",
+        "reauthentication-flow",
+        "test-coverage",
+    },
+}
+
+TIER_ORDER = list(TIER_RULES)
+
+
+def test_quality_scale_file_declares_every_rule() -> None:
+    import yaml
+
+    declared = yaml.safe_load((INTEGRATION / "quality_scale.yaml").read_text())["rules"]
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+
+    reached = TIER_ORDER.index(manifest["quality_scale"])
+    required = {rule for tier in TIER_ORDER[: reached + 1] for rule in TIER_RULES[tier]}
+    for rule in sorted(required):
         value = declared[rule]
         status = value if isinstance(value, str) else value["status"]
         assert status in {"done", "exempt"}, rule
@@ -323,3 +342,29 @@ def test_parallel_updates_values_match_platform_kind() -> None:
         assert value is not None, name
         expected = 0 if name in read_only else 1
         assert value == expected, f"{name} should be {expected}, got {value}"
+
+
+DOCS = INTEGRATION.parents[1] / "docs"
+
+
+def _translated_labels(scope: str, step: str) -> set[str]:
+    data = json.loads((INTEGRATION / "strings.json").read_text())
+    return set(data[scope]["step"][step]["data"].values())
+
+
+def test_setup_parameters_are_documented_by_label() -> None:
+    documented = (DOCS / "Home.md").read_text()
+    missing = [label for label in _translated_labels("config", "user") if label not in documented]
+    assert missing == []
+
+
+def test_options_parameters_are_documented_by_label() -> None:
+    documented = (DOCS / "Home.md").read_text()
+    missing = [label for label in _translated_labels("options", "init") if label not in documented]
+    assert missing == []
+
+
+def test_options_docs_point_at_the_shared_parameter_table() -> None:
+    documented = (DOCS / "Home.md").read_text()
+    assert "## Options" in documented
+    assert "configure" in documented.lower()
