@@ -13,9 +13,10 @@ from .entity import GLinetEntity
 from .utils import pick_first
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .types import GLinetConfigEntry
 
 
 # The router accepts one firmware action at a time.
@@ -23,9 +24,9 @@ PARALLEL_UPDATES = 1
 
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     async_add_entities([GLinetFirmwareUpdateEntity(hub)], True)
 
 

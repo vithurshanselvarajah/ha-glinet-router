@@ -43,14 +43,15 @@ from .sensor_descriptions import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .types import GLinetConfigEntry
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     tracked: set[str] = set()
     entities: list[SensorEntity] = [
         SystemStatusSensor(hub=hub, entity_description=description)

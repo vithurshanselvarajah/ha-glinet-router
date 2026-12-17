@@ -13,18 +13,19 @@ from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+    from .types import GLinetConfigEntry
 
 DEFAULT_DEVICE_NAME = "Unknown device"
 
 
 async def async_setup_entry(
     _: HomeAssistant,
-    entry: ConfigEntry,
+    entry: GLinetConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     tracked: set[str] = set()
 
     @callback

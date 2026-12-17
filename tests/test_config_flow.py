@@ -323,6 +323,7 @@ async def test_user_flow_recovers_from_cannot_connect(hass) -> None:
         result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == "00:11:22:33:44:55"
 
 
 async def test_user_flow_recovers_from_invalid_auth(hass) -> None:
@@ -338,6 +339,7 @@ async def test_user_flow_recovers_from_invalid_auth(hass) -> None:
         result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == "00:11:22:33:44:55"
 
 
 async def test_user_flow_recovers_from_unknown_error(hass) -> None:
@@ -353,6 +355,7 @@ async def test_user_flow_recovers_from_unknown_error(hass) -> None:
         result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == "00:11:22:33:44:55"
 
 
 async def test_user_flow_aborts_on_duplicate(hass) -> None:
@@ -387,6 +390,7 @@ async def test_dhcp_flow_discovers_and_creates_entry(hass) -> None:
         result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == "00:11:22:33:44:55"
 
 
 async def test_dhcp_flow_aborts_when_unreachable(hass) -> None:

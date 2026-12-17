@@ -47,9 +47,10 @@ from .switch_vpn import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .types import GLinetConfigEntry
 
 
 def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:
@@ -69,9 +70,9 @@ def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:
 
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     entities: list[SwitchEntity] = []
     dashboard_tunnels = _candidate_tunnels_for_features(hub)
 

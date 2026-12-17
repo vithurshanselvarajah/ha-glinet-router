@@ -15,9 +15,10 @@ from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo, ScannedNetwork
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from .types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,9 +37,9 @@ API_TO_BAND = {None: BAND_AUTO, "5g": BAND_5GHZ, "2g": BAND_24GHZ}
 
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     entities: list[SelectEntity] = []
     if hub.feature_enabled(FEATURE_REPEATER):
         entities.extend([WifiNetworkSelect(hub), RepeaterBandSelect(hub)])

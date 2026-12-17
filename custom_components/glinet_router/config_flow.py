@@ -59,6 +59,8 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
+    from .types import GLinetConfigEntry
+
 _LOGGER = logging.getLogger(__name__)
 
 FEATURE_OPTIONS: list[selector.SelectOptionDict] = [
@@ -455,7 +457,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(_: config_entries.ConfigEntry) -> OptionsFlowHandler:
+    def async_get_options_flow(_: GLinetConfigEntry) -> OptionsFlowHandler:
         return OptionsFlowHandler()
 
 

@@ -117,9 +117,10 @@ from .utils import compute_mac_offset, get_first_int, pick_first
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_registry import RegistryEntry
+
+    from .types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 DEFAULT_SCAN_INTERVAL = 30
@@ -127,7 +128,9 @@ T = TypeVar("T")
 
 
 class GLinetHub(DataUpdateCoordinator[None]):
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    config_entry: GLinetConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: GLinetConfigEntry) -> None:
         settings = dict(entry.data) | dict(entry.options)
         scan_seconds = int(settings.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         super().__init__(

@@ -8,10 +8,9 @@ import homeassistant.helpers.config_validation as cv
 from .const import DOMAIN
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-    from .coordinator import GLinetHub
+    from .types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,11 +34,11 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: GLinetConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: GLinetConfigEntry) -> bool:
     from .coordinator import GLinetHub
 
     hub = GLinetHub(hass, entry)
@@ -51,7 +50,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def handle_options_update(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    hub: GLinetHub = entry.runtime_data
+async def handle_options_update(hass: HomeAssistant, entry: GLinetConfigEntry) -> None:
+    hub = entry.runtime_data
     if hub.apply_option_updates(dict(entry.options)):
         await hass.config_entries.async_reload(entry.entry_id)

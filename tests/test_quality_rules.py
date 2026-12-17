@@ -9,6 +9,7 @@ from custom_components.glinet_router.const import DOMAIN
 from custom_components.glinet_router.entities.device_tracker import GLinetDevice
 
 INTEGRATION = Path(__file__).resolve().parents[1] / "custom_components" / "glinet_router"
+DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 
 def _schema_fields() -> set[str]:
@@ -139,8 +140,23 @@ def test_quality_scale_file_declares_every_rule() -> None:
 
 def test_every_service_is_documented() -> None:
     names = re.findall(r"^([a-z_]+):$", (INTEGRATION / "services.yaml").read_text(), re.MULTILINE)
-    docs = (INTEGRATION.parents[1] / "docs" / "services.md").read_text()
+    docs = (DOCS / "services.md").read_text()
     assert [name for name in names if f"`{name}`" not in docs] == []
+
+
+def test_every_service_field_is_documented() -> None:
+    import yaml
+
+    services = yaml.safe_load((INTEGRATION / "services.yaml").read_text())
+    documented = "\n".join(path.read_text() for path in DOCS.glob("*.md"))
+    undocumented: list[str] = []
+    for name, spec in services.items():
+        for field in (spec or {}).get("fields") or {}:
+            if field == "mac":
+                continue
+            if f"{name}" not in documented or field not in documented:
+                undocumented.append(f"{name}.{field}")
+    assert undocumented == []
 
 
 def test_async_setup_services_is_a_callback_taking_only_hass() -> None:
@@ -342,9 +358,6 @@ def test_parallel_updates_values_match_platform_kind() -> None:
         assert value is not None, name
         expected = 0 if name in read_only else 1
         assert value == expected, f"{name} should be {expected}, got {value}"
-
-
-DOCS = INTEGRATION.parents[1] / "docs"
 
 
 def _translated_labels(scope: str, step: str) -> set[str]:

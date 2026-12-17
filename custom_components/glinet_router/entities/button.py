@@ -10,15 +10,16 @@ from ..coordinator import GLinetHub
 from ..entity import GLinetEntity
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+    from .types import GLinetConfigEntry
+
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     entities = [RebootButton(hub), TestFanButton(hub)]
     if hub.feature_enabled(FEATURE_REPEATER):
         entities.extend([DisconnectRepeaterButton(hub), ScanWifiButton(hub)])
