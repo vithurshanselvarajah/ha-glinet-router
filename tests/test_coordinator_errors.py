@@ -319,3 +319,189 @@ async def test_wifi_poll_ignores_empty_response() -> None:
 
     assert hub._wifi_ifaces == {}
     assert hub._wifi_supported is False
+
+
+def _ovpn_hub(clients, state) -> GLinetHub:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._ovpn_clients = {}
+    hub._ovpn_raw_clients = {}
+    hub._ovpn_connections = None
+    hub._ovpn_client_status = {}
+    hub._api = SimpleNamespace(
+        ovpn_client=SimpleNamespace(
+            get_ovpn_clients=AsyncMock(return_value=clients),
+            get_status=AsyncMock(return_value=state),
+        )
+    )
+    return hub
+
+
+async def test_ovpn_clients_parses_fields() -> None:
+    hub = _ovpn_hub(
+        [
+            {
+                "group_id": 1,
+                "client_id": 2,
+                "name": "London",
+                "location": "uk ; ie",
+                "remote": "vpn.example.com",
+                "raw_data": {"x": 1},
+            }
+        ],
+        [],
+    )
+
+    await hub.fetch_ovpn_clients()
+
+    client = hub._ovpn_clients["1_2"]
+    assert client.locations == ["uk", "ie"]
+    assert client.remotes == ["vpn.example.com"]
+    assert hub._ovpn_raw_clients["1_2"] == {"x": 1}
+    assert hub._ovpn_connections == []
+
+
+async def test_ovpn_clients_accepts_remote_lists() -> None:
+    hub = _ovpn_hub(
+        [
+            {
+                "group_id": 1,
+                "client_id": 1,
+                "name": "A",
+                "remote": ["a", "b"],
+                "raw_data": {},
+            }
+        ],
+        [],
+    )
+
+    await hub.fetch_ovpn_clients()
+
+    assert hub._ovpn_clients["1_1"].remotes == ["a", "b"]
+
+
+async def test_ovpn_clients_marks_connected_from_status() -> None:
+    hub = _ovpn_hub(
+        [{"group_id": 1, "client_id": 1, "name": "A", "raw_data": {}}],
+        [{"type": "openvpn", "status": 1, "group_id": 1, "client_id": 1, "tunnel_id": 9}],
+    )
+
+    await hub.fetch_ovpn_clients()
+
+    assert hub._ovpn_clients["1_1"].connected is True
+    assert hub._ovpn_clients["1_1"].tunnel_id == 9
+    assert hub._ovpn_connections == [hub._ovpn_clients["1_1"]]
+
+
+async def test_ovpn_clients_skips_other_tunnel_types() -> None:
+    hub = _ovpn_hub(
+        [{"group_id": 1, "client_id": 1, "name": "A", "raw_data": {}}],
+        [{"type": "wireguard", "status": 1, "group_id": 1, "client_id": 1}],
+    )
+
+    await hub.fetch_ovpn_clients()
+
+    assert hub._ovpn_connections == []
+
+
+async def test_ovpn_clients_handles_missing_status() -> None:
+    hub = _ovpn_hub([{"group_id": 1, "client_id": 1, "name": "A", "raw_data": {}}], None)
+
+    await hub.fetch_ovpn_clients()
+
+    assert hub._ovpn_client_status == {}
+    assert hub._ovpn_connections is None
+
+
+async def test_ovpn_clients_bails_when_client_list_missing() -> None:
+    hub = _ovpn_hub(None, [])
+
+    await hub.fetch_ovpn_clients()
+
+    assert hub._ovpn_clients == {}
+
+
+def _wg_hub(clients, state) -> GLinetHub:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._wireguard_clients = {}
+    hub._wireguard_connections = None
+    hub._api = SimpleNamespace(
+        wg_client=SimpleNamespace(
+            get_wireguard_clients=AsyncMock(return_value=clients),
+            get_wireguard_state=AsyncMock(return_value=state),
+        )
+    )
+    return hub
+
+
+async def test_wireguard_clients_keyed_by_peer() -> None:
+    hub = _wg_hub(
+        [{"peer_id": "7", "group_id": "1", "name": "Home", "tunnel_id": "3"}],
+        [],
+    )
+
+    await hub.fetch_wireguard_clients()
+
+    client = hub._wireguard_clients[7]
+    assert client.name == "Home"
+    assert client.tunnel_id == 3
+    assert hub._wireguard_connections == []
+
+
+async def test_wireguard_connected_by_status() -> None:
+    hub = _wg_hub([{"peer_id": 7, "group_id": 1, "name": "Home"}], [{"peer_id": 7, "status": 1}])
+
+    await hub.fetch_wireguard_clients()
+
+    assert hub._wireguard_clients[7].connected is True
+    assert hub._wireguard_connections == [hub._wireguard_clients[7]]
+
+
+async def test_wireguard_connected_by_enabled_flag() -> None:
+    hub = _wg_hub(
+        [{"peer_id": 7, "group_id": 1, "name": "Home"}], [{"peer_id": 7, "enabled": True}]
+    )
+
+    await hub.fetch_wireguard_clients()
+
+    assert hub._wireguard_clients[7].connected is True
+
+
+async def test_wireguard_ignores_other_tunnel_types() -> None:
+    hub = _wg_hub(
+        [{"peer_id": 7, "group_id": 1, "name": "Home"}],
+        [{"type": "openvpn", "peer_id": 7, "status": 1}],
+    )
+
+    await hub.fetch_wireguard_clients()
+
+    assert hub._wireguard_connections == []
+
+
+async def test_wireguard_ignores_unknown_peers() -> None:
+    hub = _wg_hub([{"peer_id": 7, "group_id": 1, "name": "Home"}], [{"peer_id": 99, "status": 1}])
+
+    await hub.fetch_wireguard_clients()
+
+    assert hub._wireguard_connections == []
+
+
+async def test_wireguard_handles_missing_state() -> None:
+    hub = _wg_hub([{"peer_id": 7, "group_id": 1, "name": "Home"}], None)
+
+    await hub.fetch_wireguard_clients()
+
+    assert hub._wireguard_connections is None
+
+
+async def test_wireguard_bails_when_client_list_missing() -> None:
+    hub = _wg_hub(None, [])
+
+    await hub.fetch_wireguard_clients()
+
+    assert hub._wireguard_clients == {}
