@@ -48,7 +48,6 @@ async def async_setup_entry(
 
 
 class GLinetDevice(GLinetEntity, ScannerEntity):
-    _attr_has_entity_name = False
     _attr_source_type = SourceType.ROUTER
     _attr_icon = "mdi:radar"
     _attr_should_poll = False
@@ -59,7 +58,6 @@ class GLinetDevice(GLinetEntity, ScannerEntity):
         self._device = device
         self._attr_unique_id = device.mac
         self._attr_hostname = device.name or DEFAULT_DEVICE_NAME
-        self._attr_name = self._attr_hostname
         self._attr_ip_address = device.ip_address
         self._attr_mac_address = device.mac
         self._attr_device_info = DeviceInfo(  # type: ignore[assignment]
@@ -85,6 +83,5 @@ class GLinetDevice(GLinetEntity, ScannerEntity):
     def _handle_coordinator_update(self) -> None:
         self._device = self._hub.tracked_devices[self._device.mac]
         self._attr_hostname = self._device.name or DEFAULT_DEVICE_NAME
-        self._attr_name = self._attr_hostname
         self._attr_ip_address = self._device.ip_address
         super()._handle_coordinator_update()

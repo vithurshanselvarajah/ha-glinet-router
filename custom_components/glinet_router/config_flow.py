@@ -21,7 +21,6 @@ from .const import (
     CONF_CLEANUP_DEVICES,
     CONF_ENABLED_FEATURES,
     CONF_PARALLEL_REQUESTS,
-    CONF_SCAN_INTERVAL,
     CONF_TITLE,
     CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
     CONF_UNKNOWN_DEVICES_FILTER_MODE,
@@ -183,10 +182,6 @@ def _config_schema(
                 multiple=True,
             )
         ),
-        vol.Optional(
-            CONF_SCAN_INTERVAL,
-            default=30,
-        ): vol.All(vol.Coerce(int), vol.Clamp(min=10, max=300)),
         vol.Optional(CONF_ADD_ALL_DEVICES, default=False): bool,
         vol.Optional(
             CONF_CLEANUP_DEVICES,
@@ -312,6 +307,8 @@ async def process_user_input(
             CONF_HOST: data[CONF_HOST],
             CONF_PASSWORD: data.get(CONF_PASSWORD, DEFAULT_PASSWORD) if valid_auth else "",
             CONF_VERIFY_SSL: verify_ssl_choice,
+        },
+        "options": {
             CONF_CONSIDER_HOME: data.get(
                 CONF_CONSIDER_HOME,
                 DEFAULT_CONSIDER_HOME.total_seconds(),
@@ -323,10 +320,6 @@ async def process_user_input(
             CONF_WAN_STATUS_MONITORS: data.get(
                 CONF_WAN_STATUS_MONITORS,
                 _default_wan_status_monitors(hub.wan_interfaces),
-            ),
-            CONF_SCAN_INTERVAL: data.get(
-                CONF_SCAN_INTERVAL,
-                30,
             ),
             CONF_ADD_ALL_DEVICES: data.get(CONF_ADD_ALL_DEVICES, False),
             CONF_CLEANUP_DEVICES: data.get(CONF_CLEANUP_DEVICES, 0),
@@ -372,7 +365,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 unique_id = format_mac(info[CONF_MAC])
                 await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=info[CONF_TITLE], data=info["data"])
+                return self.async_create_entry(
+                    title=info[CONF_TITLE],
+                    data=info["data"],
+                    options=info["options"],
+                )
 
         defaults = user_input or self._discovered_data or {}
         return self.async_show_form(
@@ -406,7 +403,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except CannotConnect:
             return self.async_abort(reason="cannot_connect")
 
-        self._discovered_data = entry["data"]
+        self._discovered_data = entry["data"] | entry["options"]
         return await self.async_step_user()
 
     @staticmethod
@@ -431,7 +428,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             else:
                 return self.async_create_entry(
                     title="",
-                    data=self.config_entry.options | info["data"],
+                    data=info["options"],
                 )
 
         defaults = {**self.config_entry.data, **self.config_entry.options}

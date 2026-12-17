@@ -9,28 +9,28 @@
           "password": "Admin Password",
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
-          "scan_interval": "Update Interval",
           "enabled_features": "Enabled features",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
           "cleanup_devices": "Auto-cleanup unknown devices",
           "unknown_devices_filter_mode": "Unknown Devices Filter Mode",
           "unknown_devices_filter_select": "Select Unknown Devices",
-          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)"
+          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)",
+          "parallel_requests": "Faster updates (parallel fetching)"
         },
         "data_description": {
           "host": "Use the router URL or IP address (for example: http://192.168.8.1).",
           "password": "Provide the same password you use for the router admin interface.",
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
           "consider_home": "Set how many seconds a client can be offline before it is marked away.",
-          "scan_interval": "Number of seconds between polling the router for updates.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
           "cleanup_devices": "Set this to 0 to disable automatic cleanup. Any other number is treated as minutes; unknown discovered devices are removed after that period if they remain offline or disconnected.",
           "unknown_devices_filter_mode": "Select whether the list of unknown devices behaves as a whitelist or blacklist. (Blank defaults to Blacklist which won't block anything)",
           "unknown_devices_filter_select": "Select from currently discovered unknown devices to whitelist or blacklist.",
-          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist."
+          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.",
+          "parallel_requests": "Fetch data from all features at the same time to speed up each refresh. Off (default) is gentler on small routers."
         }
       }
     },
@@ -51,28 +51,28 @@
           "password": "Admin Password",
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
-          "scan_interval": "Update Interval",
           "enabled_features": "Enabled features",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
           "cleanup_devices": "Auto-cleanup unknown devices",
           "unknown_devices_filter_mode": "Unknown Devices Filter Mode",
           "unknown_devices_filter_select": "Select Unknown Devices",
-          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)"
+          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)",
+          "parallel_requests": "Faster updates (parallel fetching)"
         },
         "data_description": {
           "host": "Use the router URL or IP address (for example: http://192.168.8.1).",
           "password": "Provide the same password you use for the router admin interface.",
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
           "consider_home": "Set how many seconds a client can be offline before it is marked away.",
-          "scan_interval": "Number of seconds between polling the router for updates.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
           "cleanup_devices": "Set this to 0 to disable automatic cleanup. Any other number is treated as minutes; unknown discovered devices are removed after that period if they remain offline or disconnected.",
           "unknown_devices_filter_mode": "Select whether the list of unknown devices behaves as a whitelist or blacklist. (Blank defaults to Blacklist which won't block anything)",
           "unknown_devices_filter_select": "Select from currently discovered unknown devices to whitelist or blacklist.",
-          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist."
+          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.",
+          "parallel_requests": "Fetch data from all features at the same time to speed up each refresh. Off (default) is gentler on small routers."
         }
       }
     }

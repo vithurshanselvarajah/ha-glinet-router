@@ -51,8 +51,8 @@ async def test_process_user_input_stores_enabled_features(monkeypatch) -> None:
         types.SimpleNamespace(),
     )
 
-    assert result["data"][CONF_ENABLED_FEATURES] == [FEATURE_REPEATER]
-    assert result["data"][CONF_WAN_STATUS_MONITORS] == [
+    assert result["options"][CONF_ENABLED_FEATURES] == [FEATURE_REPEATER]
+    assert result["options"][CONF_WAN_STATUS_MONITORS] == [
         "wan:ipv4",
         "wan:ipv6",
         "wwan:ipv4",
@@ -83,11 +83,11 @@ async def test_process_user_input_defaults_enabled_features_when_missing(monkeyp
         types.SimpleNamespace(),
     )
 
-    assert result["data"][CONF_ENABLED_FEATURES] == DEFAULT_ENABLED_FEATURES
-    assert FEATURE_WG_CLIENT in result["data"][CONF_ENABLED_FEATURES]
-    assert FEATURE_KMWAN not in result["data"][CONF_ENABLED_FEATURES]
-    assert FEATURE_MWAN3 not in result["data"][CONF_ENABLED_FEATURES]
-    assert result["data"][CONF_WAN_STATUS_MONITORS] == ["wan:ipv4", "wan:ipv6"]
+    assert result["options"][CONF_ENABLED_FEATURES] == DEFAULT_ENABLED_FEATURES
+    assert FEATURE_WG_CLIENT in result["options"][CONF_ENABLED_FEATURES]
+    assert FEATURE_KMWAN not in result["options"][CONF_ENABLED_FEATURES]
+    assert FEATURE_MWAN3 not in result["options"][CONF_ENABLED_FEATURES]
+    assert result["options"][CONF_WAN_STATUS_MONITORS] == ["wan:ipv4", "wan:ipv6"]
 
 
 def test_feature_options_include_kmwan_and_mwan3_labels() -> None:
@@ -198,7 +198,7 @@ async def test_process_user_input_stores_parallel_requests(monkeypatch) -> None:
         types.SimpleNamespace(),
     )
 
-    assert result["data"][CONF_PARALLEL_REQUESTS] is True
+    assert result["options"][CONF_PARALLEL_REQUESTS] is True
 
 
 async def test_process_user_input_defaults_parallel_requests(monkeypatch) -> None:
@@ -225,7 +225,7 @@ async def test_process_user_input_defaults_parallel_requests(monkeypatch) -> Non
         types.SimpleNamespace(),
     )
 
-    assert result["data"][CONF_PARALLEL_REQUESTS] is DEFAULT_PARALLEL_REQUESTS
+    assert result["options"][CONF_PARALLEL_REQUESTS] is DEFAULT_PARALLEL_REQUESTS
 
 
 from unittest.mock import AsyncMock, patch  # noqa: E402
@@ -241,10 +241,16 @@ from custom_components.glinet_router.config_flow import (  # noqa: E402  # noqa:
     InvalidAuth,
 )
 from custom_components.glinet_router.const import (  # noqa: E402
-    CONF_SCAN_INTERVAL,
     CONF_VERIFY_SSL,
     DOMAIN,
 )
+
+CONNECTION_DATA = {
+    "username": DEFAULT_USERNAME,
+    "host": "http://router",
+    "password": "secret",
+    "verify_ssl": False,
+}
 
 ENTRY_DATA = {
     "username": DEFAULT_USERNAME,
@@ -279,7 +285,12 @@ def _patch_flow(result: dict[str, Any] | Exception | None = None) -> Any:
         target,
         AsyncMock(
             return_value=result
-            or {"title": "GL.iNet Router MR200", "mac": "00:11:22:33:44:55", "data": ENTRY_DATA}
+            or {
+                "title": "GL.iNet Router MR200",
+                "mac": "00:11:22:33:44:55",
+                "data": CONNECTION_DATA,
+                "options": ENTRY_DATA,
+            }
         ),
     )
 
@@ -294,7 +305,8 @@ async def test_user_flow_creates_entry(hass) -> None:
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "GL.iNet Router MR200"
-    assert result["data"] == ENTRY_DATA
+    assert result["data"] == CONNECTION_DATA
+    assert result["options"] == ENTRY_DATA
     assert result["result"].unique_id == "00:11:22:33:44:55"
 
 
@@ -425,15 +437,16 @@ async def test_options_flow_updates_entry(hass) -> None:
     updated = {
         "title": "",
         "mac": "00:11:22:33:44:55",
-        "data": {**ENTRY_DATA, CONF_SCAN_INTERVAL: 60},
+        "data": CONNECTION_DATA,
+        "options": {**ENTRY_DATA, "cleanup_devices": 42},
     }
     with _patch_flow(updated):
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {**USER_INPUT, CONF_SCAN_INTERVAL: 60}
+            result["flow_id"], {**USER_INPUT, "cleanup_devices": 42}
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_SCAN_INTERVAL] == 60
+    assert result["data"]["cleanup_devices"] == 42
 
 
 async def test_options_flow_recovers_from_cannot_connect(hass) -> None:

@@ -1,0 +1,118 @@
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+
+from custom_components.glinet_router.entities.device_tracker import GLinetDevice
+
+INTEGRATION = Path(__file__).resolve().parents[1] / "custom_components" / "glinet_router"
+
+
+def _schema_fields() -> set[str]:
+    source = (INTEGRATION / "config_flow.py").read_text()
+    body = source[source.index("def _config_schema") : source.index("STEP_USER_DATA_SCHEMA")]
+    return set(
+        re.findall(
+            r"CONF_([A-Z_]+)",
+            body,
+        )
+    )
+
+
+def test_config_flow_does_not_ask_for_a_polling_interval() -> None:
+    assert "SCAN_INTERVAL" not in _schema_fields()
+
+
+def test_both_flows_translate_and_describe_every_field() -> None:
+    fields = {name.lower() for name in _schema_fields()}
+    for file in ("strings.json", "translations/en.json"):
+        data = json.loads((INTEGRATION / file).read_text())
+        for scope in ("config", "options"):
+            for step, value in data[scope]["step"].items():
+                translated = set(value.get("data", {}))
+                described = set(value.get("data_description", {}))
+                assert fields <= translated, f"{file} {scope}.{step} missing labels"
+                assert translated == described, f"{file} {scope}.{step} description mismatch"
+
+
+def test_every_entity_sets_has_entity_name() -> None:
+    offenders: list[str] = []
+    for path in INTEGRATION.rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            bases = [ast.unparse(base) for base in node.bases]
+            if not any("Entity" in base for base in bases):
+                continue
+            segment = ast.get_source_segment(path.read_text(), node) or ""
+            if "_attr_has_entity_name = False" in segment:
+                offenders.append(f"{path.name}:{node.name}")
+    assert offenders == []
+
+
+def test_device_tracker_names_itself_after_the_device() -> None:
+    from types import SimpleNamespace
+
+    hub = SimpleNamespace(
+        device_mac="AA:BB",
+        router_device_id="dev-1",
+        device_info={},
+        async_request_refresh=None,
+    )
+    device = SimpleNamespace(
+        mac="aa:bb:cc:dd:ee:ff",
+        name="Phone",
+        ip_address="10.0.0.5",
+        is_connected=True,
+        interface_type="wifi",
+        last_activity=None,
+    )
+    tracker = GLinetDevice(hub, device)
+
+    assert tracker._attr_unique_id == "aa:bb:cc:dd:ee:ff"
+    assert tracker._attr_hostname == "Phone"
+    assert tracker._attr_device_info["name"] == "Phone"
+
+
+def test_quality_scale_file_declares_every_rule() -> None:
+    import yaml
+
+    declared = yaml.safe_load((INTEGRATION / "quality_scale.yaml").read_text())["rules"]
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+
+    assert manifest["quality_scale"] == "bronze"
+    bronze = {
+        "action-setup",
+        "appropriate-polling",
+        "brands",
+        "common-modules",
+        "config-flow",
+        "config-flow-test-coverage",
+        "dependency-transparency",
+        "docs-actions",
+        "docs-conditions",
+        "docs-high-level-description",
+        "docs-installation-instructions",
+        "docs-removal-instructions",
+        "docs-triggers",
+        "entity-event-setup",
+        "entity-unique-id",
+        "has-entity-name",
+        "runtime-data",
+        "test-before-configure",
+        "test-before-setup",
+        "unique-config-entry",
+    }
+    for rule in bronze:
+        value = declared[rule]
+        status = value if isinstance(value, str) else value["status"]
+        assert status in {"done", "exempt"}, rule
+
+
+def test_every_service_is_documented() -> None:
+    names = re.findall(r"^([a-z_]+):$", (INTEGRATION / "services.yaml").read_text(), re.MULTILINE)
+    docs = (INTEGRATION.parents[1] / "docs" / "services.md").read_text()
+    assert [name for name in names if f"`{name}`" not in docs] == []
