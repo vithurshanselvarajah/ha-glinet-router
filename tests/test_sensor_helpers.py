@@ -1362,3 +1362,136 @@ def test_client_sensor_value_tracks_device() -> None:
 
     assert sensor.unique_id == "uid/client/aa:bb:cc:dd:ee:ff/ip_address"
     assert sensor.native_value == "10.0.0.5"
+
+
+def test_get_cellular_ip_handles_malformed_status() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _get_cellular_ip
+
+    assert _get_cellular_ip(types.SimpleNamespace(cellular_status=None), "ipv4") is None
+    assert _get_cellular_ip(types.SimpleNamespace(cellular_status={"modems": "x"}), "ipv4") is None
+    assert (
+        _get_cellular_ip(types.SimpleNamespace(cellular_status={"modems": ["bad"]}), "ipv4") is None
+    )
+
+
+def test_get_cellular_ip_reads_flat_and_nested_forms() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _get_cellular_ip
+
+    nested = types.SimpleNamespace(
+        cellular_status={"modems": [{"network": {"ipv4": {"ip": "10.0.0.1"}}}]}
+    )
+    assert _get_cellular_ip(nested, "ipv4") == "10.0.0.1"
+
+    flat = types.SimpleNamespace(cellular_status={"modems": [{"ipv4": {"ip": "10.0.0.2"}}]})
+    assert _get_cellular_ip(flat, "ipv4") == "10.0.0.2"
+
+    blank = types.SimpleNamespace(cellular_status={"modems": [{"ipv4": {"ip": ""}}]})
+    assert _get_cellular_ip(blank, "ipv4") is None
+
+
+def test_cell_rat_matches_modes() -> None:
+    from custom_components.glinet_router.const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR
+    from custom_components.glinet_router.entities.sensor_descriptions import _cell_rat_matches
+
+    assert _cell_rat_matches({}, CELLULAR_RAT_LTE) is False
+    assert _cell_rat_matches({"mode": ""}, CELLULAR_RAT_NR) is True
+    assert _cell_rat_matches({"mode": "NR5G-SA"}, CELLULAR_RAT_NR) is True
+    assert _cell_rat_matches({"mode": "LTE FDD"}, CELLULAR_RAT_NR) is False
+
+
+def test_traffic_helpers_tolerate_missing_records() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _cellular_traffic_attributes,
+        _get_traffic_sim,
+        _traffic_sim_limit_enabled,
+        _traffic_sim_present,
+    )
+
+    hub = types.SimpleNamespace(traffic_sim_data=None)
+    assert _get_traffic_sim(hub, 1) is None
+    assert _traffic_sim_present(hub, 1) is False
+    assert _traffic_sim_limit_enabled(hub, 1) is False
+    assert _cellular_traffic_attributes(hub, 1) is None
+
+    hub = types.SimpleNamespace(traffic_sim_data={1: "not-a-dict"})
+    assert _get_traffic_sim(hub, 1) is None
+
+
+def test_traffic_present_falls_back_to_totals() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _traffic_sim_present
+
+    hub = types.SimpleNamespace(traffic_sim_data={1: {"traffic_total": 5}, 2: {"traffic_total": 0}})
+    assert _traffic_sim_present(hub, 1) is True
+    assert _traffic_sim_present(hub, 2) is False
+
+
+def test_repeater_state_value_and_attributes() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _repeater_state_attributes,
+        _repeater_state_value,
+    )
+    from custom_components.glinet_router.models import RepeaterState
+
+    hub = types.SimpleNamespace(repeater_status=None)
+    assert _repeater_state_value(hub) is None
+    assert _repeater_state_attributes(hub) is None
+
+    hub.repeater_status = types.SimpleNamespace(state=RepeaterState.CONNECTED)
+    assert _repeater_state_value(hub) == "connected"
+
+    hub.repeater_status = types.SimpleNamespace(
+        state=RepeaterState.CONNECTED,
+        bssid="aa",
+        fail_type=None,
+        device="d",
+        wifi_generation="wifi6",
+        eap=False,
+        bare_mode=True,
+    )
+    attrs = _repeater_state_attributes(hub)
+    assert attrs == {
+        "bssid": "aa",
+        "device": "d",
+        "wifi_generation": "wifi6",
+        "eap": False,
+        "bare_mode": True,
+    }
+
+    hub.repeater_status = types.SimpleNamespace(
+        state=RepeaterState.CONNECTED,
+        bssid="",
+        fail_type=None,
+        device=None,
+        wifi_generation="",
+        eap=None,
+        bare_mode=None,
+    )
+    assert _repeater_state_attributes(hub) is None
+
+
+def test_usage_percent_and_mcu_helpers() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _battery_charging_status,
+        _calc_usage_percent,
+        _mcu_value,
+    )
+
+    assert _calc_usage_percent(None, 0) is None
+    assert _calc_usage_percent(0, 0) is None
+    assert _calc_usage_percent(100, -1) is None
+    assert _calc_usage_percent(100, 40) == 60
+    assert _calc_usage_percent(100, 200) is None
+
+    assert _mcu_value(types.SimpleNamespace(router_status=None), "x") is None
+    status = RouterStatus()
+    status.mcu = {"charging_status": 1}
+    hub = types.SimpleNamespace(router_status=status)
+    assert _mcu_value(hub, "charging_status") == 1
+    assert _battery_charging_status(hub) == "charging"
+
+    status.mcu = {"charging_status": 0}
+    assert _battery_charging_status(hub) == "not_charging"
+
+    status.mcu = {"charging_status": "weird"}
+    assert _battery_charging_status(hub) is None
