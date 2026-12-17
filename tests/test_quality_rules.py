@@ -26,6 +26,9 @@ def test_config_flow_does_not_ask_for_a_polling_interval() -> None:
     assert "SCAN_INTERVAL" not in _schema_fields()
 
 
+FULL_SCHEMA_STEPS = {"user", "init"}
+
+
 def test_both_flows_translate_and_describe_every_field() -> None:
     fields = {name.lower() for name in _schema_fields()}
     for file in ("strings.json", "translations/en.json"):
@@ -34,7 +37,9 @@ def test_both_flows_translate_and_describe_every_field() -> None:
             for step, value in data[scope]["step"].items():
                 translated = set(value.get("data", {}))
                 described = set(value.get("data_description", {}))
-                assert fields <= translated, f"{file} {scope}.{step} missing labels"
+                if step in FULL_SCHEMA_STEPS:
+                    assert fields <= translated, f"{file} {scope}.{step} missing labels"
+                assert translated, f"{file} {scope}.{step} has no labels"
                 assert translated == described, f"{file} {scope}.{step} description mismatch"
 
 

@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError
 
 from ..coordinator import GLinetHub
 from ..entity import GLinetEntity
-
-_LOGGER = logging.getLogger(__name__)
 
 VPN_SETTLE_DELAY = 10
 
@@ -30,26 +28,27 @@ class GLinetSwitchBase(GLinetEntity, SwitchEntity):
         op: Callable[..., Awaitable[Any]],
         failure_label: str,
         *args: Any,
-    ) -> bool:
-        try:
-            await op(*args)
-        except OSError:
-            _LOGGER.exception("%s", failure_label)
-            return False
-        await self._hub.async_request_refresh()
-        return True
+    ) -> None:
+        await self._apply(op, failure_label, *args)
 
     async def _safe_set_with_delay(
         self,
         op: Callable[..., Awaitable[Any]],
         failure_label: str,
         *args: Any,
-    ) -> bool:
-        try:
-            await op(*args)
-        except OSError:
-            _LOGGER.exception("%s", failure_label)
-            return False
+    ) -> None:
+        await self._apply(op, failure_label, *args)
         await asyncio.sleep(VPN_SETTLE_DELAY)
         await self._hub.async_request_refresh()
-        return True
+
+    async def _apply(
+        self,
+        op: Callable[..., Awaitable[Any]],
+        failure_label: str,
+        *args: Any,
+    ) -> None:
+        try:
+            await op(*args)
+        except (OSError, HomeAssistantError) as err:
+            raise HomeAssistantError(f"{failure_label}: {err}") from err
+        await self._hub.async_request_refresh()

@@ -702,3 +702,141 @@ async def test_options_flow_persists_changed_connection_data(hass) -> None:
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.data["host"] == new_host
+
+
+async def test_reauth_flow_updates_password(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+
+    with _patch_flow(
+        {"title": "", "mac": "00:11:22:33:44:55", "data": CONNECTION_DATA, "options": ENTRY_DATA}
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "new-secret"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data["password"] == "new-secret"
+
+
+async def test_reauth_flow_rejects_a_different_router(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reauth_flow(hass)
+    with _patch_flow(
+        {"title": "", "mac": "aa:bb:cc:dd:ee:ff", "data": CONNECTION_DATA, "options": ENTRY_DATA}
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "new-secret"}
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+
+
+async def test_reauth_flow_recovers_from_cannot_connect(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reauth_flow(hass)
+    with _patch_flow(CannotConnect()):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "new-secret"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_reauth_flow_recovers_from_invalid_auth(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reauth_flow(hass)
+    with _patch_flow(InvalidAuth()):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "bad"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_reauth_flow_recovers_from_unknown_error(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reauth_flow(hass)
+    with _patch_flow(RuntimeError("boom")):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "new"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
+
+
+async def test_reauth_flow_keeps_verify_ssl_choice(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data={**CONNECTION_DATA, "verify_ssl": True},
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reauth_flow(hass)
+    with _patch_flow(
+        {"title": "", "mac": "00:11:22:33:44:55", "data": CONNECTION_DATA, "options": ENTRY_DATA}
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"password": "new"}
+        )
+        await hass.async_block_till_done()
+
+    assert entry.data["host"] == CONNECTION_DATA["host"]
+    assert entry.data["password"] == "new"

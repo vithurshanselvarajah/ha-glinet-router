@@ -32,6 +32,15 @@
           "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.",
           "parallel_requests": "Fetch data from all features at the same time to speed up each refresh. Off (default) is gentler on small routers."
         }
+      },
+      "reauth_confirm": {
+        "description": "Enter the new password for {host}. The integration will reconnect.",
+        "data": {
+          "password": "Admin Password"
+        },
+        "data_description": {
+          "password": "The password for the router's root account."
+        }
       }
     },
     "error": {
@@ -40,7 +49,8 @@
       "unknown": "Something went wrong while validating settings"
     },
     "abort": {
-      "already_configured": "This GL.iNet router is already set up"
+      "already_configured": "This GL.iNet router is already set up",
+      "wrong_device": "The router answered with a different device identity, so the credentials were not saved."
     }
   },
   "options": {

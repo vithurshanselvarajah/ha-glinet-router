@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 import voluptuous as vol
 from homeassistant.const import CONF_MAC
 from homeassistant.core import SupportsResponse, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -141,7 +142,7 @@ def _enabled_features_from_entry(entry: Any) -> set[str]:
 
 def _ensure_feature_enabled(hub: GLinetHub, feature: str, service_name: str) -> None:
     if not hub.feature_enabled(feature):
-        raise ValueError(f"{service_name} is not enabled for router {hub.device_mac}")
+        raise ServiceValidationError(f"{service_name} is not enabled for router {hub.device_mac}")
 
 
 def _feature_enabled_for_any_entry(entries: list[Any], feature: str) -> bool:
@@ -929,7 +930,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 def _get_hub(hass: HomeAssistant, call_data: dict[str, Any]) -> GLinetHub:
     entries = hass.config_entries.async_entries(DOMAIN)
     if not entries:
-        raise ValueError("No GL.iNet config entries are loaded")
+        raise ServiceValidationError("No GL.iNet config entries are loaded")
 
     target_mac = call_data.get(CONF_MAC)
     for config_entry in entries:
@@ -938,4 +939,4 @@ def _get_hub(hass: HomeAssistant, call_data: dict[str, Any]) -> GLinetHub:
             continue
         if target_mac is None or hub.device_mac.lower() == str(target_mac).lower():
             return hub
-    raise ValueError(f"No GL.iNet router found for MAC address {target_mac}")
+    raise ServiceValidationError(f"No GL.iNet router found for MAC address {target_mac}")

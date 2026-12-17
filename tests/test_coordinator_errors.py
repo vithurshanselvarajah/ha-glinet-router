@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.glinet_router.api import NonZeroResponse, TokenError
@@ -577,7 +577,7 @@ async def test_send_sms_raises_without_modem() -> None:
     hub._default_modem_bus = None
     hub.fetch_cellular_status = AsyncMock()
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(HomeAssistantError):
         await hub.send_sms("123", "hi")
 
 
@@ -585,7 +585,7 @@ async def test_send_sms_raises_when_router_rejects() -> None:
     hub = _sms_hub(send_response=False)
     hub._api.modem.send_sms = AsyncMock(return_value=None)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(HomeAssistantError):
         await hub.send_sms("123", "hi")
 
 
@@ -617,7 +617,7 @@ async def test_remove_sms_raises_without_bus() -> None:
     hub.fetch_cellular_status = AsyncMock()
     hub._default_modem_slot = None
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(HomeAssistantError):
         await hub.remove_sms(1)
 
 

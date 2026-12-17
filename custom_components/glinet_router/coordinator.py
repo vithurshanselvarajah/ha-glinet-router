@@ -19,7 +19,11 @@ from homeassistant.const import (
     CONF_PASSWORD,
     CONF_USERNAME,
 )
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -464,7 +468,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
             )
             router_info = await self._invoke_api(self._api.system.get_info)
         except (ClientError, TimeoutError, OSError) as exc:
-            _LOGGER.exception("Error connecting to GL.iNet router %s", self._host)
             raise ConfigEntryNotReady from exc
         except AuthenticationError as exc:
             raise ConfigEntryAuthFailed from exc
@@ -498,12 +501,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
                         exc,
                     )
                     continue
-                _LOGGER.error(
-                    "GL.iNet router %s failed to renew the token after %d attempts: %s.",
-                    self._host,
-                    attempts,
-                    exc,
-                )
                 raise ConfigEntryAuthFailed from exc
 
     async def fetch_all_data(self, _: datetime | None = None) -> None:
@@ -1293,7 +1290,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
     async def set_vpn_tunnel(self, tunnel_id: int, enabled: bool) -> None:
         vpn_client = self._dashboard_vpn_client()
         if vpn_client is None:
-            raise RuntimeError("VPN dashboard is not available on this firmware")
+            raise HomeAssistantError("VPN dashboard is not available on this firmware")
         await self._invoke_api(
             lambda: vpn_client.set_tunnel(
                 tunnel_id=int(tunnel_id),
@@ -1901,7 +1898,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             bus = self._default_modem_bus
             slot = self._default_modem_slot
         if bus is None:
-            raise RuntimeError("No SMS-capable GL.iNet modem was found")
+            raise HomeAssistantError("No SMS-capable GL.iNet modem was found")
 
         chunks = [text[i : i + 160] for i in range(0, len(text), 160)]
         for chunk in chunks:
@@ -1917,7 +1914,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
             response = await self._invoke_optional_api(api_call)
             if response is None:
-                raise RuntimeError("The router did not accept the SMS send request")
+                raise HomeAssistantError("The router did not accept the SMS send request")
 
         await self.fetch_sms_messages()
 
@@ -1929,7 +1926,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             await self.fetch_cellular_status()
             bus = self._default_modem_bus
         if bus is None:
-            raise RuntimeError("No GL.iNet modem bus is available for SMS removal")
+            raise HomeAssistantError("No GL.iNet modem bus is available for SMS removal")
 
         async def api_call():
             return await self.router_api.modem.remove_sms(bus, scope, message_id)
