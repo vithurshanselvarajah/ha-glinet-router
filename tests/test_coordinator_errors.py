@@ -102,9 +102,7 @@ async def test_update_data_runs_stale_cleanup() -> None:
     hub._async_cleanup_stale_devices.assert_awaited_once()
 
 
-@pytest.mark.parametrize(
-    "error", [TokenError("x"), AuthenticationError("x"), NonZeroResponse("x")]
-)
+@pytest.mark.parametrize("error", [TokenError("x"), AuthenticationError("x"), NonZeroResponse("x")])
 async def test_refresh_session_token_raises_after_retries(error) -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._host = "router"
@@ -212,9 +210,7 @@ async def test_set_single_device_block_uses_blacklist_semantics() -> None:
 
     await hub.set_single_device_block("AA:BB:CC:DD:EE:FF", True)
 
-    set_single_mac.assert_awaited_once_with(
-        "black", "add", "aa:bb:cc:dd:ee:ff"
-    )
+    set_single_mac.assert_awaited_once_with("black", "add", "aa:bb:cc:dd:ee:ff")
 
 
 async def test_set_single_device_block_uses_whitelist_semantics() -> None:
@@ -229,6 +225,97 @@ async def test_set_single_device_block_uses_whitelist_semantics() -> None:
 
     await hub.set_single_device_block("AA:BB:CC:DD:EE:FF", True)
 
-    set_single_mac.assert_awaited_once_with(
-        "white", "del", "aa:bb:cc:dd:ee:ff"
+    set_single_mac.assert_awaited_once_with("white", "del", "aa:bb:cc:dd:ee:ff")
+
+
+def _wifi_hub(response=None, error=None) -> GLinetHub:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._wifi_supported = False
+    hub._wifi_ifaces = {}
+    hub.refresh_session_token = AsyncMock()
+    get_interfaces = AsyncMock(return_value=response, side_effect=error)
+    hub._api = SimpleNamespace(wifi=SimpleNamespace(get_interfaces=get_interfaces))
+    return hub
+
+
+async def test_wifi_poll_marks_api_unsupported_once() -> None:
+    hub = _wifi_hub(error=NonZeroResponse("code -32601: Method not found"))
+    hub._wifi_supported = True
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._wifi_supported is False
+    assert hub._wifi_ifaces == {}
+    assert hub._connect_error is False
+
+
+async def test_wifi_poll_flags_other_router_errors() -> None:
+    hub = _wifi_hub(error=NonZeroResponse("code -1: boom"))
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._connect_error is True
+    assert hub._wifi_supported is False
+
+
+async def test_wifi_poll_flags_timeouts() -> None:
+    hub = _wifi_hub(error=TimeoutError())
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._connect_error is True
+
+
+async def test_wifi_poll_flags_token_failures() -> None:
+    hub = _wifi_hub(error=TokenError("expired"))
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._connect_error is True
+    assert hub._token_error is True
+
+
+async def test_wifi_poll_stores_interfaces_and_clears_flags() -> None:
+    hub = _wifi_hub(
+        response={
+            "wifi0": SimpleNamespace(
+                enabled=True, ssid="home", guest=False, hidden=False, encryption="wpa2"
+            )
+        }
     )
+    hub._connect_error = True
+    hub._token_error = True
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._wifi_supported is True
+    assert hub._wifi_ifaces["wifi0"].ssid == "home"
+    assert hub._wifi_ifaces["wifi0"].encryption == "wpa2"
+    assert hub._connect_error is False
+    assert hub._token_error is False
+
+
+async def test_wifi_poll_keeps_unknown_encryption() -> None:
+    hub = _wifi_hub(
+        response={
+            "wifi0": SimpleNamespace(
+                enabled=True, ssid="home", guest=False, hidden=False, encryption=None
+            )
+        }
+    )
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._wifi_ifaces["wifi0"].encryption == "UNKNOWN"
+
+
+async def test_wifi_poll_ignores_empty_response() -> None:
+    hub = _wifi_hub(response={})
+
+    await hub.fetch_wifi_interfaces()
+
+    assert hub._wifi_ifaces == {}
+    assert hub._wifi_supported is False

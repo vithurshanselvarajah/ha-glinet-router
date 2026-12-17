@@ -261,3 +261,28 @@ def test_setup_does_not_fetch_twice() -> None:
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "self.fetch_all_data"
     ]
     assert fetches == [], "async_initialize_hub should not fetch; the first refresh does"
+
+
+def test_exception_handlers_check_token_errors_before_router_errors() -> None:
+    """TokenError and AuthenticationError subclass NonZeroResponse.
+
+    A ``except NonZeroResponse`` clause placed before the token clause
+    swallows reauthentication failures, so the order matters.
+    """
+    tree = ast.parse((INTEGRATION / "coordinator.py").read_text())
+    offenders: list[int] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Try):
+            continue
+        names: list[str] = []
+        for handler in node.handlers:
+            if isinstance(handler.type, ast.Name):
+                names.append(handler.type.id)
+            elif isinstance(handler.type, ast.Tuple):
+                names.extend(e.id for e in handler.type.elts if isinstance(e, ast.Name))
+        token = {"TokenError", "AuthenticationError"}
+        if "NonZeroResponse" in names and token & set(names):
+            first_token = min(names.index(n) for n in token if n in names)
+            if names.index("NonZeroResponse") < first_token:
+                offenders.append(node.lineno)
+    assert offenders == []

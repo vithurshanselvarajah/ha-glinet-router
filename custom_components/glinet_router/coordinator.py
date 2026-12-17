@@ -1084,6 +1084,16 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if self._token_error or self._connect_error:
                 await self.refresh_session_token()
             response = await self.router_api.wifi.get_interfaces()
+        except (TokenError, AuthenticationError):
+            if not self._connect_error:
+                _LOGGER.warning(
+                    "GL.iNet router %s rejected the token or access was denied; "
+                    "a reauthentication will be attempted",
+                    self._host,
+                )
+            self._connect_error = True
+            self._token_error = True
+            return
         except NonZeroResponse as err:
             message = str(err)
             if "-32601" in message and "Method not found" in message:
@@ -1104,16 +1114,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if not self._connect_error:
                 _LOGGER.exception("GL.iNet router %s did not respond in time", self._host)
             self._connect_error = True
-            return
-        except (TokenError, AuthenticationError):
-            if not self._connect_error:
-                _LOGGER.warning(
-                    "GL.iNet router %s rejected the token or access was denied; "
-                    "a reauthentication will be attempted",
-                    self._host,
-                )
-            self._connect_error = True
-            self._token_error = True
             return
         except Exception:
             if not self._connect_error:
