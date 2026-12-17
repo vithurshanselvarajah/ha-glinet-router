@@ -41,6 +41,20 @@
         "data_description": {
           "password": "The password for the router's root account."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure GL.iNet Router",
+        "description": "Update the connection details for {host}.",
+        "data": {
+          "host": "Router Address",
+          "password": "Admin Password",
+          "verify_ssl": "Verify SSL Certificate"
+        },
+        "data_description": {
+          "host": "Type the router hostname, URL, or IP address.",
+          "password": "Enter the admin password configured on your GL.iNet router.",
+          "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate."
+        }
       }
     },
     "error": {
@@ -50,7 +64,8 @@
     },
     "abort": {
       "already_configured": "This router has already been configured",
-      "wrong_device": "The router answered with a different device identity, so the credentials were not saved."
+      "wrong_device": "The router answered with a different device identity, so the credentials were not saved.",
+      "reconfigure_successful": "The router was reconfigured"
     }
   },
   "options": {

@@ -72,7 +72,7 @@ async def async_setup_entry(
 
 
 class WifiNetworkSelect(GLinetEntity, SelectEntity):
-    _attr_name = "WiFi network"
+    _attr_translation_key = "wifi_network"
     _attr_icon = "mdi:wifi"
     _attr_current_option: str | None = None
 
@@ -183,7 +183,7 @@ class WifiNetworkSelect(GLinetEntity, SelectEntity):
 
 
 class RepeaterBandSelect(GLinetEntity, SelectEntity):
-    _attr_name = "Repeater band"
+    _attr_translation_key = "repeater_band"
     _attr_icon = "mdi:wifi-settings"
     _attr_options = BAND_OPTIONS
 
@@ -207,7 +207,7 @@ class RepeaterBandSelect(GLinetEntity, SelectEntity):
 
 
 class GLinetClientParentalGroupSelect(GLinetEntity, SelectEntity):
-    _attr_name = "Parental control group"
+    _attr_translation_key = "parental_control_group"
     _attr_icon = "mdi:account-child-circle"
 
     def __init__(self, hub: GLinetHub, device: ClientDeviceInfo) -> None:

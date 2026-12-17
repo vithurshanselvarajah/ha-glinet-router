@@ -12,7 +12,7 @@ rules:
   devices: done
   diagnostics: done
   discovery: done
-  discovery-update-info: todo
+  discovery-update-info: done
   docs-actions: done
   docs-conditions:
     comment: The integration provides no conditions.
@@ -37,18 +37,18 @@ rules:
   entity-device-class: done
   entity-disabled-by-default: todo
   entity-event-setup: done
-  entity-translations: todo
+  entity-translations: done
   entity-unavailable: done
   entity-unique-id: done
-  exception-translations: todo
+  exception-translations: done
   has-entity-name: done
-  icon-translations: todo
+  icon-translations: done
   inject-websession: done
   integration-owner: done
   log-when-unavailable: done
   parallel-updates: done
   reauthentication-flow: done
-  reconfiguration-flow: todo
+  reconfiguration-flow: done
   repair-issues: todo
   runtime-data: done
   stale-devices: done

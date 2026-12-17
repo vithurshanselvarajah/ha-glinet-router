@@ -794,7 +794,8 @@ def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
     assert traffic_sensor.unique_id == (
         "uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total"
     )
-    assert traffic_sensor._attr_name == "SIM 1 Traffic total"
+    assert traffic_sensor.translation_key == "traffic_total"
+    assert traffic_sensor.translation_placeholders == {"sim": "SIM 1"}
     assert traffic_sensor.native_value == 4096
     assert traffic_sensor.available is True
 
@@ -1110,26 +1111,44 @@ def test_every_hub_sensor_declares_an_mdi_icon() -> None:
         *CLIENT_DIAGNOSTIC_SENSORS,
         *_build_cellular_traffic_descriptions(1, 0),
     ]
-    missing = [d.key for d in descriptions if not str(d.icon or "").startswith("mdi:")]
+    import json
+    from pathlib import Path
+
+    icons = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "custom_components/glinet_router/icons.json"
+        ).read_text()
+    )
+    sensor_icons = icons["entity"]["sensor"]
+    missing = [
+        d.translation_key
+        for d in descriptions
+        if not str(sensor_icons.get(d.translation_key, {}).get("default", "")).startswith("mdi:")
+    ]
     assert missing == []
 
 
 def test_cellular_metrics_use_distinct_icons_per_metric_and_radio() -> None:
-    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
 
-    icons = {
-        key: next(d for d in HUB_SENSORS if d.key == key).icon
-        for key in (
-            "cellular_band_lte",
-            "cellular_band_nr",
-            "cellular_rsrp_lte",
-            "cellular_rsrp_nr",
-            "cellular_rsrq_lte",
-            "cellular_rsrq_nr",
-            "cellular_sinr_lte",
-            "cellular_sinr_nr",
-        )
-    }
+    import json
+    from pathlib import Path
+
+    sensor_icons = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "custom_components/glinet_router/icons.json"
+        ).read_text()
+    )["entity"]["sensor"]
+    keys = (
+        "cellular_band_lte",
+        "cellular_band_nr",
+        "cellular_rsrp_lte",
+        "cellular_rsrp_nr",
+        "cellular_rsrq_lte",
+        "cellular_rsrq_nr",
+        "cellular_sinr_lte",
+        "cellular_sinr_nr",
+    )
+    icons = {key: sensor_icons[key]["default"] for key in keys}
     assert icons["cellular_band_lte"] != icons["cellular_band_nr"]
     assert icons["cellular_rsrp_lte"] != icons["cellular_rsrq_lte"] != icons["cellular_sinr_lte"]
     assert icons["cellular_sinr_lte"] != "mdi:signal-3g"

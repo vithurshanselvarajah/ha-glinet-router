@@ -844,3 +844,116 @@ async def test_reauth_flow_keeps_verify_ssl_choice(hass) -> None:
 
     assert entry.data["host"] == CONNECTION_DATA["host"]
     assert entry.data["password"] == "new"
+
+
+async def test_reconfigure_flow_updates_host(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+
+    with _patch_flow():
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                "host": "http://10.0.0.9",
+                "password": "goodpass",
+                "verify_ssl": False,
+            },
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["host"] == "http://10.0.0.9"
+
+
+async def test_reconfigure_flow_recovers_from_cannot_connect(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+
+    with _patch_flow(CannotConnect()):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"host": "http://10.0.0.9", "password": "goodpass", "verify_ssl": False},
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    with _patch_flow():
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"host": "http://10.0.0.9", "password": "goodpass", "verify_ssl": False},
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+
+
+async def test_reconfigure_flow_rejects_a_different_router(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+
+    other_router = {
+        "title": "x",
+        "mac": "AA:BB:CC:DD:EE:FF",
+        "data": CONNECTION_DATA,
+        "options": ENTRY_DATA,
+    }
+    with _patch_flow(other_router):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"host": "http://10.0.0.9", "password": "goodpass", "verify_ssl": False},
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+
+
+async def test_dhcp_rediscovers_a_known_router_at_a_new_address(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="94:83:c4:b6:f6:b8",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    discovery = SimpleNamespace(ip="10.0.0.55", macaddress="94:83:C4:B6:F6:B9")
+    with _patch_flow():
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_DHCP}, data=discovery
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data["host"] == "http://10.0.0.55"

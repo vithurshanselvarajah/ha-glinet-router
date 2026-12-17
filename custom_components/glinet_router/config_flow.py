@@ -389,7 +389,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         unique_id = compute_mac_offset(discovery_info.macaddress, -1).lower()
         await self.async_set_unique_id(unique_id)
-        self._abort_if_unique_id_configured()
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_input[CONF_HOST]})
 
         if {unique_id, format_mac(discovery_info.macaddress)}.intersection(
             self._async_current_ids(include_ignore=True)
@@ -450,6 +450,59 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                     )
                 }
+            ),
+            description_placeholders={"host": entry.data[CONF_HOST]},
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            data = {
+                CONF_HOST: user_input[CONF_HOST],
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+                CONF_VERIFY_SSL: user_input[CONF_VERIFY_SSL],
+            }
+            try:
+                info = await process_user_input(data, self.hass)
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except Exception:
+                _LOGGER.exception("Unexpected exception")
+                errors["base"] = "unknown"
+            else:
+                await self.async_set_unique_id(format_mac(info[CONF_MAC]))
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates=data,
+                )
+
+        current = {
+            CONF_HOST: entry.data[CONF_HOST],
+            CONF_PASSWORD: entry.data.get(CONF_PASSWORD, DEFAULT_PASSWORD),
+            CONF_VERIFY_SSL: entry.data.get(CONF_VERIFY_SSL, False),
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Required(CONF_HOST): selector.TextSelector(
+                            selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+                        ),
+                        vol.Required(CONF_PASSWORD): selector.TextSelector(
+                            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                        ),
+                        vol.Required(CONF_VERIFY_SSL, default=False): bool,
+                    }
+                ),
+                current,
             ),
             description_placeholders={"host": entry.data[CONF_HOST]},
             errors=errors,

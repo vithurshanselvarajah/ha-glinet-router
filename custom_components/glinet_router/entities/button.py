@@ -96,7 +96,7 @@ class ScanWifiButton(GLinetEntity, ButtonEntity):
 
 
 class TestFanButton(GLinetEntity, ButtonEntity):
-    _attr_name = "Fan test"
+    _attr_translation_key = "fan_test"
     _attr_translation_key = "test_fan"
     _attr_icon = "mdi:fan-alert"
     _attr_entity_category = EntityCategory.DIAGNOSTIC

@@ -12,13 +12,14 @@
   "dhcp": [
     {
       "hostname": "*gl-*",
-      "macaddress": "9483C4*"
+      "macaddress": "9483C4*",
+      "registered_devices": true
     }
   ],
   "documentation": "https://github.com/vithurshanselvarajah/ha-glinet-router",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "quality_scale": "silver",
+  "quality_scale": "gold",
   "issue_tracker": "https://github.com/vithurshanselvarajah/ha-glinet-router/issues",
   "requirements": [
     "passlib==1.9.6"

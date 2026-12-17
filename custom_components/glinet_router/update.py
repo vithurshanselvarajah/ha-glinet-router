@@ -43,7 +43,6 @@ def _short_release_summary(release_notes: str | None) -> str | None:
 class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_icon = "mdi:package-up"
-    _attr_name = "Firmware"
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)

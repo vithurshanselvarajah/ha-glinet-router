@@ -98,8 +98,11 @@ async def test_wifi_switch_raises_on_failure() -> None:
     hub.set_wifi_interface_enabled = AsyncMock(side_effect=OSError("down"))
     switch = WifiApSwitch(hub, "wifi0", _iface())
 
-    with pytest.raises(HomeAssistantError, match="Unable to enable WiFi interface wifi0"):
+    with pytest.raises(HomeAssistantError) as err:
         await switch.async_turn_on()
+
+    assert err.value.translation_key == "switch_action_failed"
+    assert err.value.translation_placeholders["action"] == "Unable to enable WiFi interface wifi0"
 
 
 async def test_led_switch_toggles() -> None:

@@ -23,8 +23,11 @@ def _switch(op) -> RepeaterBareModeSwitch:
 async def test_switch_action_raises_on_failure() -> None:
     switch = _switch(AsyncMock(side_effect=OSError("router offline")))
 
-    with pytest.raises(HomeAssistantError, match="Unable to enable repeater bare mode"):
+    with pytest.raises(HomeAssistantError) as err:
         await switch.async_turn_on()
+
+    assert err.value.translation_key == "switch_action_failed"
+    assert err.value.translation_placeholders["action"] == "Unable to enable repeater bare mode"
 
     switch.hub.async_request_refresh.assert_not_awaited()
 

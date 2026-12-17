@@ -219,9 +219,17 @@ class GLinetHub(DataUpdateCoordinator[None]):
         except ConfigEntryAuthFailed:
             raise
         except Exception as err:
-            raise UpdateFailed(f"Error communicating with API: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="api_communication_error",
+                translation_placeholders={"error": str(err)},
+            ) from err
         if self._unreachable:
-            raise UpdateFailed(f"GL.iNet router {self._host} did not respond")
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="router_unreachable",
+                translation_placeholders={"host": self._host},
+            )
 
     @property
     def enabled_features(self) -> set[str]:
@@ -480,7 +488,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
             raise ConfigEntryAuthFailed from exc
 
         if not router_info:
-            raise ConfigEntryNotReady("Unable to retrieve router info during setup")
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN,
+                translation_key="router_info_unavailable",
+            )
 
         self._model = str(router_info.model or "UNKNOWN")
         self._sw_version = str(router_info.firmware_version or "UNKNOWN")
@@ -693,7 +704,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
             self._unreachable = True
             if action:
                 raise HomeAssistantError(
-                    f"GL.iNet router {self._host} did not respond while trying to {action}"
+                    translation_domain=DOMAIN,
+                    translation_key="action_no_response",
+                    translation_placeholders={"host": self._host, "action": action},
                 ) from err
             return None
         except (TokenError, AuthenticationError) as err:
@@ -708,8 +721,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
             self._token_error = True
             if action:
                 raise HomeAssistantError(
-                    f"GL.iNet router {self._host} rejected the credentials. "
-                    "Reauthenticate and retry"
+                    translation_domain=DOMAIN,
+                    translation_key="action_credentials_rejected",
+                    translation_placeholders={"host": self._host, "action": action},
                 ) from err
             return None
         except NonZeroResponse as err:
@@ -722,7 +736,13 @@ class GLinetHub(DataUpdateCoordinator[None]):
             self._connect_error = True
             if action:
                 raise HomeAssistantError(
-                    f"GL.iNet router {self._host} could not {action}: {err}"
+                    translation_domain=DOMAIN,
+                    translation_key="action_router_error",
+                    translation_placeholders={
+                        "host": self._host,
+                        "action": action,
+                        "error": str(err),
+                    },
                 ) from err
             return None
         except ConfigEntryAuthFailed:
@@ -737,7 +757,13 @@ class GLinetHub(DataUpdateCoordinator[None]):
             self._connect_error = True
             if action:
                 raise HomeAssistantError(
-                    f"GL.iNet router {self._host} failed to {action}: {err}"
+                    translation_domain=DOMAIN,
+                    translation_key="action_failed",
+                    translation_placeholders={
+                        "host": self._host,
+                        "action": action,
+                        "error": str(err),
+                    },
                 ) from err
             return None
 
@@ -1390,7 +1416,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
     async def set_vpn_tunnel(self, tunnel_id: int, enabled: bool) -> None:
         vpn_client = self._dashboard_vpn_client()
         if vpn_client is None:
-            raise HomeAssistantError("VPN dashboard is not available on this firmware")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="vpn_dashboard_unavailable",
+            )
         await self._invoke_api(
             lambda: vpn_client.set_tunnel(
                 tunnel_id=int(tunnel_id),
@@ -2033,7 +2062,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
             bus = self._default_modem_bus
             slot = self._default_modem_slot
         if bus is None:
-            raise HomeAssistantError("No SMS-capable GL.iNet modem was found")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_modem_missing",
+            )
 
         chunks = [text[i : i + 160] for i in range(0, len(text), 160)]
         for chunk in chunks:
@@ -2049,7 +2081,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
             response = await self._invoke_optional_api(api_call)
             if response is None:
-                raise HomeAssistantError("The router did not accept the SMS send request")
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="sms_send_rejected",
+                )
 
         await self.fetch_sms_messages()
 
@@ -2061,7 +2096,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
             await self.fetch_cellular_status()
             bus = self._default_modem_bus
         if bus is None:
-            raise HomeAssistantError("No GL.iNet modem bus is available for SMS removal")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_modem_bus_missing",
+            )
 
         async def api_call():
             return await self.router_api.modem.remove_sms(bus, scope, message_id)

@@ -40,7 +40,7 @@ async def async_setup_entry(
 
 
 class RepeaterConnectedBinarySensor(GLinetEntity, BinarySensorEntity):
-    _attr_name = "Repeater connected"
+    _attr_translation_key = "repeater_connected"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_icon = "mdi:wifi-sync"
 
@@ -96,7 +96,7 @@ class RepeaterBareModeBinarySensor(GLinetEntity, BinarySensorEntity):
 
 
 class FanRunningBinarySensor(GLinetEntity, BinarySensorEntity):
-    _attr_name = "Fan status"
+    _attr_translation_key = "fan_running"
     _attr_translation_key = "fan_status"
     _attr_device_class = BinarySensorDeviceClass.RUNNING
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -125,7 +125,7 @@ class FanRunningBinarySensor(GLinetEntity, BinarySensorEntity):
 
 
 class GLinetBatteryAbnormalBinarySensor(GLinetEntity, BinarySensorEntity):
-    _attr_name = "Battery abnormal"
+    _attr_translation_key = "battery_abnormal"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:battery-alert"
 

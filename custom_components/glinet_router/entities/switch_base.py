@@ -8,6 +8,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 
+from ..const import DOMAIN
 from ..coordinator import GLinetHub
 from ..entity import GLinetEntity
 
@@ -51,6 +52,10 @@ class GLinetSwitchBase(GLinetEntity, SwitchEntity):
         try:
             await op(*args)
         except (OSError, HomeAssistantError) as err:
-            raise HomeAssistantError(f"{failure_label}: {err}") from err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="switch_action_failed",
+                translation_placeholders={"action": failure_label, "error": str(err)},
+            ) from err
         if refresh:
             await self._hub.async_request_refresh()

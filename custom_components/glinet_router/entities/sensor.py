@@ -301,7 +301,8 @@ class CellularTrafficSensor(GLinetEntity, SensorEntity):
         self.entity_description = entity_description
         self._slot = entity_description.slot
         self._sim_type = entity_description.sim_type
-        self._attr_name = f"{_traffic_sim_label(self._slot)} {entity_description.name}".strip()
+        self._attr_translation_key = entity_description.translation_key
+        self._attr_translation_placeholders = {"sim": _traffic_sim_label(self._slot)}
 
     @property
     def unique_id(self) -> str:
