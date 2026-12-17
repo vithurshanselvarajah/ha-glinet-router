@@ -10,6 +10,8 @@ from custom_components.glinet_router.api.modules.diag import DiagModule
 from custom_components.glinet_router.api.modules.fan import FanModule
 from custom_components.glinet_router.api.modules.macclone import MacCloneModule
 from custom_components.glinet_router.api.modules.ovpn_server import OvpnServerModule
+from custom_components.glinet_router.api.modules.repeater import RepeaterModule
+from custom_components.glinet_router.api.modules.vpn_client import VpnClientModule
 from custom_components.glinet_router.api.modules.wg_server import WgServerModule
 from custom_components.glinet_router.api.modules.wifi import WifiModule
 
@@ -200,10 +202,6 @@ async def test_wg_server_peer_list_and_mutation_helpers() -> None:
 async def test_wg_server_peer_list_defaults_to_empty() -> None:
     module = _module(WgServerModule, {})
     assert await module.get_peer_list() == []
-
-
-from custom_components.glinet_router.api.modules.repeater import RepeaterModule
-from custom_components.glinet_router.api.modules.vpn_client import VpnClientModule
 
 
 @pytest.mark.parametrize(
