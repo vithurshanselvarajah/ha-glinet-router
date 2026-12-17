@@ -184,3 +184,23 @@ def test_every_entity_resolves_a_unique_id() -> None:
             ):
                 missing.append(f"{module.__name__}.{name}")
     assert missing == []
+
+
+def test_services_are_registered_only_from_async_setup() -> None:
+    tree = ast.parse((INTEGRATION / "__init__.py").read_text())
+    setup_entry = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_setup_entry"
+    )
+    called = {
+        ast.unparse(node.func) for node in ast.walk(setup_entry) if isinstance(node, ast.Call)
+    }
+    assert not any("async_setup_services" in name for name in called)
+
+    setup = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_setup"
+    )
+    assert "async_setup_services(hass)" in ast.unparse(setup)

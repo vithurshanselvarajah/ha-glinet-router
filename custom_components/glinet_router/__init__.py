@@ -47,9 +47,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hub.async_config_entry_first_refresh()
     entry.runtime_data = hub
     entry.async_on_unload(entry.add_update_listener(handle_options_update))
-    from .services import async_setup_services
-
-    async_setup_services(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
