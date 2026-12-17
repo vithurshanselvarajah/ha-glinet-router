@@ -150,9 +150,7 @@ async def test_wireguard_server_switch_actions_use_delay() -> None:
     hub = _hub()
     switch = WireGuardServerSwitch(hub)
 
-    with patch(
-        "custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()
-    ):
+    with patch("custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()):
         await switch.async_turn_on()
         await switch.async_turn_off()
 
@@ -178,7 +176,9 @@ def test_openvpn_client_switch_state_tracks_client() -> None:
     switch = OpenVpnClientSwitch(hub, client)
     assert switch.is_on is False
 
-    hub.ovpn_clients = {"1_2": OpenVpnClient(name="London", connected=True, group_id=1, client_id=2)}
+    hub.ovpn_clients = {
+        "1_2": OpenVpnClient(name="London", connected=True, group_id=1, client_id=2)
+    }
     assert switch.is_on is True
 
 
@@ -187,9 +187,7 @@ async def test_openvpn_client_switch_actions() -> None:
     hub = _hub()
     switch = OpenVpnClientSwitch(hub, client)
 
-    with patch(
-        "custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()
-    ):
+    with patch("custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()):
         await switch.async_turn_on()
         await switch.async_turn_off()
 
@@ -206,7 +204,9 @@ async def test_openvpn_client_switch_actions() -> None:
     ],
 )
 def test_vpn_tunnel_switch_unique_id(tunnel_type, token) -> None:
-    tunnel = VpnTunnel(tunnel_id=4, name="t", tunnel_type=tunnel_type, enabled=True, connected=False)
+    tunnel = VpnTunnel(
+        tunnel_id=4, name="t", tunnel_type=tunnel_type, enabled=True, connected=False
+    )
     switch = VpnTunnelSwitch(_hub(), tunnel)
     assert switch.unique_id == f"uid/00:11:22:33:44:55/vpn_tunnel/{token}/4"
 
@@ -220,12 +220,16 @@ def test_vpn_tunnel_switch_unique_id(tunnel_type, token) -> None:
     ],
 )
 def test_vpn_tunnel_switch_names(tunnel_type, expected) -> None:
-    tunnel = VpnTunnel(tunnel_id=4, name="home", tunnel_type=tunnel_type, enabled=True, connected=False)
+    tunnel = VpnTunnel(
+        tunnel_id=4, name="home", tunnel_type=tunnel_type, enabled=True, connected=False
+    )
     assert VpnTunnelSwitch(_hub(), tunnel).name == expected
 
 
 def test_vpn_tunnel_switch_falls_back_to_id_in_name() -> None:
-    tunnel = VpnTunnel(tunnel_id=4, name="", tunnel_type=VpnTunnelType.WIREGUARD, enabled=True, connected=False)
+    tunnel = VpnTunnel(
+        tunnel_id=4, name="", tunnel_type=VpnTunnelType.WIREGUARD, enabled=True, connected=False
+    )
     assert VpnTunnelSwitch(_hub(), tunnel).name == "WG Tunnel Tunnel 4"
 
 
@@ -251,7 +255,9 @@ def test_vpn_tunnel_switch_exposes_attributes() -> None:
 
 
 async def test_vpn_tunnel_switch_actions() -> None:
-    tunnel = VpnTunnel(tunnel_id=4, name="home", tunnel_type=VpnTunnelType.WIREGUARD, enabled=True, connected=False)
+    tunnel = VpnTunnel(
+        tunnel_id=4, name="home", tunnel_type=VpnTunnelType.WIREGUARD, enabled=True, connected=False
+    )
     hub = _hub()
     switch = VpnTunnelSwitch(hub, tunnel)
 
@@ -263,7 +269,9 @@ async def test_vpn_tunnel_switch_actions() -> None:
 
 
 def test_vpn_tunnel_switch_caches_tunnel_when_missing() -> None:
-    tunnel = VpnTunnel(tunnel_id=4, name="home", tunnel_type=VpnTunnelType.WIREGUARD, enabled=True, connected=False)
+    tunnel = VpnTunnel(
+        tunnel_id=4, name="home", tunnel_type=VpnTunnelType.WIREGUARD, enabled=True, connected=False
+    )
     switch = VpnTunnelSwitch(_hub(), tunnel)
     assert switch.is_on is True
 
@@ -284,9 +292,7 @@ async def test_openvpn_server_switch_actions_use_delay() -> None:
     hub = _hub()
     switch = OpenVpnServerSwitch(hub)
 
-    with patch(
-        "custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()
-    ):
+    with patch("custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()):
         await switch.async_turn_on()
         await switch.async_turn_off()
 

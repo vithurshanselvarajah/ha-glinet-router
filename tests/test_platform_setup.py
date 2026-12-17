@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -174,3 +174,167 @@ def test_platform_shim_exposes_setup_entry(module_name) -> None:
     )
     assert module.async_setup_entry is entity_module.async_setup_entry
     assert module.PARALLEL_UPDATES >= 0
+
+
+async def test_switch_platform_registers_parental_device_switches() -> None:
+    from custom_components.glinet_router.models import ClientDeviceInfo
+
+    hub = _hub(features=[FEATURE_PARENTAL_CONTROL])
+    hub.tracked_devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")}
+    add = MagicMock()
+
+    await switch_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    created = [type(entity).__name__ for call in add.call_args_list for entity in call.args[0]]
+    assert "GLinetClientInternetAccessSwitch" in created
+
+
+async def test_switch_platform_reconciles_new_and_stale_tunnels() -> None:
+    from unittest.mock import patch
+
+    from custom_components.glinet_router.models import VpnTunnel, VpnTunnelType
+
+    def tunnel(tunnel_id, name):
+        return VpnTunnel(
+            tunnel_id=tunnel_id,
+            name=name,
+            tunnel_type=VpnTunnelType.WIREGUARD,
+            enabled=True,
+            connected=False,
+        )
+
+    hub = _hub(features=[FEATURE_WG_CLIENT])
+    hub.vpn_tunnels = {1: tunnel(1, "one")}
+    dispatchers: dict[str, object] = {}
+    hub.hass = MagicMock()
+    hub.hass.async_create_task = MagicMock()
+
+    add = MagicMock()
+    entry = _entry(hub)
+
+    with patch(
+        "custom_components.glinet_router.entities.switch.async_dispatcher_connect",
+        side_effect=lambda _hass, event, handler: dispatchers.setdefault(event, handler),
+    ):
+        await switch_platform.async_setup_entry(MagicMock(), entry, add)
+
+    reconcile = dispatchers[hub.event_vpn_tunnels_updated]
+    assert callable(reconcile)
+
+    # A new tunnel appears alongside the existing one.
+    hub.vpn_tunnels = {1: tunnel(1, "one"), 2: tunnel(2, "two")}
+    reconcile()
+    scheduled = hub.hass.async_create_task.call_args.args[0]
+    await scheduled
+
+    created = [type(entity).__name__ for call in add.call_args_list for entity in call.args[0]]
+    assert created.count("VpnTunnelSwitch") == 2
+
+
+@pytest.mark.parametrize(
+    ("tunnel_type_name", "features", "expected"),
+    [
+        ("WIREGUARD", [FEATURE_WG_CLIENT], ["wg"]),
+        ("WIREGUARD", [FEATURE_OVPN_CLIENT], []),
+        ("OPENVPN", [FEATURE_OVPN_CLIENT], ["ovpn"]),
+        ("OPENVPN", [FEATURE_WG_CLIENT], []),
+        ("UNKNOWN", [FEATURE_WG_CLIENT], ["unknown"]),
+        ("UNKNOWN", [], []),
+    ],
+)
+async def test_tunnel_candidates_follow_enabled_features(
+    tunnel_type_name, features, expected
+) -> None:
+    from custom_components.glinet_router.models import VpnTunnel, VpnTunnelType
+
+    hub = _hub(features=features)
+    hub.vpn_tunnels = {
+        1: VpnTunnel(
+            tunnel_id=1,
+            name="t",
+            tunnel_type=VpnTunnelType[tunnel_type_name],
+            enabled=True,
+            connected=False,
+        )
+    }
+
+    candidates = switch_platform._candidate_tunnels_for_features(hub)
+    tokens = [
+        "wg"
+        if t.tunnel_type is VpnTunnelType.WIREGUARD
+        else "ovpn"
+        if t.tunnel_type is VpnTunnelType.OPENVPN
+        else "unknown"
+        for t in candidates
+    ]
+    assert tokens == expected
+
+
+async def test_switch_platform_registers_wifi_and_led_when_no_features() -> None:
+    from custom_components.glinet_router.models import WifiInterface
+
+    hub = _hub(features=[])
+    hub.wifi_interfaces = {
+        "wifi0": WifiInterface(
+            name="wifi0", enabled=True, ssid="home", guest=False, hidden=False, encryption="wpa2"
+        )
+    }
+    add = MagicMock()
+
+    await switch_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert names == ["WifiApSwitch", "LedSwitch"]
+
+
+async def test_switch_platform_removes_stale_tunnels() -> None:
+    from unittest.mock import patch
+
+    from custom_components.glinet_router.models import VpnTunnel, VpnTunnelType
+
+    def tunnel(tunnel_id):
+        return VpnTunnel(
+            tunnel_id=tunnel_id,
+            name=f"t{tunnel_id}",
+            tunnel_type=VpnTunnelType.WIREGUARD,
+            enabled=True,
+            connected=False,
+        )
+
+    hub = _hub(features=[FEATURE_WG_CLIENT])
+    hub.vpn_tunnels = {1: tunnel(1), 2: tunnel(2)}
+    hub.hass = MagicMock()
+    hub.hass.async_create_task = MagicMock()
+    dispatchers: dict[str, object] = {}
+    add = MagicMock()
+
+    registry = MagicMock()
+
+    with (
+        patch(
+            "custom_components.glinet_router.entities.switch.async_dispatcher_connect",
+            side_effect=lambda _hass, event, handler: dispatchers.setdefault(event, handler),
+        ),
+        patch(
+            "custom_components.glinet_router.entities.switch.async_get_entity_registry",
+            return_value=registry,
+        ),
+    ):
+        await switch_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    reconcile = dispatchers[hub.event_vpn_tunnels_updated]
+
+    # Tunnel 2 disappears; its switch must be removed from the registry.
+    hub.vpn_tunnels = {1: tunnel(1)}
+    reconcile({1})
+    scheduled = hub.hass.async_create_task.call_args.args[0]
+
+    with patch.object(
+        switch_platform.VpnTunnelSwitch,
+        "async_remove",
+        AsyncMock(),
+    ) as remove:
+        await scheduled
+
+    remove.assert_awaited()
+    assert remove.await_args.kwargs == {"force_remove": True}
