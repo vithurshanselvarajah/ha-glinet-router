@@ -436,7 +436,7 @@ class ClientSensor(CoordinatorEntity[GLinetHub], SensorEntity):
 
 class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
     _attr_has_entity_name = True
-    _attr_icon = "mdi:radio-tower"
+    _attr_icon = "mdi:wifi-marker"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_translation_key = "repeater_channel"
     _attr_entity_category = EntityCategory.DIAGNOSTIC

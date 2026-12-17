@@ -1040,3 +1040,45 @@ def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
     assert by_key["traffic_total"].requires_limit is False
     assert by_key["days_until_reset"].requires_limit is True
     assert by_key["data_limit"].requires_limit is True
+
+
+def test_every_hub_sensor_declares_an_mdi_icon() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        CLIENT_BANDWIDTH_SENSORS,
+        CLIENT_DIAGNOSTIC_SENSORS,
+        HUB_SENSORS,
+        SYSTEM_SENSORS,
+        _build_cellular_traffic_descriptions,
+    )
+
+    descriptions = [
+        *HUB_SENSORS,
+        *SYSTEM_SENSORS,
+        *CLIENT_BANDWIDTH_SENSORS,
+        *CLIENT_DIAGNOSTIC_SENSORS,
+        *_build_cellular_traffic_descriptions(1, 0),
+    ]
+    missing = [d.key for d in descriptions if not str(d.icon or "").startswith("mdi:")]
+    assert missing == []
+
+
+def test_cellular_metrics_use_distinct_icons_per_metric_and_radio() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    icons = {
+        key: next(d for d in HUB_SENSORS if d.key == key).icon
+        for key in (
+            "cellular_band_lte",
+            "cellular_band_nr",
+            "cellular_rsrp_lte",
+            "cellular_rsrp_nr",
+            "cellular_rsrq_lte",
+            "cellular_rsrq_nr",
+            "cellular_sinr_lte",
+            "cellular_sinr_nr",
+        )
+    }
+    assert icons["cellular_band_lte"] != icons["cellular_band_nr"]
+    assert icons["cellular_rsrp_lte"] != icons["cellular_rsrq_lte"] != icons["cellular_sinr_lte"]
+    assert icons["cellular_sinr_lte"] != "mdi:signal-3g"
+    assert set(icons.values()).isdisjoint({"mdi:signal-3g", "mdi:signal-cellular-outline"})
