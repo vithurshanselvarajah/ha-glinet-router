@@ -155,11 +155,14 @@ async def test_parental_override_without_details_has_no_attributes() -> None:
 
 async def test_binary_sensor_platform_gates_optional_features(hass: HomeAssistant) -> None:
     hub = _hub()
-    hub.feature_enabled.side_effect = lambda feature: feature in {
-        FEATURE_REPEATER,
-        FEATURE_PARENTAL_CONTROL,
-        FEATURE_MCU_BATTERY,
-    }
+    hub.feature_enabled.side_effect = lambda feature: (
+        feature
+        in {
+            FEATURE_REPEATER,
+            FEATURE_PARENTAL_CONTROL,
+            FEATURE_MCU_BATTERY,
+        }
+    )
     hub.parental_groups = {"g1": ParentalGroup(id="g1", name="Kids")}
     entry = MockConfigEntry(domain=DOMAIN, unique_id="aa", data={})
     entry.add_to_hass(hass)
