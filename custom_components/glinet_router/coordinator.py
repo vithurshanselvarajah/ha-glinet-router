@@ -424,7 +424,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     entry.unique_id,
                     entry.original_name,
                 )
-        await self.fetch_all_data()
         self._register_periodic_cleanup()
         await self._async_cleanup_orphaned_sensor_entities()
 

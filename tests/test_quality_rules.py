@@ -246,3 +246,18 @@ def test_identical_options_do_not_trigger_a_reload() -> None:
 
     assert hub.apply_option_updates({"scan_interval": 30}) is False
     assert hub.apply_option_updates({"scan_interval": 60}) is True
+
+
+def test_setup_does_not_fetch_twice() -> None:
+    tree = ast.parse((INTEGRATION / "coordinator.py").read_text())
+    init_hub = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_initialize_hub"
+    )
+    fetches = [
+        node
+        for node in ast.walk(init_hub)
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "self.fetch_all_data"
+    ]
+    assert fetches == [], "async_initialize_hub should not fetch; the first refresh does"
