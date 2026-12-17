@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -338,3 +338,147 @@ async def test_switch_platform_removes_stale_tunnels() -> None:
 
     remove.assert_awaited()
     assert remove.await_args.kwargs == {"force_remove": True}
+
+
+def _sensor_hub(**overrides):
+    hub = _hub(features=[])
+    hub.router_status = None
+    hub.traffic_sim_data = {}
+    hub.last_wan_scan = None
+    for key, value in overrides.items():
+        setattr(hub, key, value)
+    return hub
+
+
+async def test_sensor_platform_registers_wan_status_per_interface() -> None:
+    hub = _sensor_hub()
+    hub.kmwan_status = {"interfaces": [{"interface": "wan"}, {"interface": "wwan"}]}
+    hub.wan_status_monitors = None
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert names.count("WanStatusSensor") == 2
+
+
+async def test_sensor_platform_uses_monitor_selection() -> None:
+    hub = _sensor_hub()
+    hub.wan_status_monitors = {"wan:ipv4", "wan:ipv6", "wwan:ipv4"}
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert names.count("WanStatusSensor") == 2
+
+
+async def test_sensor_platform_skips_malformed_monitors() -> None:
+    hub = _sensor_hub()
+    hub.wan_status_monitors = {"bad", "wan:ipv4"}
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert names.count("WanStatusSensor") == 1
+
+
+async def test_sensor_platform_adds_cellular_traffic_sensors() -> None:
+    from custom_components.glinet_router.const import FEATURE_CELLULAR
+
+    hub = _sensor_hub()
+    hub.feature_enabled.side_effect = lambda f: f == FEATURE_CELLULAR
+    hub.traffic_sim_data = {
+        1: {"slot": 1, "present": True, "sim_type": 0, "limit_enabled": True},
+        "2": {"slot": 2, "present": False},
+        3: "not-a-dict",
+    }
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert "CellularTrafficSensor" in names
+
+
+async def test_sensor_platform_registers_client_sensors() -> None:
+    from custom_components.glinet_router.models import ClientDeviceInfo
+
+    hub = _sensor_hub()
+    hub.tracked_devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")}
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert "ClientSensor" in names
+
+
+async def test_sensor_platform_adds_repeater_channel_when_enabled() -> None:
+    from custom_components.glinet_router.const import FEATURE_REPEATER
+
+    hub = _sensor_hub()
+    hub.feature_enabled.side_effect = lambda f: f == FEATURE_REPEATER
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    names = [type(e).__name__ for c in add.call_args_list for e in c.args[0]]
+    assert "RepeaterChannelSensor" in names
+
+
+async def test_client_sensor_callback_skips_already_tracked() -> None:
+    from custom_components.glinet_router.models import ClientDeviceInfo
+
+    hub = _sensor_hub()
+    hub.tracked_devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")}
+    add = MagicMock()
+    entry = _entry(hub)
+    captured: dict[str, object] = {}
+
+    import custom_components.glinet_router.entities.sensor as sensor_module
+
+    with patch.object(
+        sensor_module,
+        "async_dispatcher_connect",
+        side_effect=lambda _hass, event, handler: captured.setdefault(event, handler),
+    ):
+        await sensor_platform.async_setup_entry(MagicMock(), entry, add)
+
+    handler = captured[hub.event_device_added]
+    before = sum(len(c.args[0]) for c in add.call_args_list)
+    handler()
+    after = sum(len(c.args[0]) for c in add.call_args_list)
+    assert after == before
+
+
+async def test_rat_sensor_callback_skips_disabled_feature() -> None:
+    from custom_components.glinet_router.entities.sensor import (
+        _make_register_cellular_rat_sensors_callback,
+    )
+
+    hub = _sensor_hub()
+    hub.feature_enabled.return_value = False
+    add = MagicMock()
+    registered: set[str] = set()
+
+    callback = _make_register_cellular_rat_sensors_callback(hub, add, registered)
+    callback()
+
+    add.assert_not_called()
+
+
+async def test_limit_sensor_callback_skips_disabled_feature() -> None:
+    from custom_components.glinet_router.entities.sensor import (
+        _make_register_cellular_limit_sensors_callback,
+    )
+
+    hub = _sensor_hub()
+    hub.feature_enabled.return_value = False
+    add = MagicMock()
+
+    callback = _make_register_cellular_limit_sensors_callback(hub, add)
+    callback()
+
+    add.assert_not_called()
