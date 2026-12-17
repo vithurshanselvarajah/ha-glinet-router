@@ -827,3 +827,80 @@ async def test_assign_device_skips_groups_already_correct() -> None:
 
     hub.set_group_spy.assert_not_awaited()
     hub.fetch_parental_control_status.assert_awaited_once()
+
+
+def _vpn_hub(tunnels, status, supported=True):
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub.hass = SimpleNamespace()
+    hub._vpn_tunnels = {}
+    hub._vpn_tunnel_connections = None
+    hub._is_dashboard_supported = AsyncMock(return_value=supported)
+    hub._dashboard_vpn_client = lambda: SimpleNamespace(
+        get_tunnel=AsyncMock(return_value=tunnels),
+        get_status=AsyncMock(return_value=status),
+    )
+    hub._factory_mac = "AA:BB"
+    return hub
+
+
+def test_vpn_tunnels_disabled_when_dashboard_unsupported() -> None:
+    import asyncio
+
+    hub = _vpn_hub(None, None, supported=False)
+    asyncio.run(hub.fetch_vpn_tunnels())
+    assert hub._vpn_tunnels == {}
+    assert hub._vpn_tunnel_connections == []
+
+
+def test_vpn_tunnels_cleared_when_response_empty() -> None:
+    import asyncio
+
+    hub = _vpn_hub(None, None)
+    asyncio.run(hub.fetch_vpn_tunnels())
+    assert hub._vpn_tunnels == {}
+
+
+def test_vpn_tunnels_marked_connected_from_status_dict() -> None:
+    import asyncio
+    from unittest.mock import patch
+
+    payload = {
+        "default_tunnels": [{"tunnel_id": 1, "name": "A"}],
+        "tunnels": [{"tunnel_id": 2, "name": "B"}],
+    }
+    hub = _vpn_hub(payload, {"status_list": [{"tunnel_id": 1, "status": 1}]})
+
+    with patch("custom_components.glinet_router.coordinator.async_dispatcher_send") as dispatch:
+        asyncio.run(hub.fetch_vpn_tunnels())
+
+    assert hub._vpn_tunnels[1].connected is True
+    assert hub._vpn_tunnels[2].connected is False
+    assert hub._vpn_tunnel_connections == [hub._vpn_tunnels[1]]
+    dispatch.assert_called_once()
+
+
+def test_vpn_tunnels_accepts_status_list_and_enabled_flag() -> None:
+    import asyncio
+    from unittest.mock import patch
+
+    payload = {"tunnels": [{"tunnel_id": 3, "name": "C"}]}
+    hub = _vpn_hub(payload, [{"tunnel_id": 3, "enabled": True}])
+
+    with patch("custom_components.glinet_router.coordinator.async_dispatcher_send"):
+        asyncio.run(hub.fetch_vpn_tunnels())
+
+    assert hub._vpn_tunnels[3].connected is True
+
+
+def test_vpn_tunnels_skips_malformed_entries() -> None:
+    import asyncio
+    from unittest.mock import patch
+
+    payload = {"default_tunnels": ["bad", {"tunnel_id": 0}], "tunnels": [None]}
+    hub = _vpn_hub(payload, {})
+
+    with patch("custom_components.glinet_router.coordinator.async_dispatcher_send"):
+        asyncio.run(hub.fetch_vpn_tunnels())
+
+    assert hub._vpn_tunnels == {}
