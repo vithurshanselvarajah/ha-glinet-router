@@ -226,6 +226,108 @@ def test_every_entity_resolves_a_unique_id() -> None:
     assert missing == []
 
 
+def _all_classes() -> dict[str, tuple[str, ast.ClassDef]]:
+    """Map every class name defined in the integration to its module and node."""
+    table: dict[str, tuple[str, ast.ClassDef]] = {}
+    for path in sorted(INTEGRATION.rglob("*.py")):
+        for node in ast.parse(path.read_text()).body:
+            if isinstance(node, ast.ClassDef):
+                table[node.name] = (path.name, node)
+    return table
+
+
+def _is_entity_class(name: str, table: dict[str, tuple[str, ast.ClassDef]]) -> bool:
+    """Return True when the class transitively derives from an Entity."""
+    seen: set[str] = set()
+    pending = [name]
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        entry = table.get(current)
+        bases = [ast.unparse(base).split("[")[0] for base in entry[1].bases] if entry else [current]
+        for base in bases:
+            if "EntityDescription" in base:
+                continue
+            if "Entity" in base:
+                return True
+            pending.append(base)
+    return False
+
+
+def _entity_classes() -> list[tuple[str, ast.ClassDef]]:
+    """Return every class that derives from a real Home Assistant Entity."""
+    table = _all_classes()
+    return [
+        (filename, node)
+        for name, (filename, node) in sorted(table.items())
+        if _is_entity_class(name, table)
+        and not any(ast.unparse(b).endswith("EntityDescription") for b in node.bases)
+    ]
+
+
+def _unique_id_is_guaranteed(node: ast.ClassDef) -> bool:
+    """Mirror the accepted patterns of the entity-unique-id pylint rule."""
+    for item in node.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if item.name == "unique_id":
+                return True
+            for inner in ast.walk(item):
+                if isinstance(inner, ast.Assign) and any(
+                    ast.unparse(t) == "self._attr_unique_id" for t in inner.targets
+                ):
+                    return True
+        elif isinstance(item, ast.Assign) and any(
+            ast.unparse(t) == "_attr_unique_id" for t in item.targets
+        ):
+            return True
+        elif isinstance(item, ast.AnnAssign) and ast.unparse(item.target) == "_attr_unique_id":
+            return True
+    return False
+
+
+def test_every_entity_class_statically_guarantees_a_unique_id() -> None:
+    """Pylint's unique-id checker only reads root platform modules.
+
+    Our entity classes live in the ``entities`` package, so that checker never
+    sees them. Enforce the same guarantee here instead.
+    """
+    classes = _entity_classes()
+    names = {node.name for _, node in classes}
+    # A base extended anywhere in the integration is never instantiated itself,
+    # so the concrete subclass carries the unique ID. Pylint only looks within
+    # the module, but our bases and their subclasses live in separate modules.
+    subclassed = {
+        ast.unparse(base).split("[")[0]
+        for _, node in classes
+        for base in node.bases
+        if ast.unparse(base).split("[")[0] in names
+    }
+
+    table = _all_classes()
+
+    def _covers(node: ast.ClassDef, depth: int = 0) -> bool:
+        """Check the class and, like pylint, every ancestor it inherits from."""
+        if _unique_id_is_guaranteed(node):
+            return True
+        if depth > 6:
+            return False
+        for base in node.bases:
+            name = ast.unparse(base).split("[")[0]
+            if (entry := table.get(name)) is not None and _covers(entry[1], depth + 1):
+                return True
+        return False
+
+    offenders: list[str] = []
+    for filename, node in classes:
+        if node.name in subclassed:
+            continue
+        if not _covers(node):
+            offenders.append(f"{filename}:{node.name}")
+    assert offenders == []
+
+
 def test_services_are_registered_only_from_async_setup() -> None:
     tree = ast.parse((INTEGRATION / "__init__.py").read_text())
     setup_entry = next(
