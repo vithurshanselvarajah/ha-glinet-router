@@ -332,7 +332,7 @@ async def test_cleanup_stale_devices_removes_unknown_device_entities(monkeypatch
     tracker = SimpleNamespace(entity_id="device_tracker.phone", unique_id=mac)
     sensor = SimpleNamespace(
         entity_id="sensor.phone_download",
-        unique_id=f"uid/{mac}/download",
+        unique_id=f"uid/client/{mac}/download",
     )
     retained = SimpleNamespace(entity_id="sensor.other", unique_id="other")
     entity_registry = MagicMock()

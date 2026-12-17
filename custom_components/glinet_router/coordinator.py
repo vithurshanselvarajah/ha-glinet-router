@@ -1076,14 +1076,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             device = self._devices.pop(mac)
             entities = er.async_entries_for_config_entry(entity_registry, self._entry.entry_id)
             for entry in entities:
-                if (
-                    entry.unique_id == mac
-                    or entry.unique_id.startswith(f"uid/{mac}/")
-                    or entry.unique_id
-                    in {
-                        f"uid/{mac}/internet_access",
-                        f"uid/{mac}/parental_control_group",
-                    }
+                if entry.unique_id == mac or entry.unique_id.startswith(
+                    (f"uid/client/{mac}/", f"uid/switch/{mac}/")
                 ):
                     entity_registry.async_remove(entry.entity_id)
             ha_device = device_registry.async_get_device_by_connection(

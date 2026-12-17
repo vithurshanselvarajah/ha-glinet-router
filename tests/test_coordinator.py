@@ -2299,6 +2299,53 @@ async def test_cleanup_stale_devices_removes_known_device_entities(monkeypatch) 
     device_registry.async_remove_device.assert_called_once_with("device-id")
 
 
+async def test_cleanup_stale_devices_removes_client_sensor_and_switch(monkeypatch) -> None:
+    import custom_components.glinet_router.coordinator as hub_module
+
+    hub = GLinetHub.__new__(GLinetHub)
+    mac = "aa:bb:cc:dd:ee:ff"
+    device = ClientDeviceInfo(mac)
+    device.apply_update({"online": False})
+    device._last_activity = hub_module.utcnow() - hub_module.timedelta(minutes=10)
+    device.is_known = True
+    hub._devices = {mac: device}
+    hub._settings = {CONF_CLEANUP_DEVICES: 5}
+    hub._entry = SimpleNamespace(entry_id="entry")
+    hub.hass = object()
+
+    tracker = SimpleNamespace(entity_id="device_tracker.phone", unique_id=mac)
+    bandwidth = SimpleNamespace(
+        entity_id="sensor.phone_download", unique_id=f"uid/client/{mac}/rx_rate"
+    )
+    internet = SimpleNamespace(
+        entity_id="switch.phone_internet", unique_id=f"uid/switch/{mac}/internet_access"
+    )
+    unrelated = SimpleNamespace(
+        entity_id="sensor.router_uptime", unique_id="uid/00:11:22:33:44:55/uptime"
+    )
+
+    entity_registry = MagicMock()
+    device_registry = MagicMock()
+    device_registry.async_get_device_by_connection.return_value = SimpleNamespace(id="device-id")
+
+    monkeypatch.setattr(hub_module.er, "async_get", lambda _: entity_registry)
+    monkeypatch.setattr(
+        hub_module.er,
+        "async_entries_for_config_entry",
+        lambda *_: [tracker, bandwidth, internet, unrelated],
+    )
+    monkeypatch.setattr(hub_module.dr, "async_get", lambda _: device_registry)
+
+    await hub._async_cleanup_stale_devices()
+
+    removed = {call.args[0] for call in entity_registry.async_remove.call_args_list}
+    assert removed == {
+        "device_tracker.phone",
+        "sensor.phone_download",
+        "switch.phone_internet",
+    }
+
+
 async def _noop() -> None:
     return None
 
