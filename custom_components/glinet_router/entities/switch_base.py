@@ -37,7 +37,7 @@ class GLinetSwitchBase(GLinetEntity, SwitchEntity):
         failure_label: str,
         *args: Any,
     ) -> None:
-        await self._apply(op, failure_label, *args)
+        await self._apply(op, failure_label, *args, refresh=False)
         await asyncio.sleep(VPN_SETTLE_DELAY)
         await self._hub.async_request_refresh()
 
@@ -46,9 +46,11 @@ class GLinetSwitchBase(GLinetEntity, SwitchEntity):
         op: Callable[..., Awaitable[Any]],
         failure_label: str,
         *args: Any,
+        refresh: bool = True,
     ) -> None:
         try:
             await op(*args)
         except (OSError, HomeAssistantError) as err:
             raise HomeAssistantError(f"{failure_label}: {err}") from err
-        await self._hub.async_request_refresh()
+        if refresh:
+            await self._hub.async_request_refresh()

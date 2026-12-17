@@ -44,3 +44,23 @@ async def test_switch_action_refreshes_on_success() -> None:
 
     op.assert_awaited_once_with(True)
     switch.hub.async_request_refresh.assert_awaited_once()
+
+
+async def test_switch_entities_are_config_category() -> None:
+    switch = _switch(AsyncMock())
+    assert switch.entity_category == "config"
+
+
+async def test_delayed_switch_action_sleeps_then_refreshes() -> None:
+    from unittest.mock import patch
+
+    op = AsyncMock()
+    switch = _switch(op)
+
+    with patch(
+        "custom_components.glinet_router.entities.switch_base.asyncio.sleep", AsyncMock()
+    ) as sleep:
+        await switch._safe_set_with_delay(op, "label")
+
+    sleep.assert_awaited_once_with(10)
+    switch.hub.async_request_refresh.assert_awaited_once()
