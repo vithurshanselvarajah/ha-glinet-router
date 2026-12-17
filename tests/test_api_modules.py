@@ -40,8 +40,13 @@ async def test_read_helpers_return_payload(cls, method, expected) -> None:
 
 
 @pytest.mark.parametrize(
-    ("cls", "method"), [(WgServerModule, "start"), (WgServerModule, "stop"),
-                        (OvpnServerModule, "start"), (OvpnServerModule, "stop")]
+    ("cls", "method"),
+    [
+        (WgServerModule, "start"),
+        (WgServerModule, "stop"),
+        (OvpnServerModule, "start"),
+        (OvpnServerModule, "stop"),
+    ],
 )
 async def test_server_start_stop_return_payload(cls, method) -> None:
     module = _module(cls, {"ok": 1})
