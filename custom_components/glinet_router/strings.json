@@ -103,26 +103,41 @@
       "connected_clients": {
         "name": "Connected clients"
       },
-      "cellular_signal": {
-        "name": "Cellular signal"
-      },
       "cellular_rssi": {
         "name": "Cellular RSSI"
       },
-      "cellular_rsrp": {
-        "name": "Cellular RSRP"
+      "cellular_mode": {
+        "name": "Cellular mode"
       },
-      "cellular_rsrq": {
-        "name": "Cellular RSRQ"
+      "cellular_band_lte": {
+        "name": "Cellular band 4G"
       },
-      "cellular_sinr": {
-        "name": "Cellular SINR"
+      "cellular_cell_id_lte": {
+        "name": "Serving cell ID 4G"
       },
-      "cellular_band": {
-        "name": "Cellular band"
+      "cellular_rsrp_lte": {
+        "name": "Cellular RSRP 4G"
       },
-      "cellular_cell_id": {
-        "name": "Serving cell ID"
+      "cellular_rsrq_lte": {
+        "name": "Cellular RSRQ 4G"
+      },
+      "cellular_sinr_lte": {
+        "name": "Cellular SINR 4G"
+      },
+      "cellular_band_nr": {
+        "name": "Cellular band 5G"
+      },
+      "cellular_cell_id_nr": {
+        "name": "Serving cell ID 5G"
+      },
+      "cellular_rsrp_nr": {
+        "name": "Cellular RSRP 5G"
+      },
+      "cellular_rsrq_nr": {
+        "name": "Cellular RSRQ 5G"
+      },
+      "cellular_sinr_nr": {
+        "name": "Cellular SINR 5G"
       },
       "cellular_network": {
         "name": "Cellular network"

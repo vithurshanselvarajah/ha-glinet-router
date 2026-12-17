@@ -51,7 +51,7 @@ class RebootButton(CoordinatorEntity[GLinetHub], ButtonEntity):
 
 
 class DisconnectRepeaterButton(CoordinatorEntity[GLinetHub], ButtonEntity):
-    _attr_icon = "mdi:wifi-off"
+    _attr_icon = "mdi:lan-disconnect"
     _attr_has_entity_name = True
 
     def __init__(self, hub: GLinetHub) -> None:
@@ -76,7 +76,7 @@ class DisconnectRepeaterButton(CoordinatorEntity[GLinetHub], ButtonEntity):
 
 
 class ScanWifiButton(CoordinatorEntity[GLinetHub], ButtonEntity):
-    _attr_icon = "mdi:wifi-sync"
+    _attr_icon = "mdi:wifi-marker"
     _attr_has_entity_name = True
 
     def __init__(self, hub: GLinetHub) -> None:

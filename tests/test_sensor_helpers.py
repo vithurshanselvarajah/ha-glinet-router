@@ -292,16 +292,28 @@ async def test_legacy_cellular_sensors_registered_only_on_firmware_4_8() -> None
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS
 
     keys = {d.key for d in HUB_SENSORS}
-    for legacy in ("cellular_signal", "cellular_rssi", "cellular_network"):
+    for legacy in ("cellular_rssi", "cellular_network"):
         assert legacy in keys
+    assert "cellular_signal" not in keys
     for expected in (
+        "cellular_mode",
+        "cellular_band_lte",
+        "cellular_band_nr",
+        "cellular_rsrp_lte",
+        "cellular_rsrp_nr",
+        "cellular_rsrq_lte",
+        "cellular_sinr_lte",
+        "cellular_apn",
+    ):
+        assert expected in keys
+    for superseded in (
         "cellular_band",
         "cellular_rsrp",
         "cellular_rsrq",
         "cellular_sinr",
-        "cellular_apn",
+        "cellular_signal",
     ):
-        assert expected in keys
+        assert superseded not in keys
 
 
 async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
@@ -309,7 +321,7 @@ async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
 
     legacy_descriptions = [
         next(d for d in HUB_SENSORS if d.key == key)
-        for key in ("cellular_signal", "cellular_rssi", "cellular_network")
+        for key in ("cellular_rssi", "cellular_network")
     ]
 
     hub_48 = types.SimpleNamespace(
@@ -343,7 +355,7 @@ async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
 async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload() -> None:
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS
 
-    legacy_keys = {"cellular_signal", "cellular_rssi", "cellular_network"}
+    legacy_keys = {"cellular_rssi", "cellular_network"}
     descriptions = {d.key: d for d in HUB_SENSORS if d.key in legacy_keys}
 
     hub = types.SimpleNamespace(
@@ -372,7 +384,6 @@ async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload(
         }
     )
 
-    assert descriptions["cellular_signal"].value_fn(hub) == -71
     assert descriptions["cellular_rssi"].value_fn(hub) == -71
     assert descriptions["cellular_network"].value_fn(hub) == "Vodafone"
 
@@ -380,8 +391,8 @@ async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload(
 def test_cellular_rsrp_remains_enabled_on_firmware_4_9() -> None:
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS, _sensor_is_enabled
 
-    desc_rsrp = next(d for d in HUB_SENSORS if d.key == "cellular_rsrp")
-    desc_band = next(d for d in HUB_SENSORS if d.key == "cellular_band")
+    desc_rsrp = next(d for d in HUB_SENSORS if d.key == "cellular_rsrp_lte")
+    desc_band = next(d for d in HUB_SENSORS if d.key == "cellular_band_lte")
     desc_apn = next(d for d in HUB_SENSORS if d.key == "cellular_apn")
 
     hub_49_enabled = types.SimpleNamespace(
@@ -774,7 +785,7 @@ def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
     by_key = {d.key: d for d in descs}
     assert by_key["traffic_total"].value_fn(hub, 1, 0) == 4096
     assert by_key["days_until_reset"].value_fn(hub, 1, 0) == 12
-    assert by_key["data_limit"].value_fn(hub, 1, 0) == 10
+    assert by_key["data_limit"].value_fn(hub, 1, 0) == 10 * 1024**3
 
     for d in descs:
         assert d.value_fn(hub, 2, 0) is None
@@ -980,6 +991,45 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
     er_module.async_entries_for_config_entry = original_entries
 
 
+def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
+    from custom_components.glinet_router.entities import sensor as sensor_module
+
+    hub = types.SimpleNamespace(
+        feature_enabled=lambda feature: True,
+        device_mac="00:11:22:33:44:55",
+        device_info={},
+        hass=object(),
+        last_update_success=True,
+        is_firmware_4_9_or_above=False,
+        wan_status_monitors=None,
+        kmwan_status={"interfaces": []},
+        cellular_status={
+            "modems": [
+                {
+                    "bus": "2-1",
+                    "cell_info": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+                    "cell_info_lte": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+                    "cell_info_nr": {},
+                }
+            ]
+        },
+    )
+    registered: set[str] = set()
+    added: list[str] = []
+
+    callback = sensor_module._make_register_cellular_rat_sensors_callback(
+        hub, lambda entities: added.extend(e.unique_id for e in entities), registered
+    )
+    callback()
+
+    assert any(uid.endswith("/cellular_band_lte") for uid in added)
+    assert not any(uid.endswith("/cellular_band_nr") for uid in added)
+
+    added.clear()
+    callback()
+    assert added == []
+
+
 def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
     from custom_components.glinet_router.entities.sensor import (
         _build_cellular_traffic_descriptions,
@@ -990,3 +1040,97 @@ def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
     assert by_key["traffic_total"].requires_limit is False
     assert by_key["days_until_reset"].requires_limit is True
     assert by_key["data_limit"].requires_limit is True
+
+
+def test_data_limit_is_reported_in_bytes_using_the_router_unit() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _build_cellular_traffic_descriptions,
+    )
+
+    desc = {d.key: d for d in _build_cellular_traffic_descriptions(1, 0)}["data_limit"]
+    hub = types.SimpleNamespace(
+        traffic_sim_data={
+            1: {
+                "slot": 1,
+                "sim_type": 0,
+                "limit_enabled": True,
+                "threshold": 5,
+                "unit": "GB",
+                "traffic_total": 1024,
+            }
+        }
+    )
+    assert desc.value_fn(hub, 1, 0) == 5 * 1024**3
+
+
+def test_data_limit_is_unknown_without_a_recognised_unit() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _build_cellular_traffic_descriptions,
+    )
+
+    desc = {d.key: d for d in _build_cellular_traffic_descriptions(1, 0)}["data_limit"]
+    hub = types.SimpleNamespace(
+        traffic_sim_data={
+            1: {
+                "slot": 1,
+                "sim_type": 0,
+                "limit_enabled": True,
+                "threshold": 5,
+                "unit": None,
+                "traffic_total": 1024,
+            }
+        }
+    )
+    assert desc.value_fn(hub, 1, 0) is None
+
+
+def test_nsa_is_labelled_5g_nsa_even_without_the_lte_anchor() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    desc = next(d for d in HUB_SENSORS if d.key == "cellular_mode")
+    hub = types.SimpleNamespace(
+        cellular_status={"modems": [{"cell_info_nr": {"mode": "NR5G-NSA", "band": 78}}]}
+    )
+    assert desc.value_fn(hub) == "5G NSA"
+
+
+def test_every_hub_sensor_declares_an_mdi_icon() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        CLIENT_BANDWIDTH_SENSORS,
+        CLIENT_DIAGNOSTIC_SENSORS,
+        HUB_SENSORS,
+        SYSTEM_SENSORS,
+        _build_cellular_traffic_descriptions,
+    )
+
+    descriptions = [
+        *HUB_SENSORS,
+        *SYSTEM_SENSORS,
+        *CLIENT_BANDWIDTH_SENSORS,
+        *CLIENT_DIAGNOSTIC_SENSORS,
+        *_build_cellular_traffic_descriptions(1, 0),
+    ]
+    missing = [d.key for d in descriptions if not str(d.icon or "").startswith("mdi:")]
+    assert missing == []
+
+
+def test_cellular_metrics_use_distinct_icons_per_metric_and_radio() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    icons = {
+        key: next(d for d in HUB_SENSORS if d.key == key).icon
+        for key in (
+            "cellular_band_lte",
+            "cellular_band_nr",
+            "cellular_rsrp_lte",
+            "cellular_rsrp_nr",
+            "cellular_rsrq_lte",
+            "cellular_rsrq_nr",
+            "cellular_sinr_lte",
+            "cellular_sinr_nr",
+        )
+    }
+    assert icons["cellular_band_lte"] != icons["cellular_band_nr"]
+    assert icons["cellular_rsrp_lte"] != icons["cellular_rsrq_lte"] != icons["cellular_sinr_lte"]
+    assert icons["cellular_sinr_lte"] != "mdi:signal-3g"
+    assert set(icons.values()).isdisjoint({"mdi:signal-3g", "mdi:signal-cellular-outline"})

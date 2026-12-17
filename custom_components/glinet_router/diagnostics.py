@@ -102,6 +102,8 @@ async def async_get_config_entry_diagnostics(
                         "signal": modem.get("signal"),
                         "network_type": modem.get("network_type"),
                         "cell_info": modem.get("cell_info"),
+                        "cell_info_lte": modem.get("cell_info_lte"),
+                        "cell_info_nr": modem.get("cell_info_nr"),
                         "apn": modem.get("apn") or modem.get("simcard", {}).get("apn"),
                     }
                     for modem in hub.cellular_status.get("modems", [])

@@ -31,17 +31,24 @@ Removing orphaned sensor sensor.cellular_sim_2_data_limit (cellular traffic limi
 
 ## Built-in Rules
 
-The integration ships with one rule today, registered automatically when
+The integration ships with two rules, both registered automatically when
 cellular data is refreshed:
 
 | Rule | What it cleans up | Source data |
 | --- | --- | --- |
 | `cellular traffic limit disabled` | The `data_limit` and `days_until_reset` sensors for any SIM slot whose `enable` flag (returned in the `limit` block) is `false`. | `traffic_sim_data`, populated by the `modem/get_traffic_config` call. |
+| `cellular radio not in use` | The per-RAT cellular sensors (`cellular_*_lte` / `cellular_*_nr`) for a radio access technology the modem is no longer serving — e.g. the `... 5G` entities after dropping from 5G NSA to LTE. | `cellular_status`, populated by `fetch_cellular_status`. |
 
 When the router's data is unavailable (e.g. the call failed or returned an
-empty response), the cellular rule **keeps** any existing limit sensors — the
-rule is intentionally conservative and only acts when the router's current
-state is known.
+empty response), both cellular rules **keep** any existing sensors — they are
+intentionally conservative and only act when the router's current state is
+known. In particular, an empty RAT set means "no cellular data", not "no
+radios", so nothing is removed.
+
+The RAT rule additionally does not run at all while the **Cellular** feature is
+disabled: the startup feature sweep already removes every `cellular_` entity in
+that case, and treating the resulting empty state as "no radios" would delete
+entities the user expects back when they re-enable the feature.
 
 ## Adding a New Rule
 
@@ -60,14 +67,19 @@ between fetches (e.g. a device disappears from the router's client list).
 
 ## Adding Sensors Dynamically
 
-The cleanup subsystem is paired with a **dispatcher event**
-(`event_cellular_traffic_config_updated`) that fires every time the
-`modem/get_traffic_config` call refreshes the per-SIM data. The sensor
-platform listens for this event and re-evaluates which entities should
-exist; if a SIM's `enable` flag has just been switched on, the
-`data_limit` and `days_until_reset` sensors for that SIM are created and
-added to Home Assistant on the next coordinator refresh (no reload
-required).
+The cleanup subsystem is paired with **dispatcher events** that fire as the
+cellular data refreshes. The sensor platform listens for each event and
+re-evaluates which entities should exist, adding any that have just become
+applicable (no reload required):
+
+| Event | Fires when | Adds |
+| --- | --- | --- |
+| `event_cellular_traffic_config_updated` | `modem/get_traffic_config` returns new per-SIM data. | `data_limit` / `days_until_reset` for a SIM whose limit was just enabled. |
+| `event_cellular_status_updated` | `fetch_cellular_status` returns new modem/cell data. | The `... 5G` (or `... 4G`) sensors when that radio starts serving. |
+
+Addition is always driven by the event; removal is always driven by the
+matching cleanup rule. Each event callback keeps a shared `registered` set so
+the same sensor is never added twice.
 
 The same event also drives the cleanup pass — anything that should no
 longer exist is removed, and anything new is added, in a single
