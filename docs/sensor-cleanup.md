@@ -45,6 +45,11 @@ intentionally conservative and only act when the router's current state is
 known. In particular, an empty RAT set means "no cellular data", not "no
 radios", so nothing is removed.
 
+The RAT rule additionally does not run at all while the **Cellular** feature is
+disabled: the startup feature sweep already removes every `cellular_` entity in
+that case, and treating the resulting empty state as "no radios" would delete
+entities the user expects back when they re-enable the feature.
+
 ## Adding a New Rule
 
 Future rules can be added in two steps:

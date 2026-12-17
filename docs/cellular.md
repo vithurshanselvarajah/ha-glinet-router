@@ -70,17 +70,26 @@ are split per RAT so each entity describes a single radio:
 | 5G NSA | `5G NSA` | both `... 4G` and `... 5G` |
 | 5G SA | `5G SA` | `... 5G` only |
 
-Under 5G NSA the LTE anchor and the NR cell are both `type: servingcell`; both
-are kept (as `cell_info_lte` / `cell_info_nr`) instead of discarding whichever the
-router listed second.
+Under 5G NSA the firmware 4.7/4.8 `get_cells_info` response reports the LTE
+anchor and the NR cell as two `type: servingcell` entries. Both are kept (as
+`cell_info_lte` / `cell_info_nr`) instead of discarding whichever the router
+listed second.
+
+Firmware 4.9+ publishes a single normalised `cell_info` per slot, so only the
+radio that entry describes is split out — it inherits the mode the firmware
+reports (`LTE…` → 4G sensors, `NR…` → 5G sensors). On a 4.9+ router in 5G NSA
+that means the `... 5G` entities are populated and the `... 4G` ones are absent,
+even though the LTE anchor also exists. `Cellular mode` still reports `5G NSA`,
+because it is derived from the NR entry's mode.
 
 Sensors for a radio that is not serving are removed automatically by an
 `EntityCleanupRule` ("cellular radio not in use") that runs after every cellular
 refresh and on the existing 30-minute cleanup timer. Conversely, sensors for a
 radio that starts serving are added at runtime through the
 `event_cellular_status_updated` dispatcher event, so switching between 4G, NSA
-and SA needs no reload. Unknown cell state (failed fetch, feature disabled) keeps
-the existing entities rather than removing them.
+and SA needs no reload. Unknown cell state — a failed fetch, no modem data, or
+the cellular feature switched off — keeps the existing entities rather than
+removing them; the rule does not run at all while the feature is disabled.
 
 Firmware before 4.9 requires one extra read-only `get_cells_info` call per modem
 bus per update; 4.9+ reuses its existing `cell_info`. Only `type: servingcell` is
@@ -93,9 +102,9 @@ A `CellularTrafficSensor` triplet is created for **every SIM slot the router act
 
 | Entity | Description | 4.8 source | 4.9+ source |
 | --- | --- | --- | --- |
-| **`Cellular SIM {slot} traffic total`** | Cumulative bytes consumed by this SIM since the last reset. `TOTAL_INCREASING` state class so Home Assistant can compute deltas / dashboard statistics. | `modem/get_traffic_config` → `sim{slot}_traffic_total` | `modem/get_traffic_config` → `traffic[slot].traffic_total` |
+| **`Cellular SIM {slot} traffic total`** | Cumulative bytes consumed by this SIM since the last reset, reported as bytes (`B`). `TOTAL_INCREASING` state class so Home Assistant can compute deltas / dashboard statistics. | `modem/get_traffic_config` → `sim{slot}_traffic_total` | `modem/get_traffic_config` → `traffic[slot].traffic_total` |
 | **`Cellular SIM {slot} days until reset`** | Whole-day countdown to the data limit's next reset. `None` when the limit is disabled or the period is unsupported. | `modem/get_traffic_config` → `sim{slot}_limit.{reset_period,day,hour,month}` | `modem/get_traffic_config` → `limit[slot].{reset_period,day,hour,month}` |
-| **`Cellular SIM {slot} data limit`** | Configured data limit for this SIM, presented literally as bytes. The router reports the threshold already scaled by its `unit` (`KB`/`MB`/`GB`/`TB`), so the integration forwards the raw value without any further conversion. `None` when the limit is disabled. | `modem/get_traffic_config` → `sim{slot}_limit.{threshold,unit,enable}` | `modem/get_traffic_config` → `limit[slot].{threshold,unit,enable}` |
+| **`Cellular SIM {slot} data limit`** | Configured data limit for this SIM, in **bytes**. The router reports the threshold in its own `unit` (`KB`/`MB`/`GB`/`TB`); the integration multiplies by 1024/1024²/1024³/1024⁴ so the value matches the sensor's declared `B` unit and `data_size` device class. `None` when the limit is disabled or the unit is unrecognised. | `modem/get_traffic_config` → `sim{slot}_limit.{threshold,unit,enable}` | `modem/get_traffic_config` → `limit[slot].{threshold,unit,enable}` |
 
 The `data limit` sensor carries the following diagnostic attributes for automation / template use:
 
@@ -106,6 +115,11 @@ The `data limit` sensor carries the following diagnostic attributes for automati
 - `reset_period` — `day`, `week`, `month`, `season`, or `year`.
 - `day` / `hour` / `month` — the anchor fields used to compute the next reset.
 - `save_to_flash` — whether the router persists the counter across reboots.
+
+> **Units**: both data-size sensors declare `B`. Home Assistant's own unit
+> conversion may then display them in `GB`/`MB` etc., and an entity-level
+> override (Settings → Entities → unit) can pin a specific unit. The stored
+> state is always bytes.
 
 > **Conditional visibility**: the `traffic total` sensor is only registered for SIMs whose `traffic_total` is non-zero. The `days until reset` and `data limit` sensors additionally require the SIM's `enable` flag (returned in the `limit` block) to be `true` — if the data limit is disabled on a SIM those two sensors are skipped even when the SIM has traffic. When you toggle a SIM's data limit off (or back on) in the router, the affected sensors are removed from — or re-added to — the entity registry on the next refresh; no reload required. Disabling the **Cellular** feature clears the registered entities during the next reload (the standard orphan-cleanup pass in `async_initialize_hub` removes anything matching the `cellular_` prefix when the feature is off).
 
@@ -129,6 +143,20 @@ The `Cellular status` sensor's `extra_state_attributes` include:
 
 ---
 
+## 4.7.x / 4.8.x Modem Data Flow
+
+| # | Method | Body | Purpose |
+| --- | --- | --- | --- |
+| 1 | `modem/get_info` | `{}` | Modem hardware, bus identifiers, SIM/IMEI info. Cached after the first read for the life of the config entry. |
+| 2 | `modem/get_status` | `{}` | Aggregate per-modem status: signal, network type, IP lease, SIM records. |
+| 3 | `modem/get_cells_info` (per bus) | `{"bus": "0001:01:00.0"}` | Serving cells. One call per merged modem bus, every refresh. Only `type: servingcell` entries are kept; neighbour cells are ignored. |
+| 4 | `modem/get_traffic_config` (per bus) | `{"bus": "<discovered>"}` | Per-SIM traffic totals and data-limit configuration. |
+
+Steps 1 and 2 are `_invoke_optional_api` reads: a failure leaves the previously
+observed values in place rather than failing the whole coordinator update.
+
+---
+
 ## 4.9+ Modem Data Flow
 
 Each `fetch_cellular_status` refresh issues the following JSON-RPC calls (4.9 firmware only):
@@ -136,9 +164,9 @@ Each `fetch_cellular_status` refresh issues the following JSON-RPC calls (4.9 fi
 | # | Method | Body | Purpose |
 | --- | --- | --- | --- |
 | 1 | `modem/get_modem_current_interface` | `{}` | Discovers the active SIM targets (`modem_0001_s1`, `modem_0001_s2`). |
-| 2 | `modem/get_signals` | `{"time": 10}` | Rolling signal-strength history per slot (used for the band/RSSI/strength metrics). |
+| 2 | `modem/get_signals` | `{"time": 10}` | Rolling signal-strength history per slot. Feeds the per-slot `simcard.signal` block and `network_type`. |
 | 3 | `modem/get_network_status` | `{}` (bodyless) | Aggregated dial / status info for every active network. |
-| 4 | `modem/get_network_info` | `{}` (bodyless) | Per-slot IPv4/IPv6 lease + cell-info (band, RSRP, RSRQ, SINR, mode). |
+| 4 | `modem/get_network_info` | `{}` (bodyless) | Per-slot IPv4/IPv6 lease plus a single normalised `cell_info` per slot (mode, band, and — depending on firmware — RSRP/RSRQ/SINR). This is what feeds the per-RAT band, cell-ID and metric sensors on 4.9+. |
 | 5 | `modem/get_sim_config` (per bus) | `{"bus": "0001:01:00.0"}` | ICCID-keyed SIM records carrying the APN. One call per distinct modem bus. |
 | 6 | `modem/get_traffic_config` (per bus) | `{"bus": "<discovered>"}` | Per-SIM cumulative traffic and (optional) data-limit configuration. Drives the per-SIM traffic / days-until-reset / data-limit sensors. The bus is read off the discovered modem record: the full PCI bus (e.g. `0001:01:00.0`) on 4.8, or the short bus extracted from the per-slot interface name (e.g. `0001` for `modem_0001_s1` / `modem_0001_s2`) on 4.9+. |
 
