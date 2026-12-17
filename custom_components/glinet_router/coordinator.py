@@ -1963,7 +1963,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return mac_lower not in filter_set
 
     def apply_option_updates(self, new_options: dict[str, Any]) -> bool:
-        self._options.update(new_options)
+        if dict(new_options) == self._options:
+            return False
+        self._options = dict(new_options)
         self._settings = dict(self._entry.data) | new_options
         scan_seconds = int(self._settings.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         self.update_interval = timedelta(seconds=scan_seconds)

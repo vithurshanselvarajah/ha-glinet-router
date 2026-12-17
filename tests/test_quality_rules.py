@@ -231,3 +231,18 @@ def test_extract_mac_from_entry_handles_malformed_ids() -> None:
     assert GLinetHub._extract_mac_from_entry(entry(f"uid/client/{mac}/internet_access")) == mac
     assert GLinetHub._extract_mac_from_entry(entry("uid/client/short")) is None
     assert GLinetHub._extract_mac_from_entry(entry("uid/00:11:22:33:44:55/uptime")) is None
+
+
+def test_identical_options_do_not_trigger_a_reload() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.coordinator import GLinetHub
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._options = {"scan_interval": 30}
+    hub._settings = {"scan_interval": 30}
+    hub._entry = SimpleNamespace(data={})
+    hub.update_interval = None
+
+    assert hub.apply_option_updates({"scan_interval": 30}) is False
+    assert hub.apply_option_updates({"scan_interval": 60}) is True
