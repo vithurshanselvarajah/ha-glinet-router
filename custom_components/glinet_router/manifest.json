@@ -18,6 +18,7 @@
   "documentation": "https://github.com/vithurshanselvarajah/ha-glinet-router",
   "integration_type": "hub",
   "iot_class": "local_polling",
+  "quality_scale": "bronze",
   "issue_tracker": "https://github.com/vithurshanselvarajah/ha-glinet-router/issues",
   "requirements": [
     "passlib>=1.9.6"
