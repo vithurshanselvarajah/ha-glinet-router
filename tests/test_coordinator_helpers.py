@@ -17,6 +17,16 @@ from custom_components.glinet_router.coordinator_helpers import (
     _select_sms_modem,
     _sms_status_is_read,
 )
+from custom_components.glinet_router.models import (
+    ClientDeviceInfo,
+    DeviceInterfaceType,
+    TrafficSim,
+    VpnTunnel,
+    VpnTunnelType,
+    _coerce_online,
+    _mac_list,
+    is_wg_peer_online,
+)
 
 
 def test_merge_modem_lists_combines_by_key() -> None:
@@ -365,18 +375,6 @@ def test_days_until_reset_bad_day_type() -> None:
     )
 
 
-from custom_components.glinet_router.models import (
-    ClientDeviceInfo,
-    DeviceInterfaceType,
-    TrafficSim,
-    VpnTunnel,
-    VpnTunnelType,
-    _coerce_online,
-    _mac_list,
-    is_wg_peer_online,
-)
-
-
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
@@ -481,8 +479,9 @@ def test_client_device_info_apply_update_full() -> None:
     assert device.name == "Phone"
     assert device.ip_address == "10.0.0.5"
     assert device.is_connected is True
-    assert device.interface_type is list(DeviceInterfaceType)[0]
+    assert device.interface_type is next(iter(DeviceInterfaceType))
     assert device.rx_rate == 10
+    assert device.tx_rate == 20
     assert device.total_tx == 200
 
 
