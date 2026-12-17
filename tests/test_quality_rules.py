@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+from custom_components.glinet_router.const import DOMAIN
 from custom_components.glinet_router.entities.device_tracker import GLinetDevice
 
 INTEGRATION = Path(__file__).resolve().parents[1] / "custom_components" / "glinet_router"
@@ -116,3 +117,32 @@ def test_every_service_is_documented() -> None:
     names = re.findall(r"^([a-z_]+):$", (INTEGRATION / "services.yaml").read_text(), re.MULTILINE)
     docs = (INTEGRATION.parents[1] / "docs" / "services.md").read_text()
     assert [name for name in names if f"`{name}`" not in docs] == []
+
+
+def test_async_setup_services_is_a_callback_taking_only_hass() -> None:
+
+    module = ast.parse((INTEGRATION / "services.py").read_text())
+    setup = next(
+        (
+            node
+            for node in module.body
+            if isinstance(node, ast.FunctionDef) and node.name == "async_setup_services"
+        ),
+        None,
+    )
+    assert setup is not None
+    assert not isinstance(setup, ast.AsyncFunctionDef)
+    assert [arg.arg for arg in setup.args.args] == ["hass"]
+    assert any(ast.unparse(decorator) == "callback" for decorator in setup.decorator_list)
+
+
+def test_unique_ids_do_not_repeat_the_domain() -> None:
+    offenders: list[str] = []
+    for path in INTEGRATION.rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+                continue
+            if node.value.startswith("glinet_") and node.value != DOMAIN:
+                offenders.append(f"{path.name}:{node.value}")
+    assert offenders == []

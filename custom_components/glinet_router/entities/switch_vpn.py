@@ -12,7 +12,7 @@ class TailscaleSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/tailscale"
+        return f"uid/{self._hub.device_mac}/tailscale"
 
     @property
     def name(self) -> str:
@@ -46,7 +46,7 @@ class WireGuardSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/{self._client.name}/wireguard_client"
+        return f"uid/{self._hub.device_mac}/{self._client.name}/wireguard_client"
 
     @property
     def name(self) -> str:
@@ -90,7 +90,7 @@ class WireGuardServerSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/wg_server"
+        return f"uid/{self._hub.device_mac}/wg_server"
 
     @property
     def name(self) -> str:
@@ -120,7 +120,7 @@ class OpenVpnClientSwitch(GLinetSwitchBase):
     @property
     def unique_id(self) -> str:
         key = f"{self._client.group_id}_{self._client.client_id}"
-        return f"glinet_switch/{self._hub.device_mac}/{key}/ovpn_client"
+        return f"uid/{self._hub.device_mac}/{key}/ovpn_client"
 
     @property
     def name(self) -> str:
@@ -178,8 +178,8 @@ class VpnTunnelSwitch(GLinetSwitchBase):
     def unique_id(self) -> str:
         if self._tunnel_type in {VpnTunnelType.WIREGUARD, VpnTunnelType.OPENVPN}:
             type_token = "wg" if self._tunnel_type == VpnTunnelType.WIREGUARD else "ovpn"
-            return f"glinet_switch/{self._hub.device_mac}/vpn_tunnel/{type_token}/{self._tunnel_id}"
-        return f"glinet_switch/{self._hub.device_mac}/vpn_tunnel/unknown/{self._tunnel_id}"
+            return f"uid/{self._hub.device_mac}/vpn_tunnel/{type_token}/{self._tunnel_id}"
+        return f"uid/{self._hub.device_mac}/vpn_tunnel/unknown/{self._tunnel_id}"
 
     @property
     def name(self) -> str:
@@ -225,7 +225,7 @@ class OpenVpnServerSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/ovpn_server"
+        return f"uid/{self._hub.device_mac}/ovpn_server"
 
     @property
     def name(self) -> str:
@@ -248,7 +248,7 @@ class OpenVpnServerSwitch(GLinetSwitchBase):
 class ZeroTierSwitch(GLinetSwitchBase):
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/zerotier"
+        return f"uid/{self._hub.device_mac}/zerotier"
 
     @property
     def name(self) -> str:

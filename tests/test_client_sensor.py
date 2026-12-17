@@ -29,4 +29,4 @@ def test_client_ip_sensor() -> None:
     assert sensor.native_value == "192.168.8.10"
     assert sensor.entity_category == EntityCategory.DIAGNOSTIC
     assert sensor.name == "IP address"
-    assert sensor.unique_id == "glinet_client_sensor/aa:bb:cc:dd:ee:ff/ip_address"
+    assert sensor.unique_id == "uid/client/aa:bb:cc:dd:ee:ff/ip_address"

@@ -82,7 +82,7 @@ class WifiNetworkSelect(GLinetEntity, SelectEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_select/{self._hub.device_mac}/wifi_network"
+        return f"uid/{self._hub.device_mac}/wifi_network"
 
     @property
     def options(self) -> list[str]:
@@ -192,7 +192,7 @@ class RepeaterBandSelect(GLinetEntity, SelectEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_select/{self._hub.device_mac}/repeater_band"
+        return f"uid/{self._hub.device_mac}/repeater_band"
 
     @property
     def current_option(self) -> str | None:
@@ -221,7 +221,7 @@ class GLinetClientParentalGroupSelect(GLinetEntity, SelectEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_select/{self._device.mac}/parental_control_group"
+        return f"uid/client/{self._device.mac}/parental_control_group"
 
     @property
     def options(self) -> list[str]:

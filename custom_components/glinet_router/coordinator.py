@@ -227,19 +227,19 @@ class GLinetHub(DataUpdateCoordinator[None]):
     def _extract_mac_from_entry(entry: RegistryEntry) -> str | None:
         if entry.domain == TRACKER_DOMAIN:
             return entry.unique_id
-        if entry.unique_id.startswith("glinet_client_sensor/"):
-            return entry.unique_id.split("/")[1]
-        if entry.unique_id.startswith(("glinet_switch/", "glinet_select/")):
+        if entry.unique_id.startswith("uid/client/"):
+            return entry.unique_id.split("/")[2]
+        if entry.unique_id.startswith(("uid/switch/", "uid/client/")):
             parts = entry.unique_id.split("/")
-            if len(parts) >= 3 and parts[2] in {
+            if len(parts) >= 4 and parts[3] in {
                 "internet_access",
                 "parental_control_group",
             }:
-                return parts[1]
+                return parts[2]
         return None
 
     def _wan_status_entity_selected(self, unique_id: str) -> bool:
-        prefix = f"glinet_sensor/{self.device_mac}/"
+        prefix = f"uid/{self.device_mac}/"
 
         cellular_ip_map = {
             f"{prefix}cellular_ipv4": "modem_0001:ipv4",
@@ -272,14 +272,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
 
     def _is_legacy_cellular_signal_sensor(self, unique_id: str) -> bool:
-        prefix = f"glinet_sensor/{self.device_mac}/"
+        prefix = f"uid/{self.device_mac}/"
         if not unique_id.startswith(prefix):
             return False
         suffix = unique_id.removeprefix(prefix)
         return suffix in LEGACY_CELLULAR_SENSOR_KEYS
 
     def _is_superseded_cellular_sensor(self, unique_id: str) -> bool:
-        prefix = f"glinet_sensor/{self.device_mac}/"
+        prefix = f"uid/{self.device_mac}/"
         if not unique_id.startswith(prefix):
             return False
         return unique_id.removeprefix(prefix) in SUPERSEDED_CELLULAR_SENSOR_KEYS
@@ -1078,11 +1078,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
             for entry in entities:
                 if (
                     entry.unique_id == mac
-                    or entry.unique_id.startswith(f"glinet_client_sensor/{mac}/")
+                    or entry.unique_id.startswith(f"uid/{mac}/")
                     or entry.unique_id
                     in {
-                        f"glinet_switch/{mac}/internet_access",
-                        f"glinet_select/{mac}/parental_control_group",
+                        f"uid/{mac}/internet_access",
+                        f"uid/{mac}/parental_control_group",
                     }
                 ):
                     entity_registry.async_remove(entry.entity_id)
@@ -1623,7 +1623,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         rules = getattr(self, "_entity_cleanup_rules", None)
         if rules is None or not self.feature_enabled(FEATURE_CELLULAR):
             return
-        prefix = f"glinet_sensor/{getattr(self, '_factory_mac', '')}/"
+        prefix = f"uid/{getattr(self, '_factory_mac', '')}/"
         rat_keys = CELLULAR_RAT_SENSOR_KEYS
         present = _present_cellular_rats(self._cellular_status)
 
@@ -1650,7 +1650,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
 
     def _refresh_cellular_limit_cleanup_rule(self) -> None:
-        prefix = f"glinet_sensor/{self._factory_mac}/cellular_traffic_sim_"
+        prefix = f"uid/{self._factory_mac}/cellular_traffic_sim_"
         limit_keys = {"data_limit", "days_until_reset"}
         sim_data = self._traffic_sim_data
 

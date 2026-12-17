@@ -1161,12 +1161,12 @@ async def test_async_initialize_hub_cleans_up_orphaned_entities(monkeypatch) -> 
 
     orphan_entry = types.SimpleNamespace(
         entity_id="sensor.glinet_adguard_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/adguard_status",
+        unique_id="uid/00:11:22:33:44:55/adguard_status",
         domain="sensor",
     )
     valid_entry = types.SimpleNamespace(
         entity_id="sensor.glinet_uptime",
-        unique_id="glinet_sensor/00:11:22:33:44:55/system_uptime",
+        unique_id="uid/00:11:22:33:44:55/system_uptime",
         domain="sensor",
     )
 
@@ -1207,27 +1207,27 @@ async def test_async_initialize_hub_removes_legacy_cellular_sensors_on_firmware_
 
     legacy_signal = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_signal",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_signal",
+        unique_id="uid/00:11:22:33:44:55/cellular_signal",
         domain="sensor",
     )
     legacy_rssi = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rssi",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rssi",
+        unique_id="uid/00:11:22:33:44:55/cellular_rssi",
         domain="sensor",
     )
     kept_ipv4 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv4",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_ipv4",
+        unique_id="uid/00:11:22:33:44:55/cellular_ipv4",
         domain="sensor",
     )
     kept_rsrp = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rsrp_lte",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rsrp_lte",
+        unique_id="uid/00:11:22:33:44:55/cellular_rsrp_lte",
         domain="sensor",
     )
     superseded_rsrp = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rsrp",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rsrp",
+        unique_id="uid/00:11:22:33:44:55/cellular_rsrp",
         domain="sensor",
     )
 
@@ -1279,12 +1279,12 @@ async def test_async_initialize_hub_keeps_legacy_cellular_sensors_on_firmware_4_
 
     legacy_rssi = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rssi",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rssi",
+        unique_id="uid/00:11:22:33:44:55/cellular_rssi",
         domain="sensor",
     )
     legacy_network = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_network",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_network",
+        unique_id="uid/00:11:22:33:44:55/cellular_network",
         domain="sensor",
     )
 
@@ -1322,43 +1322,43 @@ async def test_async_initialize_hub_cleans_up_repeater_entities_when_disabled(
     repeater_entries = [
         types.SimpleNamespace(
             entity_id="sensor.repeater_state",
-            unique_id="glinet_sensor/00:11:22:33:44:55/repeater_state",
+            unique_id="uid/00:11:22:33:44:55/repeater_state",
             domain="sensor",
         ),
         types.SimpleNamespace(
             entity_id="binary_sensor.repeater_connected",
-            unique_id="glinet_binary_sensor/00:11:22:33:44:55/repeater_connected",
+            unique_id="uid/00:11:22:33:44:55/repeater_connected",
             domain="binary_sensor",
         ),
         types.SimpleNamespace(
             entity_id="select.wifi_network",
-            unique_id="glinet_select/00:11:22:33:44:55/wifi_network",
+            unique_id="uid/00:11:22:33:44:55/wifi_network",
             domain="select",
         ),
         types.SimpleNamespace(
             entity_id="select.repeater_band",
-            unique_id="glinet_select/00:11:22:33:44:55/repeater_band",
+            unique_id="uid/00:11:22:33:44:55/repeater_band",
             domain="select",
         ),
         types.SimpleNamespace(
             entity_id="switch.repeater_auto_switch",
-            unique_id="glinet_switch/00:11:22:33:44:55/repeater_auto_switch",
+            unique_id="uid/00:11:22:33:44:55/repeater_auto_switch",
             domain="switch",
         ),
         types.SimpleNamespace(
             entity_id="button.scan_wifi",
-            unique_id="glinet_button/00:11:22:33:44:55/scan_wifi",
+            unique_id="uid/00:11:22:33:44:55/scan_wifi",
             domain="button",
         ),
         types.SimpleNamespace(
             entity_id="button.disconnect_repeater",
-            unique_id="glinet_button/00:11:22:33:44:55/disconnect_repeater",
+            unique_id="uid/00:11:22:33:44:55/disconnect_repeater",
             domain="button",
         ),
     ]
     valid_entry = types.SimpleNamespace(
         entity_id="sensor.glinet_uptime",
-        unique_id="glinet_sensor/00:11:22:33:44:55/system_uptime",
+        unique_id="uid/00:11:22:33:44:55/system_uptime",
         domain="sensor",
     )
 
@@ -1400,22 +1400,22 @@ async def test_async_initialize_hub_cleans_up_unselected_wan_status_sensors(
 
     selected_wan = types.SimpleNamespace(
         entity_id="sensor.ethernet_1_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_wan",
+        unique_id="uid/00:11:22:33:44:55/wan_status_wan",
         domain="sensor",
     )
     selected_legacy_wwan = types.SimpleNamespace(
         entity_id="sensor.repeater_ipv4_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_wwan_ipv4",
+        unique_id="uid/00:11:22:33:44:55/wan_status_wwan_ipv4",
         domain="sensor",
     )
     unselected_secondwan = types.SimpleNamespace(
         entity_id="sensor.ethernet_2_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_secondwan",
+        unique_id="uid/00:11:22:33:44:55/wan_status_secondwan",
         domain="sensor",
     )
     unselected_legacy_wwan = types.SimpleNamespace(
         entity_id="sensor.repeater_ipv6_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_wwan_ipv6",
+        unique_id="uid/00:11:22:33:44:55/wan_status_wwan_ipv6",
         domain="sensor",
     )
 
@@ -1465,17 +1465,17 @@ async def test_async_initialize_hub_cleans_up_unselected_cellular_ip_sensors(
 
     selected_ipv4 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv4",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_ipv4",
+        unique_id="uid/00:11:22:33:44:55/cellular_ipv4",
         domain="sensor",
     )
     unselected_ipv6 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv6",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_ipv6",
+        unique_id="uid/00:11:22:33:44:55/cellular_ipv6",
         domain="sensor",
     )
     unrelated = types.SimpleNamespace(
         entity_id="sensor.connected_clients",
-        unique_id="glinet_sensor/00:11:22:33:44:55/connected_clients",
+        unique_id="uid/00:11:22:33:44:55/connected_clients",
         domain="sensor",
     )
 
@@ -1519,37 +1519,37 @@ async def test_async_cleanup_cellular_limit_sensors_removes_disabled(monkeypatch
 
     sim1_data_limit = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_1_data_limit",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_data_limit",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_data_limit",
         domain="sensor",
     )
     sim1_days_until_reset = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_1_days_until_reset",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_days_until_reset",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_days_until_reset",
         domain="sensor",
     )
     sim1_traffic_total = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_1_traffic_total",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total",
         domain="sensor",
     )
     sim2_data_limit = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_2_data_limit",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_2_0_data_limit",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_2_0_data_limit",
         domain="sensor",
     )
     sim2_days_until_reset = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_2_days_until_reset",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_2_0_days_until_reset",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_2_0_days_until_reset",
         domain="sensor",
     )
     sim2_traffic_total = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_2_traffic_total",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_2_0_traffic_total",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_2_0_traffic_total",
         domain="sensor",
     )
     unrelated = types.SimpleNamespace(
         entity_id="sensor.connected_clients",
-        unique_id="glinet_sensor/00:11:22:33:44:55/connected_clients",
+        unique_id="uid/00:11:22:33:44:55/connected_clients",
         domain="sensor",
     )
 
@@ -1611,7 +1611,7 @@ def _rat_entries() -> list[Any]:
     return [
         types.SimpleNamespace(
             entity_id=f"sensor.glinet_{key}",
-            unique_id=f"glinet_sensor/00:11:22:33:44:55/{key}",
+            unique_id=f"uid/00:11:22:33:44:55/{key}",
             domain="sensor",
         )
         for key in (
@@ -2070,7 +2070,7 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
     )
     unknown_sensor = types.SimpleNamespace(
         entity_id="sensor.unknown_bandwidth",
-        unique_id="glinet_client_sensor/aa:bb:cc:dd:ee:ff/download",
+        unique_id="uid/client/aa:bb:cc:dd:ee:ff/download",
         domain="sensor",
     )
 
@@ -2125,7 +2125,7 @@ async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entri
     )
     known_sensor = types.SimpleNamespace(
         entity_id="sensor.known_bandwidth",
-        unique_id="glinet_client_sensor/aa:bb:cc:dd:ee:ff/download",
+        unique_id="uid/aa:bb:cc:dd:ee:ff/download",
         domain="sensor",
         original_name=None,
     )

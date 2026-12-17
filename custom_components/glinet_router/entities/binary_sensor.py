@@ -49,7 +49,7 @@ class RepeaterConnectedBinarySensor(GLinetEntity, BinarySensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/repeater_connected"
+        return f"uid/{self._hub.device_mac}/repeater_connected"
 
     @property
     def is_on(self) -> bool | None:
@@ -87,7 +87,7 @@ class RepeaterBareModeBinarySensor(GLinetEntity, BinarySensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/repeater_bare_mode"
+        return f"uid/{self._hub.device_mac}/repeater_bare_mode"
 
     @property
     def is_on(self) -> bool | None:
@@ -107,7 +107,7 @@ class FanRunningBinarySensor(GLinetEntity, BinarySensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/fan_running"
+        return f"uid/{self._hub.device_mac}/fan_running"
 
     @property
     def is_on(self) -> bool | None:
@@ -134,7 +134,7 @@ class GLinetBatteryAbnormalBinarySensor(GLinetEntity, BinarySensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/battery_abnormal"
+        return f"uid/{self._hub.device_mac}/battery_abnormal"
 
     @property
     def is_on(self) -> bool | None:
@@ -168,10 +168,7 @@ class GLinetParentalControlGroupOverrideBinarySensor(
 
     @property
     def unique_id(self) -> str:
-        return (
-            f"glinet_binary_sensor/{self._hub.device_mac}/"
-            f"parental_control_group_{self._group.id}_override"
-        )
+        return f"uid/{self._hub.device_mac}/parental_control_group_{self._group.id}_override"
 
     @property
     def name(self) -> str:

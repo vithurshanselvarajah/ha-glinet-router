@@ -220,8 +220,8 @@ async def test_client_entities_are_associated_with_client_device() -> None:
     switch = GLinetClientInternetAccessSwitch(hub, device)
     select = GLinetClientParentalGroupSelect(hub, device)
 
-    assert switch.unique_id == "glinet_switch/aa:bb/internet_access"
-    assert select.unique_id == "glinet_select/aa:bb/parental_control_group"
+    assert switch.unique_id == "uid/switch/aa:bb/internet_access"
+    assert select.unique_id == "uid/client/aa:bb/parental_control_group"
     assert ("mac", "aa:bb") in switch._attr_device_info["connections"]
     assert ("mac", "aa:bb") in select._attr_device_info["connections"]
 
@@ -287,29 +287,27 @@ async def test_async_initialize_hub_cleans_up_parental_control_entities(
     entries = [
         SimpleNamespace(
             entity_id="switch.parental_control",
-            unique_id="glinet_switch/00:11:22:33:44:55/parental_control",
+            unique_id="uid/00:11:22:33:44:55/parental_control",
             domain="switch",
         ),
         SimpleNamespace(
             entity_id="switch.internet_access",
-            unique_id="glinet_switch/aa:bb:cc:dd:ee:ff/internet_access",
+            unique_id="uid/switch/aa:bb:cc:dd:ee:ff/internet_access",
             domain="switch",
         ),
         SimpleNamespace(
             entity_id="select.parental_control_group",
-            unique_id="glinet_select/aa:bb:cc:dd:ee:ff/parental_control_group",
+            unique_id="uid/client/aa:bb:cc:dd:ee:ff/parental_control_group",
             domain="select",
         ),
         SimpleNamespace(
             entity_id="binary_sensor.parental_override",
-            unique_id=(
-                "glinet_binary_sensor/00:11:22:33:44:55/parental_control_group_group1_override"
-            ),
+            unique_id=("uid/00:11:22:33:44:55/parental_control_group_group1_override"),
             domain="binary_sensor",
         ),
         SimpleNamespace(
             entity_id="sensor.uptime",
-            unique_id="glinet_sensor/00:11:22:33:44:55/system_uptime",
+            unique_id="uid/00:11:22:33:44:55/system_uptime",
             domain="sensor",
         ),
     ]

@@ -118,7 +118,7 @@ def test_wan_status_helpers_report_interface_protocol_state() -> None:
     sensor = WanStatusSensor(hub, "wan", {"ipv4", "ipv6"})
 
     assert sensor._attr_name == "Ethernet 1 status"
-    assert sensor.unique_id == "glinet_sensor/00:11:22:33:44:55/wan_status_wan"
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/wan_status_wan"
     assert sensor.native_value == "Up"
     assert sensor.extra_state_attributes == {
         "interface": "wan",
@@ -792,7 +792,7 @@ def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
 
     traffic_sensor = CellularTrafficSensor(hub=hub, entity_description=by_key["traffic_total"])
     assert traffic_sensor.unique_id == (
-        "glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total"
+        "uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total"
     )
     assert traffic_sensor._attr_name == "SIM 1 Traffic total"
     assert traffic_sensor.native_value == 4096
@@ -971,7 +971,7 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
 
     callback = sensor_module._make_register_cellular_limit_sensors_callback(hub, _capture)
 
-    _make_entry("glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total")
+    _make_entry("uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total")
     callback()
     assert any("data_limit" in uid for uid in added)
     assert any("days_until_reset" in uid for uid in added)

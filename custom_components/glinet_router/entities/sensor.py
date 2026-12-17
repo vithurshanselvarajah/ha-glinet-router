@@ -124,7 +124,7 @@ async def async_setup_entry(
         new_entities: list[SensorEntity] = []
         for mac, device in hub.tracked_devices.items():
             for description in CLIENT_BANDWIDTH_SENSORS + CLIENT_DIAGNOSTIC_SENSORS:
-                unique_id = f"glinet_client_sensor/{mac}/{description.key}"
+                unique_id = f"uid/client/{mac}/{description.key}"
                 if unique_id in tracked:
                     continue
                 tracked.add(unique_id)
@@ -201,9 +201,7 @@ def _make_register_cellular_limit_sensors_callback(
         existing_ids = {
             entry.unique_id
             for entry in er.async_entries_for_config_entry(entity_registry, hub._entry.entry_id)
-            if entry.unique_id.startswith(
-                f"glinet_sensor/{hub.device_mac}/{CELLULAR_TRAFFIC_SIM_PREFIX}_"
-            )
+            if entry.unique_id.startswith(f"uid/{hub.device_mac}/{CELLULAR_TRAFFIC_SIM_PREFIX}_")
         }
         new_entities: list[SensorEntity] = []
         for slot, sim_record in sorted(
@@ -237,7 +235,7 @@ class GLinetSensorBase(GLinetEntity, SensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self.hub.device_mac}/system_{self.entity_description.key}"
+        return f"uid/{self.hub.device_mac}/system_{self.entity_description.key}"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -259,7 +257,7 @@ class HubStatusSensor(GLinetEntity, SensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self.hub.device_mac}/{self.entity_description.key}"
+        return f"uid/{self.hub.device_mac}/{self.entity_description.key}"
 
     @property
     def native_value(self) -> int | float | str | None:
@@ -307,7 +305,7 @@ class CellularTrafficSensor(GLinetEntity, SensorEntity):
     @property
     def unique_id(self) -> str:
         return (
-            f"glinet_sensor/{self.hub.device_mac}/"
+            f"uid/{self.hub.device_mac}/"
             f"{CELLULAR_TRAFFIC_SIM_PREFIX}_{self._slot}_{self._sim_type}_"
             f"{self.entity_description.key}"
         )
@@ -343,7 +341,7 @@ class WanStatusSensor(GLinetEntity, SensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self.hub.device_mac}/wan_status_{self._interface_name}"
+        return f"uid/{self.hub.device_mac}/wan_status_{self._interface_name}"
 
     @property
     def native_value(self) -> str:
@@ -414,7 +412,7 @@ class ClientSensor(GLinetEntity, SensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_client_sensor/{self._device.mac}/{self.entity_description.key}"
+        return f"uid/client/{self._device.mac}/{self.entity_description.key}"
 
     @property
     def native_value(self) -> int | str | None:
@@ -435,7 +433,7 @@ class RepeaterChannelSensor(GLinetEntity, SensorEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self._hub.device_mac}/repeater_channel"
+        return f"uid/{self._hub.device_mac}/repeater_channel"
 
     @property
     def native_value(self) -> str | None:

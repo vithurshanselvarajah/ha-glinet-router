@@ -52,7 +52,7 @@ async def test_update_entity_exposes_release_notes_and_install_when_download_url
         {"status": 1, "percent": "42.5"},
     )
 
-    assert entity.unique_id == "glinet_update/00:11:22:33:44:55/firmware"
+    assert entity.unique_id == "uid/00:11:22:33:44:55/firmware"
     assert entity.title == "Firmware"
     assert entity.installed_version == "4.0.0"
     assert entity.latest_version == "4.0.1"

@@ -138,6 +138,6 @@ def test_battery_abnormal_binary_sensor_reads_mcu_status() -> None:
 
     sensor = GLinetBatteryAbnormalBinarySensor(hub)
 
-    assert sensor.unique_id == "glinet_binary_sensor/00:11:22:33:44:55/battery_abnormal"
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/battery_abnormal"
     assert sensor.is_on is True
     assert sensor.extra_state_attributes == {"abnormal_type": 2}

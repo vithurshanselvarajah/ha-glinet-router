@@ -15,7 +15,7 @@ class GLinetParentalControlGlobalSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/parental_control"
+        return f"uid/{self._hub.device_mac}/parental_control"
 
     @property
     def name(self) -> str:
@@ -47,7 +47,7 @@ class GLinetParentalControlGroupSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/parental_control_group_{self._group.id}"
+        return f"uid/{self._hub.device_mac}/parental_control_group_{self._group.id}"
 
     @property
     def name(self) -> str:
@@ -85,7 +85,7 @@ class GLinetClientInternetAccessSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._device.mac}/internet_access"
+        return f"uid/switch/{self._device.mac}/internet_access"
 
     @property
     def name(self) -> str:

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant.const import CONF_MAC
-from homeassistant.core import SupportsResponse
+from homeassistant.core import SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -167,7 +167,8 @@ def _params_without_mac(call_data: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in call_data.items() if k != CONF_MAC}
 
 
-async def async_register_services(hass: HomeAssistant) -> None:
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
     entries = hass.config_entries.async_entries(DOMAIN)
 
     async def async_set_fan_temperature(call: ServiceCall) -> None:

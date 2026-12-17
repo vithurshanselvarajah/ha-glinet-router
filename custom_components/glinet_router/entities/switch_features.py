@@ -10,7 +10,7 @@ class RepeaterAutoSwitchSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/repeater_auto_switch"
+        return f"uid/{self._hub.device_mac}/repeater_auto_switch"
 
     @property
     def name(self) -> str:
@@ -41,7 +41,7 @@ class RepeaterBareModeSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/repeater_bare_mode"
+        return f"uid/{self._hub.device_mac}/repeater_bare_mode"
 
     @property
     def is_on(self) -> bool | None:
@@ -68,7 +68,7 @@ class RepeaterSmartReconnectSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/repeater_smart_reconnect"
+        return f"uid/{self._hub.device_mac}/repeater_smart_reconnect"
 
     @property
     def is_on(self) -> bool | None:
@@ -92,7 +92,7 @@ class RepeaterSmartReconnectSwitch(GLinetSwitchBase):
 class AdGuardEnabledSwitch(GLinetSwitchBase):
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/adguard_enabled"
+        return f"uid/{self._hub.device_mac}/adguard_enabled"
 
     @property
     def translation_key(self) -> str:
@@ -119,7 +119,7 @@ class AdGuardEnabledSwitch(GLinetSwitchBase):
 class AdGuardDnsEnabledSwitch(GLinetSwitchBase):
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/adguard_dns_enabled"
+        return f"uid/{self._hub.device_mac}/adguard_dns_enabled"
 
     @property
     def translation_key(self) -> str:

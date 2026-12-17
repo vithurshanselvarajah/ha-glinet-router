@@ -15,7 +15,7 @@ class WifiApSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/iface_{self._iface_name}"
+        return f"uid/{self._hub.device_mac}/iface_{self._iface_name}"
 
     @property
     def name(self) -> str:
@@ -58,7 +58,7 @@ class LedSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/led"
+        return f"uid/{self._hub.device_mac}/led"
 
     @property
     def name(self) -> str:

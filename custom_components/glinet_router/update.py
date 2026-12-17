@@ -46,7 +46,7 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_update/{self._hub.device_mac}/firmware"
+        return f"uid/{self._hub.device_mac}/firmware"
 
     @property
     def title(self) -> str:

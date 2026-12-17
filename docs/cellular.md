@@ -182,7 +182,7 @@ When upgrading from firmware 4.8 to 4.9, the following entity-registry changes h
 
 - **`Cellular signal`** — removed on every firmware. It resolved through the same `rssi` field as `Cellular RSSI`, so the two were always identical. The entity is cleaned up by the hub's `async_initialize_hub` pass; use `Cellular RSSI` instead.
 - **`Cellular RSSI`**, **`Cellular network`** — removed from the entity registry on firmware 4.9+. These sensors are no longer registered there, and any existing entities from a prior 4.8 install are cleaned up by the hub's `async_initialize_hub` pass. On firmware 4.8 they stay registered and keep working, because that firmware still reports the underlying values.
-- **`Cellular status`** — the unique_id is unchanged (`glinet_sensor/<device_mac>/wan_status_modem_0001`), so the existing entity keeps its history. On 4.9+ the sensor now resolves to the active per-slot interface and reports the real Up/Down state.
+- **`Cellular status`** — the unique_id is unchanged (`uid/<device_mac>/wan_status_modem_0001`), so the existing entity keeps its history. On 4.9+ the sensor now resolves to the active per-slot interface and reports the real Up/Down state.
 - **`Cellular WAN IPv4` / `Cellular WAN IPv6`** — the unique_ids are unchanged, and the IP values are now sourced from the bodyless `modem/get_network_info` call.
 - **`Cellular APN`** — the unique_id is unchanged, and the APN is now sourced from `modem/get_sim_config` on 4.9+.
 

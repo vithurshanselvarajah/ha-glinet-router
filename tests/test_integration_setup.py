@@ -41,8 +41,8 @@ async def test_setup_entry_stores_runtime_data_and_unloads(hass) -> None:
     with (
         patch("custom_components.glinet_router.coordinator.GLinetHub", return_value=hub),
         patch(
-            "custom_components.glinet_router.services.async_register_services",
-            AsyncMock(),
+            "custom_components.glinet_router.services.async_setup_services",
+            MagicMock(),
         ),
         patch(
             "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
@@ -119,8 +119,8 @@ async def test_async_setup_registers_services(hass) -> None:
     from custom_components.glinet_router import async_setup
 
     with patch(
-        "custom_components.glinet_router.services.async_register_services", AsyncMock()
+        "custom_components.glinet_router.services.async_setup_services", MagicMock()
     ) as register:
         assert await async_setup(hass, {"glinet_router": {}})
 
-    register.assert_awaited_once_with(hass)
+    register.assert_called_once_with(hass)

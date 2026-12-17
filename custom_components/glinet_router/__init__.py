@@ -3,6 +3,10 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+import homeassistant.helpers.config_validation as cv
+
+from .const import DOMAIN
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
@@ -10,6 +14,8 @@ if TYPE_CHECKING:
     from .coordinator import GLinetHub
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS = [
     "binary_sensor",
@@ -23,9 +29,9 @@ PLATFORMS = [
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    from .services import async_register_services
+    from .services import async_setup_services
 
-    await async_register_services(hass)
+    async_setup_services(hass)
     return True
 
 
@@ -41,9 +47,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hub.async_config_entry_first_refresh()
     entry.runtime_data = hub
     entry.async_on_unload(entry.add_update_listener(handle_options_update))
-    from .services import async_register_services
+    from .services import async_setup_services
 
-    await async_register_services(hass)
+    async_setup_services(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

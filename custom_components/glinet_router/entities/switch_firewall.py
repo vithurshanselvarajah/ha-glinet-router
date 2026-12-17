@@ -14,7 +14,7 @@ class GLinetDMZSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/firewall_dmz"
+        return f"uid/{self._hub.device_mac}/firewall_dmz"
 
     @property
     def name(self) -> str:
@@ -49,7 +49,7 @@ class GLinetWANAccessSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_switch/{self._hub.device_mac}/wan_access_{self._access_type}"
+        return f"uid/{self._hub.device_mac}/wan_access_{self._access_type}"
 
     @property
     def name(self) -> str:

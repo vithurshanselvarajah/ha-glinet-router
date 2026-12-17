@@ -74,7 +74,7 @@ from custom_components.glinet_router.const import (
 )
 from custom_components.glinet_router.services import (
     _enabled_features_from_entry,
-    async_register_services,
+    async_setup_services,
 )
 
 
@@ -113,11 +113,11 @@ class DummyEntry:
 async def test_register_services_removes_services_when_feature_is_disabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_SMS]})
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
     assert hass.services.has_service(DOMAIN, SERVICE_SEND_SMS)
 
     entry.data[CONF_ENABLED_FEATURES] = []
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert not hass.services.has_service(DOMAIN, SERVICE_SEND_SMS)
 
@@ -125,7 +125,7 @@ async def test_register_services_removes_services_when_feature_is_disabled() -> 
 async def test_register_services_removes_repeater_actions_when_feature_is_disabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_REPEATER]})
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
     assert hass.services.has_service(DOMAIN, SERVICE_SCAN_WIFI)
     assert hass.services.has_service(DOMAIN, SERVICE_CONNECT_WIFI)
     assert hass.services.has_service(DOMAIN, SERVICE_DISCONNECT_WIFI)
@@ -133,7 +133,7 @@ async def test_register_services_removes_repeater_actions_when_feature_is_disabl
     assert hass.services.has_service(DOMAIN, SERVICE_REMOVE_SAVED_NETWORK)
 
     entry.data[CONF_ENABLED_FEATURES] = []
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert not hass.services.has_service(DOMAIN, SERVICE_SCAN_WIFI)
     assert not hass.services.has_service(DOMAIN, SERVICE_CONNECT_WIFI)
@@ -145,14 +145,14 @@ async def test_register_services_removes_repeater_actions_when_feature_is_disabl
 async def test_register_services_removes_parental_services_when_feature_is_disabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_PARENTAL_CONTROL]})
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
     assert hass.services.has_service(
         DOMAIN,
         SERVICE_PARENTAL_CONTROL_SET_TEMPORARY_OVERRIDE,
     )
 
     entry.data[CONF_ENABLED_FEATURES] = []
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert not hass.services.has_service(
         DOMAIN,
@@ -175,7 +175,7 @@ async def test_register_services_records_only_enabled_feature_services() -> None
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_SMS, FEATURE_REPEATER]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert registered == {
@@ -197,7 +197,7 @@ async def test_register_services_records_mwan3_services_when_enabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_MWAN3]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert SERVICE_MWAN3_GET_CONFIG in registered
@@ -209,11 +209,11 @@ async def test_register_services_records_mwan3_services_when_enabled() -> None:
 async def test_register_services_removes_mwan3_services_when_feature_is_disabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_MWAN3]})
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
     assert hass.services.has_service(DOMAIN, SERVICE_MWAN3_GET_CONFIG)
 
     entry.data[CONF_ENABLED_FEATURES] = []
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert not hass.services.has_service(DOMAIN, SERVICE_MWAN3_GET_CONFIG)
     assert not hass.services.has_service(DOMAIN, SERVICE_MWAN3_GET_STATUS)
@@ -247,7 +247,7 @@ async def test_mwan3_service_handlers_call_hub_methods() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_MWAN3]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert await hass.services.handlers[SERVICE_MWAN3_GET_CONFIG](SimpleNamespace(data={})) == {
         "config": {"mode": 1}
@@ -274,7 +274,7 @@ async def test_register_services_records_kmwan_services_when_enabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_KMWAN]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert SERVICE_KMWAN_GET_CONFIG in registered
@@ -287,11 +287,11 @@ async def test_register_services_records_kmwan_services_when_enabled() -> None:
 async def test_register_services_removes_kmwan_services_when_feature_is_disabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_KMWAN]})
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
     assert hass.services.has_service(DOMAIN, SERVICE_KMWAN_GET_CONFIG)
 
     entry.data[CONF_ENABLED_FEATURES] = []
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert not hass.services.has_service(DOMAIN, SERVICE_KMWAN_GET_CONFIG)
     assert not hass.services.has_service(DOMAIN, SERVICE_KMWAN_GET_STATUS)
@@ -329,7 +329,7 @@ async def test_kmwan_service_handlers_call_hub_methods() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_KMWAN]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert await hass.services.handlers[SERVICE_KMWAN_GET_CONFIG](SimpleNamespace(data={})) == {
         "config": {"mode": 1}
@@ -360,7 +360,7 @@ async def test_register_services_records_firewall_services_when_enabled() -> Non
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_FIREWALL]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert SERVICE_ADD_FIREWALL_RULE in registered
@@ -374,7 +374,7 @@ async def test_register_services_records_parental_control_services_when_enabled(
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_PARENTAL_CONTROL]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert SERVICE_PARENTAL_CONTROL_SET_TEMPORARY_OVERRIDE in registered
@@ -424,7 +424,7 @@ async def test_firewall_service_handlers_call_hub_methods() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_FIREWALL]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     await hass.services.handlers[SERVICE_ADD_FIREWALL_RULE](
         SimpleNamespace(
@@ -531,7 +531,7 @@ async def test_parental_control_service_handlers_call_hub_methods() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_PARENTAL_CONTROL]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     await hass.services.handlers[SERVICE_PARENTAL_CONTROL_SET_TEMPORARY_OVERRIDE](
         SimpleNamespace(
@@ -572,7 +572,7 @@ async def test_register_services_skips_disabled_features() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: []})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert hass.services.has_service(DOMAIN, SERVICE_SET_FAN_TEMPERATURE)
     assert hass.services.has_service(DOMAIN, SERVICE_REFRESH_CLIENTS)
@@ -601,7 +601,7 @@ async def test_repeater_scan_action_passes_refresh_flags() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_REPEATER]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     response = await hass.services.handlers[SERVICE_SCAN_WIFI](
         SimpleNamespace(data={ATTR_ALL_BAND: True, ATTR_DFS: True, ATTR_REFRESH: True})
@@ -642,7 +642,7 @@ async def test_repeater_connect_action_passes_secured_network_password() -> None
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_REPEATER]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     await hass.services.handlers[SERVICE_CONNECT_WIFI](
         SimpleNamespace(
@@ -672,7 +672,7 @@ async def test_register_services_does_not_register_repeater_when_not_enabled() -
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_SMS]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert SERVICE_SCAN_WIFI not in registered
@@ -686,7 +686,7 @@ async def test_register_services_records_playground_service_when_enabled() -> No
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_PLAYGROUND]})
     hass = DummyHass([entry])
 
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     registered = {service for service, _ in hass.services.registrations}
     assert SERVICE_PLAYGROUND in registered
@@ -695,11 +695,11 @@ async def test_register_services_records_playground_service_when_enabled() -> No
 async def test_register_services_removes_playground_service_when_disabled() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_PLAYGROUND]})
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
     assert hass.services.has_service(DOMAIN, SERVICE_PLAYGROUND)
 
     entry.data[CONF_ENABLED_FEATURES] = []
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     assert not hass.services.has_service(DOMAIN, SERVICE_PLAYGROUND)
 
@@ -724,7 +724,7 @@ async def test_playground_service_handler_calls_hub_method() -> None:
     entry = DummyEntry(data={CONF_ENABLED_FEATURES: [FEATURE_PLAYGROUND]})
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     response = await hass.services.handlers[SERVICE_PLAYGROUND](
         SimpleNamespace(data={ATTR_METHOD: "system/get_info", ATTR_BODY: {"test": 1}})
@@ -749,7 +749,7 @@ async def test_refresh_clients_service_handler_calls_hub_methods() -> None:
     entry = DummyEntry()
     entry.runtime_data = Hub()
     hass = DummyHass([entry])
-    await async_register_services(hass)
+    async_setup_services(hass)
 
     await hass.services.handlers[SERVICE_REFRESH_CLIENTS](SimpleNamespace(data={}))
 

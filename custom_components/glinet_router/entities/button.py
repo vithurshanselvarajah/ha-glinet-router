@@ -34,7 +34,7 @@ class RebootButton(GLinetEntity, ButtonEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_button/{self._hub.device_mac}/reboot"
+        return f"uid/{self._hub.device_mac}/reboot"
 
     @property
     def entity_category(self) -> EntityCategory:
@@ -57,7 +57,7 @@ class DisconnectRepeaterButton(GLinetEntity, ButtonEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_button/{self._hub.device_mac}/disconnect_repeater"
+        return f"uid/{self._hub.device_mac}/disconnect_repeater"
 
     @property
     def entity_category(self) -> EntityCategory:
@@ -80,7 +80,7 @@ class ScanWifiButton(GLinetEntity, ButtonEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_button/{self._hub.device_mac}/scan_wifi"
+        return f"uid/{self._hub.device_mac}/scan_wifi"
 
     @property
     def entity_category(self) -> EntityCategory:
@@ -106,7 +106,7 @@ class TestFanButton(GLinetEntity, ButtonEntity):
 
     @property
     def unique_id(self) -> str:
-        return f"glinet_button/{self._hub.device_mac}/test_fan"
+        return f"uid/{self._hub.device_mac}/test_fan"
 
     async def async_press(self) -> None:
         await self._hub.test_fan(duration=10)
