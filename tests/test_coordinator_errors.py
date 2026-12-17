@@ -505,3 +505,117 @@ async def test_wireguard_bails_when_client_list_missing() -> None:
     await hub.fetch_wireguard_clients()
 
     assert hub._wireguard_clients == {}
+
+
+def _sms_hub(messages=None, send_response=True, _sms_empty=False) -> GLinetHub:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._sms_messages = {}
+    hub._default_modem_bus = "2-1"
+    hub._default_modem_slot = None
+    hub._api = SimpleNamespace(
+        modem=SimpleNamespace(
+            get_sms_list=AsyncMock(return_value=messages),
+            send_sms=AsyncMock(return_value={"ok": 1} if send_response else None),
+            remove_sms=AsyncMock(return_value={"ok": 1}),
+        )
+    )
+    return hub
+
+
+async def test_sms_messages_parsed_with_fallbacks() -> None:
+    hub = _sms_hub(
+        [
+            {"name": "a", "phone_number": "123", "body": "hi", "status": 0, "date": "d"},
+            {"id": "b", "sender": "456", "body": "yo"},
+            {"body": "no id"},
+        ]
+    )
+
+    await hub.fetch_sms_messages()
+
+    assert set(hub._sms_messages) == {"a", "b", "2"}
+    assert hub._sms_messages["a"].phone_number == "123"
+    assert hub._sms_messages["a"].read is False
+    assert hub._sms_messages["b"].phone_number == "456"
+
+
+async def test_sms_messages_keeps_previous_on_failure() -> None:
+    hub = _sms_hub(None)
+    hub._sms_messages = {"keep": object()}
+
+    await hub.fetch_sms_messages()
+
+    assert set(hub._sms_messages) == {"keep"}
+
+
+async def test_send_sms_chunks_long_text() -> None:
+    hub = _sms_hub()
+    hub._api.modem.send_sms = AsyncMock(return_value={"ok": 1})
+    hub.fetch_sms_messages = AsyncMock()
+
+    await hub.send_sms("123", "x" * 400)
+
+    assert hub._api.modem.send_sms.await_count == 3
+    hub.fetch_sms_messages.assert_awaited_once()
+
+
+async def test_send_sms_passes_slot_when_known() -> None:
+    hub = _sms_hub()
+    hub._default_modem_slot = 2
+    hub._api.modem.send_sms = AsyncMock(return_value={"ok": 1})
+
+    await hub.send_sms("123", "hi")
+
+    hub._api.modem.send_sms.assert_awaited_once_with("2-1", "123", "hi", slot=2)
+
+
+async def test_send_sms_raises_without_modem() -> None:
+    hub = _sms_hub()
+    hub._default_modem_bus = None
+    hub.fetch_cellular_status = AsyncMock()
+
+    with pytest.raises(RuntimeError):
+        await hub.send_sms("123", "hi")
+
+
+async def test_send_sms_raises_when_router_rejects() -> None:
+    hub = _sms_hub(send_response=False)
+    hub._api.modem.send_sms = AsyncMock(return_value=None)
+
+    with pytest.raises(RuntimeError):
+        await hub.send_sms("123", "hi")
+
+
+async def test_remove_sms_pops_locally_for_scope_10() -> None:
+    hub = _sms_hub()
+    hub.fetch_sms_messages = AsyncMock()
+    message = SimpleNamespace(bus="3-1")
+    hub._sms_messages = {"m1": message}
+
+    await hub.remove_sms(10, "m1")
+
+    assert hub._sms_messages == {}
+    hub._api.modem.remove_sms.assert_awaited_once_with("3-1", 10, "m1")
+    hub.fetch_sms_messages.assert_not_awaited()
+
+
+async def test_remove_sms_refreshes_for_other_scopes() -> None:
+    hub = _sms_hub()
+    hub.fetch_sms_messages = AsyncMock()
+
+    await hub.remove_sms(1)
+
+    hub.fetch_sms_messages.assert_awaited_once()
+
+
+async def test_remove_sms_raises_without_bus() -> None:
+    hub = _sms_hub()
+    hub._default_modem_bus = None
+    hub.fetch_cellular_status = AsyncMock()
+    hub._default_modem_slot = None
+
+    with pytest.raises(RuntimeError):
+        await hub.remove_sms(1)
