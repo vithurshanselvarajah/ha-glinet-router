@@ -286,3 +286,35 @@ def test_exception_handlers_check_token_errors_before_router_errors() -> None:
             if names.index("NonZeroResponse") < first_token:
                 offenders.append(node.lineno)
     assert offenders == []
+
+
+PLATFORM_MODULES = (
+    "sensor",
+    "binary_sensor",
+    "button",
+    "switch",
+    "select",
+    "device_tracker",
+    "update",
+)
+
+
+def test_every_platform_defines_parallel_updates() -> None:
+    missing = [
+        name
+        for name in PLATFORM_MODULES
+        if "PARALLEL_UPDATES" not in (INTEGRATION / f"{name}.py").read_text()
+    ]
+    assert missing == []
+
+
+def test_parallel_updates_values_match_platform_kind() -> None:
+    read_only = {"sensor", "binary_sensor", "device_tracker"}
+    for name in PLATFORM_MODULES:
+        value = None
+        for line in (INTEGRATION / f"{name}.py").read_text().splitlines():
+            if line.startswith("PARALLEL_UPDATES"):
+                value = int(line.split("=", 1)[1].strip())
+        assert value is not None, name
+        expected = 0 if name in read_only else 1
+        assert value == expected, f"{name} should be {expected}, got {value}"

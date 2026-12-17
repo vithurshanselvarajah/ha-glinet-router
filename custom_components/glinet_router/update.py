@@ -18,6 +18,10 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 
+# The router accepts one firmware action at a time.
+PARALLEL_UPDATES = 1
+
+
 async def async_setup_entry(
     _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
