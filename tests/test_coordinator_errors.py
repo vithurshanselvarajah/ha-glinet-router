@@ -619,3 +619,145 @@ async def test_remove_sms_raises_without_bus() -> None:
 
     with pytest.raises(RuntimeError):
         await hub.remove_sms(1)
+
+
+def _orchestration_hub(*, features=(), parallel=False, wifi=False, upgrade_due=False):
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._wifi_supported = wifi
+    hub._settings = {"enabled_features": list(features), "parallel_requests": parallel}
+    from datetime import timedelta
+
+    from homeassistant.util.dt import utcnow
+
+    hub._last_upgrade_check = None if upgrade_due else utcnow() - timedelta(hours=1)
+    hub._api = SimpleNamespace(logged_in=True)
+
+    called: list[str] = []
+
+    def recorder(name):
+        async def _call(*args, **kwargs):
+            called.append(name)
+
+        return _call
+
+    for name in (
+        "fetch_system_status",
+        "fetch_kmwan_status",
+        "fetch_connected_devices",
+        "fetch_fan_status",
+        "fetch_led_status",
+        "fetch_wifi_interfaces",
+        "fetch_upgrade_info",
+        "fetch_wireguard_clients",
+        "fetch_wg_server_status",
+        "fetch_ovpn_clients",
+        "fetch_vpn_tunnels",
+        "fetch_ovpn_server_status",
+        "fetch_tailscale_state",
+        "fetch_zerotier_status",
+        "fetch_cellular_status",
+        "fetch_repeater_status",
+        "fetch_repeater_config",
+        "fetch_saved_networks",
+        "fetch_adguard_status",
+        "fetch_firewall_rules",
+        "fetch_dmz_config",
+        "fetch_port_forwards",
+        "fetch_wan_access",
+        "fetch_zone_list",
+        "fetch_parental_control_status",
+        "fetch_access_control_config",
+        "fetch_sms_messages",
+    ):
+        setattr(hub, name, recorder(name.replace("fetch_", "")))
+
+    hub.called = called
+    return hub
+
+
+async def test_fetch_all_data_runs_core_fetches() -> None:
+    hub = _orchestration_hub()
+
+    await hub.fetch_all_data()
+
+    assert {
+        "system_status",
+        "kmwan_status",
+        "connected_devices",
+        "fan_status",
+        "led_status",
+    } <= set(hub.called)
+
+
+async def test_fetch_all_data_skips_wifi_when_unsupported() -> None:
+    hub = _orchestration_hub(wifi=False)
+    await hub.fetch_all_data()
+    assert "wifi_interfaces" not in hub.called
+
+    hub = _orchestration_hub(wifi=True)
+    await hub.fetch_all_data()
+    assert "wifi_interfaces" in hub.called
+
+
+async def test_fetch_all_data_respects_upgrade_throttle() -> None:
+    hub = _orchestration_hub(upgrade_due=False)
+    await hub.fetch_all_data()
+    assert "upgrade_info" not in hub.called
+
+    hub = _orchestration_hub(upgrade_due=True)
+    await hub.fetch_all_data()
+    assert "upgrade_info" in hub.called
+    assert hub._last_upgrade_check is not None
+
+
+async def test_fetch_all_data_clears_disabled_feature_state() -> None:
+    hub = _orchestration_hub()
+    hub._wireguard_clients = {"stale": 1}
+    hub._vpn_tunnels = {"stale": 1}
+    hub._cellular_status = {"stale": 1}
+    hub._firewall_rules = ["stale"]
+    hub._sms_messages = {"stale": 1}
+
+    await hub.fetch_all_data()
+
+    assert hub._wireguard_clients == {}
+    assert hub._vpn_tunnels == {}
+    assert hub._cellular_status == {}
+    assert hub._firewall_rules == []
+    assert hub._sms_messages == {}
+
+
+async def test_fetch_all_data_collects_parallel_errors() -> None:
+    hub = _orchestration_hub(parallel=True)
+
+    async def boom():
+        raise RuntimeError("nope")
+
+    hub.fetch_system_status = boom
+
+    await hub.fetch_all_data()
+
+    assert "fan_status" in hub.called
+
+
+async def test_fetch_all_data_refreshes_token_when_logged_out() -> None:
+    hub = _orchestration_hub()
+    hub._api = SimpleNamespace(logged_in=False)
+    hub.refresh_session_token = AsyncMock()
+
+    await hub.fetch_all_data()
+
+    hub.refresh_session_token.assert_awaited_once()
+    assert "system_status" in hub.called
+
+
+async def test_fetch_all_data_reraises_auth_failures() -> None:
+    hub = _orchestration_hub()
+    hub._api = SimpleNamespace(logged_in=False)
+    hub.refresh_session_token = AsyncMock(side_effect=ConfigEntryAuthFailed())
+
+    with pytest.raises(ConfigEntryAuthFailed):
+        await hub.fetch_all_data()
