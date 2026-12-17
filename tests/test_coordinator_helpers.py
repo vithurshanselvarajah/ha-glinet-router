@@ -363,3 +363,195 @@ def test_days_until_reset_bad_day_type() -> None:
         )
         is None
     )
+
+
+from custom_components.glinet_router.models import (
+    ClientDeviceInfo,
+    DeviceInterfaceType,
+    TrafficSim,
+    VpnTunnel,
+    VpnTunnelType,
+    _coerce_online,
+    _mac_list,
+    is_wg_peer_online,
+)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, False),
+        (True, True),
+        (False, False),
+        (1, True),
+        (0, False),
+        ("yes", True),
+        ("off", False),
+        ([], False),
+    ],
+)
+def test_coerce_online(value, expected) -> None:
+    assert _coerce_online(value) is expected
+
+
+def test_wg_peer_online_prefers_status() -> None:
+    assert is_wg_peer_online({"status": 1}) is True
+    assert is_wg_peer_online({"status": 0}) is False
+
+
+def test_wg_peer_online_uses_recent_handshake() -> None:
+    now = 1_000_000.0
+
+    assert is_wg_peer_online({"latest_handshake": int(now) - 10}, now=now) is True
+    assert is_wg_peer_online({"latest_handshake": int(now) - 500}, now=now) is False
+    assert is_wg_peer_online({"latest_handshake": 0}, now=now) is False
+    assert is_wg_peer_online({}, now=now) is False
+
+
+def test_mac_list_normalisation() -> None:
+    assert _mac_list(["AA", "", "BB"]) == ["aa", "bb"]
+    assert _mac_list("CC") == ["cc"]
+    assert _mac_list(None) == []
+    assert _mac_list("") == []
+
+
+def test_traffic_sim_threshold_bytes() -> None:
+    assert TrafficSim(slot=1, sim_type=0).threshold_bytes is None
+    assert TrafficSim(slot=1, sim_type=0, limit_enabled=True, threshold=5).threshold_bytes is None
+    assert (
+        TrafficSim(slot=1, sim_type=0, limit_enabled=True, threshold=2, unit="GB").threshold_bytes
+        == 2 * 1024**3
+    )
+    assert (
+        TrafficSim(slot=1, sim_type=0, limit_enabled=True, threshold=1, unit="ZB").threshold_bytes
+        is None
+    )
+    assert (
+        TrafficSim(
+            slot=1, sim_type=0, limit_enabled=True, threshold="bad", unit="MB"
+        ).threshold_bytes
+        is None
+    )
+
+
+def test_traffic_sim_present_and_days_until_reset() -> None:
+    assert TrafficSim(slot=1, sim_type=0).present is False
+    assert TrafficSim(slot=1, sim_type=0, traffic_total=1).present is True
+    assert TrafficSim(slot=1, sim_type=0).days_until_reset is None
+    assert TrafficSim(slot=1, sim_type=0, limit_enabled=True).days_until_reset is None
+
+    sim = TrafficSim(slot=1, sim_type=0, limit_enabled=True, reset_period="day", day=1, hour=0)
+    assert sim.days_until_reset in (0, 1)
+
+
+def test_traffic_sim_week_and_monthly_periods() -> None:
+    week = TrafficSim(slot=1, sim_type=0, limit_enabled=True, reset_period="week", day=1, hour=0)
+    assert week.days_until_reset is not None
+
+    for period in ("month", "season", "year"):
+        sim = TrafficSim(
+            slot=1, sim_type=0, limit_enabled=True, reset_period=period, day=1, hour=0, month=1
+        )
+        assert sim.days_until_reset is not None
+
+    assert (
+        TrafficSim(
+            slot=1, sim_type=0, limit_enabled=True, reset_period="month", day="bad"
+        ).days_until_reset
+        is None
+    )
+
+
+def test_client_device_info_apply_update_full() -> None:
+    device = ClientDeviceInfo("aa:bb:cc:dd:ee:ff")
+
+    device.apply_update(
+        {
+            "alias": "Phone",
+            "ip": "10.0.0.5",
+            "online": True,
+            "type": 0,
+            "rx": 10,
+            "tx": 20,
+            "total_rx": 100,
+            "total_tx": 200,
+        }
+    )
+
+    assert device.name == "Phone"
+    assert device.ip_address == "10.0.0.5"
+    assert device.is_connected is True
+    assert device.interface_type is list(DeviceInterfaceType)[0]
+    assert device.rx_rate == 10
+    assert device.total_tx == 200
+
+
+def test_client_device_info_name_fallbacks() -> None:
+    device = ClientDeviceInfo("aa:bb:cc:dd:ee:ff")
+    device.apply_update({"name": "Named"})
+    assert device.name == "Named"
+
+    device.apply_update({"name": "*"})
+    assert device.name == "aa_bb_cc_dd_ee_ff"
+
+
+def test_client_device_info_unknown_interface_type() -> None:
+    device = ClientDeviceInfo("aa")
+    device.apply_update({"type": 99})
+    assert device.interface_type is DeviceInterfaceType.UNKNOWN
+
+
+def test_client_device_info_consider_home_expiry() -> None:
+    device = ClientDeviceInfo("aa")
+    device.apply_update({"online": True})
+    assert device.is_connected is True
+
+    device.apply_update(None, consider_home=0)
+    assert device.is_connected is False
+    assert device.ip_address is None
+
+
+def test_client_device_info_keeps_connection_within_grace() -> None:
+    device = ClientDeviceInfo("aa")
+    device.apply_update({"online": True})
+
+    device.apply_update(None, consider_home=3600)
+    assert device.is_connected is True
+
+
+def test_client_device_info_is_known_setter() -> None:
+    device = ClientDeviceInfo("aa")
+    assert device.is_known is True
+    device.is_known = False
+    assert device.is_known is False
+
+
+def test_vpn_tunnel_from_api_response_parses_via_fields() -> None:
+    tunnel = VpnTunnel.from_api_response(
+        {
+            "tunnel_id": 7,
+            "name": "home",
+            "type": "wireguard",
+            "enabled": 1,
+            "via": {"group_id": 2, "peer_id": 3},
+        }
+    )
+
+    assert tunnel.tunnel_id == 7
+    assert tunnel.group_id == 2
+    assert tunnel.peer_id == 3
+    assert tunnel.tunnel_type is VpnTunnelType.WIREGUARD
+
+
+def test_vpn_tunnel_from_api_response_parses_openvpn_via() -> None:
+    tunnel = VpnTunnel.from_api_response(
+        {
+            "tunnel_id": 8,
+            "name": "ovpn",
+            "type": "openvpn",
+            "via": {"client_id": 4},
+        }
+    )
+
+    assert tunnel.client_id == 4
+    assert tunnel.tunnel_type is VpnTunnelType.OPENVPN
