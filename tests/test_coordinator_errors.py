@@ -952,3 +952,69 @@ def test_traffic_counters_tolerate_missing_values() -> None:
     assert hub.current_traffic_upload == 0
     assert hub.total_traffic_download == 0
     assert hub.total_traffic_upload == 0
+
+
+def _ovpn_control_hub(connections=None):
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._ovpn_clients = {"1_2": SimpleNamespace(tunnel_id=5)}
+    hub._ovpn_connections = connections
+    hub._invoke_api = _passthrough
+    hub.fetch_ovpn_clients = AsyncMock()
+    start = AsyncMock()
+    stop = AsyncMock()
+    hub._api = SimpleNamespace(
+        ovpn_client=SimpleNamespace(start=start, stop=stop),
+        ovpn_server=SimpleNamespace(start=AsyncMock(), stop=AsyncMock(), get_status=None),
+    )
+    hub.start_spy, hub.stop_spy = start, stop
+    return hub
+
+
+async def test_start_ovpn_client_stops_everything_first() -> None:
+    hub = _ovpn_control_hub(connections=[])
+
+    await hub.start_ovpn_client(1, 2)
+
+    hub.stop_spy.assert_not_awaited()
+    hub.start_spy.assert_awaited_once_with(1, 2, 5)
+    hub.fetch_ovpn_clients.assert_awaited_once()
+
+
+async def test_stop_all_ovpns_stops_each_connection() -> None:
+    conns = [
+        SimpleNamespace(group_id=1, client_id=2, tunnel_id=5),
+        SimpleNamespace(group_id=3, client_id=4, tunnel_id=6),
+    ]
+    hub = _ovpn_control_hub(connections=conns)
+
+    await hub.stop_all_ovpns()
+
+    assert hub.stop_spy.await_count == 2
+    hub.fetch_ovpn_clients.assert_awaited_once()
+
+
+async def test_stop_all_ovpns_is_noop_without_connections() -> None:
+    hub = _ovpn_control_hub(connections=None)
+
+    await hub.stop_all_ovpns()
+
+    hub.stop_spy.assert_not_awaited()
+
+
+async def test_ovpn_server_status_clears_when_unavailable() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._ovpn_server_status = {"stale": 1}
+    hub._ovpn_server_users = ["stale"]
+    hub._api = SimpleNamespace(ovpn_server=SimpleNamespace(get_status=AsyncMock(return_value=None)))
+    hub._invoke_api = _passthrough
+
+    await hub.fetch_ovpn_server_status()
+
+    assert hub._ovpn_server_status == {}
+    assert hub._ovpn_server_users == ["stale"]
