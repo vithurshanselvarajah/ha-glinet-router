@@ -761,3 +761,69 @@ async def test_fetch_all_data_reraises_auth_failures() -> None:
 
     with pytest.raises(ConfigEntryAuthFailed):
         await hub.fetch_all_data()
+
+
+def _parental_hub(groups):
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._host = "router"
+    hub._token_error = False
+    hub._connect_error = False
+    hub._parental_status = SimpleNamespace(groups=groups)
+    hub._invoke_api = _passthrough
+    hub.fetch_parental_control_status = AsyncMock()
+    set_group = AsyncMock()
+    hub._api = SimpleNamespace(
+        parental_control=SimpleNamespace(set_group=set_group),
+    )
+    hub.set_group_spy = set_group
+    return hub
+
+
+async def test_assign_device_adds_to_target_group() -> None:
+    from custom_components.glinet_router.models import ParentalGroup
+
+    group = ParentalGroup(id="g1", name="Kids", macs=["aa:aa:aa:aa:aa:aa"])
+    hub = _parental_hub({"g1": group})
+
+    await hub.assign_device_to_parental_group("BB:BB:BB:BB:BB:BB", "g1")
+
+    args, kwargs = hub.set_group_spy.await_args
+    assert args[0] == "g1"
+    assert "bb:bb:bb:bb:bb:bb" in kwargs["macs"]
+
+
+async def test_assign_device_removes_from_other_groups() -> None:
+    from custom_components.glinet_router.models import ParentalGroup
+
+    target = ParentalGroup(id="g1", name="Kids", macs=[])
+    other = ParentalGroup(id="g2", name="Teens", macs=["bb:bb:bb:bb:bb:bb"])
+    hub = _parental_hub({"g1": target, "g2": other})
+
+    await hub.assign_device_to_parental_group("bb:bb:bb:bb:bb:bb", "g1")
+
+    calls = hub.set_group_spy.await_args_list
+    assert any(c.args[0] == "g2" and "bb:bb:bb:bb:bb:bb" not in c.kwargs["macs"] for c in calls)
+
+
+async def test_assign_device_with_no_target_removes_everywhere() -> None:
+    from custom_components.glinet_router.models import ParentalGroup
+
+    group = ParentalGroup(id="g1", name="Kids", macs=["bb:bb:bb:bb:bb:bb"])
+    hub = _parental_hub({"g1": group})
+
+    await hub.assign_device_to_parental_group("bb:bb:bb:bb:bb:bb", None)
+
+    assert hub.set_group_spy.await_args.kwargs["macs"] == []
+
+
+async def test_assign_device_skips_groups_already_correct() -> None:
+    from custom_components.glinet_router.models import ParentalGroup
+
+    group = ParentalGroup(id="g1", name="Kids", macs=["bb:bb:bb:bb:bb:bb"])
+    hub = _parental_hub({"g1": group})
+
+    await hub.assign_device_to_parental_group("bb:bb:bb:bb:bb:bb", "g1")
+
+    hub.set_group_spy.assert_not_awaited()
+    hub.fetch_parental_control_status.assert_awaited_once()
