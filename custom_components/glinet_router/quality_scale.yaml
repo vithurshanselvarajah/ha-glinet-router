@@ -55,5 +55,5 @@ rules:
   strict-typing: todo
   test-before-configure: done
   test-before-setup: done
-  test-coverage: todo
+  test-coverage: done
   unique-config-entry: done
