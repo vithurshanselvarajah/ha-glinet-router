@@ -22,6 +22,13 @@ PLATFORMS = [
 ]
 
 
+async def async_setup(hass: HomeAssistant) -> bool:
+    from .services import async_register_services
+
+    await async_register_services(hass)
+    return True
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 

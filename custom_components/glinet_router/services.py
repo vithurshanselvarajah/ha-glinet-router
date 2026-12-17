@@ -169,8 +169,6 @@ def _params_without_mac(call_data: dict[str, Any]) -> dict[str, Any]:
 
 async def async_register_services(hass: HomeAssistant) -> None:
     entries = hass.config_entries.async_entries(DOMAIN)
-    if not entries:
-        return
 
     async def async_set_fan_temperature(call: ServiceCall) -> None:
         hub = _get_hub(hass, call.data)
