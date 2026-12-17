@@ -220,7 +220,7 @@ async def test_client_entities_are_associated_with_client_device() -> None:
     switch = GLinetClientInternetAccessSwitch(hub, device)
     select = GLinetClientParentalGroupSelect(hub, device)
 
-    assert switch.unique_id == "uid/switch/aa:bb/internet_access"
+    assert switch.unique_id == "uid/client/aa:bb/internet_access"
     assert select.unique_id == "uid/client/aa:bb/parental_control_group"
     assert ("mac", "aa:bb") in switch._attr_device_info["connections"]
     assert ("mac", "aa:bb") in select._attr_device_info["connections"]
@@ -292,7 +292,7 @@ async def test_async_initialize_hub_cleans_up_parental_control_entities(
         ),
         SimpleNamespace(
             entity_id="switch.internet_access",
-            unique_id="uid/switch/aa:bb:cc:dd:ee:ff/internet_access",
+            unique_id="uid/client/aa:bb:cc:dd:ee:ff/internet_access",
             domain="switch",
         ),
         SimpleNamespace(

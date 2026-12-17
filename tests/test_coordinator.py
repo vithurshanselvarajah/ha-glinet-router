@@ -2318,7 +2318,7 @@ async def test_cleanup_stale_devices_removes_client_sensor_and_switch(monkeypatc
         entity_id="sensor.phone_download", unique_id=f"uid/client/{mac}/rx_rate"
     )
     internet = SimpleNamespace(
-        entity_id="switch.phone_internet", unique_id=f"uid/switch/{mac}/internet_access"
+        entity_id="switch.phone_internet", unique_id=f"uid/client/{mac}/internet_access"
     )
     unrelated = SimpleNamespace(
         entity_id="sensor.router_uptime", unique_id="uid/00:11:22:33:44:55/uptime"

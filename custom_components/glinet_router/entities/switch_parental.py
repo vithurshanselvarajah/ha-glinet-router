@@ -85,7 +85,7 @@ class GLinetClientInternetAccessSwitch(GLinetSwitchBase):
 
     @property
     def unique_id(self) -> str:
-        return f"uid/switch/{self._device.mac}/internet_access"
+        return f"uid/client/{self._device.mac}/internet_access"
 
     @property
     def name(self) -> str:
