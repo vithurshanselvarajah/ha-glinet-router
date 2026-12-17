@@ -21,7 +21,7 @@
   "quality_scale": "bronze",
   "issue_tracker": "https://github.com/vithurshanselvarajah/ha-glinet-router/issues",
   "requirements": [
-    "passlib>=1.9.6"
+    "passlib==1.9.6"
   ],
   "version": "1.6.8"
 }

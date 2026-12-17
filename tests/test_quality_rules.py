@@ -146,3 +146,41 @@ def test_unique_ids_do_not_repeat_the_domain() -> None:
             if node.value.startswith("glinet_") and node.value != DOMAIN:
                 offenders.append(f"{path.name}:{node.value}")
     assert offenders == []
+
+
+def test_requirements_are_pinned_to_an_exact_version() -> None:
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+    for requirement in manifest["requirements"]:
+        assert " " not in requirement, requirement
+        assert "==" in requirement, f"{requirement} must be pinned with =="
+        name, _, version = requirement.partition("==")
+        assert name and version, requirement
+
+
+def test_every_entity_resolves_a_unique_id() -> None:
+    import inspect
+
+    from custom_components.glinet_router import update
+    from custom_components.glinet_router.entities import (
+        binary_sensor,
+        button,
+        device_tracker,
+        select,
+        sensor,
+        switch_base,
+    )
+
+    missing: list[str] = []
+    for module in (sensor, switch_base, select, button, binary_sensor, device_tracker, update):
+        for name, obj in vars(module).items():
+            if not inspect.isclass(obj) or obj.__module__ != module.__name__:
+                continue
+            if not any("Entity" in str(base) for base in obj.__mro__):
+                continue
+            if not (
+                hasattr(obj, "unique_id")
+                or hasattr(obj, "_attr_unique_id")
+                or any("_attr_unique_id" in vars(base) for base in obj.__mro__)
+            ):
+                missing.append(f"{module.__name__}.{name}")
+    assert missing == []
