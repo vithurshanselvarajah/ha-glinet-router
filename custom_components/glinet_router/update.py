@@ -7,9 +7,9 @@ from homeassistant.components.update import (
     UpdateEntity,
     UpdateEntityFeature,
 )
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import GLinetHub
+from .entity import GLinetEntity
 from .utils import pick_first
 
 if TYPE_CHECKING:
@@ -35,8 +35,7 @@ def _short_release_summary(release_notes: str | None) -> str | None:
     return summary[:255]
 
 
-class GLinetFirmwareUpdateEntity(CoordinatorEntity[GLinetHub], UpdateEntity):
-    _attr_has_entity_name = True
+class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_icon = "mdi:package-up"
     _attr_name = "Firmware"
@@ -44,7 +43,6 @@ class GLinetFirmwareUpdateEntity(CoordinatorEntity[GLinetHub], UpdateEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:

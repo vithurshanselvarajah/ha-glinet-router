@@ -12,10 +12,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_CELLULAR, FEATURE_REPEATER
 from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo
 from ..utils import channel_to_band
 from .sensor_descriptions import (
@@ -230,12 +230,10 @@ def _make_register_cellular_limit_sensors_callback(
     return _register
 
 
-class GLinetSensorBase(CoordinatorEntity[GLinetHub], SensorEntity):
+class GLinetSensorBase(GLinetEntity, SensorEntity):
     def __init__(self, hub: GLinetHub, entity_description: SystemStatusEntityDescription) -> None:
         super().__init__(hub)
-        self.hub = hub
         self.entity_description = entity_description
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -254,12 +252,10 @@ class SystemStatusSensor(GLinetSensorBase):
         return self.entity_description.value_fn(self.hub.router_status)  # type: ignore[attr-defined]
 
 
-class HubStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
+class HubStatusSensor(GLinetEntity, SensorEntity):
     def __init__(self, hub: GLinetHub, entity_description: HubSensorEntityDescription) -> None:
         super().__init__(hub)
-        self.hub = hub
         self.entity_description = entity_description
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -296,21 +292,17 @@ class HubStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return True
 
 
-class CellularTrafficSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
-
+class CellularTrafficSensor(GLinetEntity, SensorEntity):
     def __init__(
         self,
         hub: GLinetHub,
         entity_description: CellularTrafficSensorDescription,
     ) -> None:
         super().__init__(hub)
-        self.hub = hub
         self.entity_description = entity_description
         self._slot = entity_description.slot
         self._sim_type = entity_description.sim_type
         self._attr_name = f"{_traffic_sim_label(self._slot)} {entity_description.name}".strip()
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -339,18 +331,15 @@ class CellularTrafficSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return self.native_value is not None
 
 
-class WanStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
+class WanStatusSensor(GLinetEntity, SensorEntity):
     _attr_icon = "mdi:web"
 
     def __init__(self, hub: GLinetHub, interface_name: str, protocols: set[str]) -> None:
         super().__init__(hub)
-        self.hub = hub
         self._interface_name = interface_name
         self._interface_label = _wan_interface_label(interface_name)
         self._protocols = protocols
         self._attr_name = f"{self._interface_label} status"
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -404,8 +393,7 @@ class SystemUptimeSensor(GLinetSensorBase):
         return self._current_value
 
 
-class ClientSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
+class ClientSensor(GLinetEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
@@ -434,8 +422,7 @@ class ClientSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return self.entity_description.value_fn(self._device)  # type: ignore[attr-defined]
 
 
-class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
+class RepeaterChannelSensor(GLinetEntity, SensorEntity):
     _attr_icon = "mdi:wifi-marker"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_translation_key = "repeater_channel"
@@ -444,7 +431,6 @@ class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
         self._attr_options = ["2_4ghz", "5ghz"]
 
     @property

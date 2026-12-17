@@ -8,10 +8,10 @@ from homeassistant.core import callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
 from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo, ScannedNetwork
 
 if TYPE_CHECKING:
@@ -70,8 +70,7 @@ async def async_setup_entry(
         )
 
 
-class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
-    _attr_has_entity_name = True
+class WifiNetworkSelect(GLinetEntity, SelectEntity):
     _attr_name = "WiFi network"
     _attr_icon = "mdi:wifi"
     _attr_current_option: str | None = None
@@ -79,7 +78,6 @@ class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
         self._selected_ssid: str | None = None
 
     @property
@@ -183,8 +181,7 @@ class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
             )
 
 
-class RepeaterBandSelect(CoordinatorEntity[GLinetHub], SelectEntity):
-    _attr_has_entity_name = True
+class RepeaterBandSelect(GLinetEntity, SelectEntity):
     _attr_name = "Repeater band"
     _attr_icon = "mdi:wifi-settings"
     _attr_options = BAND_OPTIONS
@@ -192,7 +189,6 @@ class RepeaterBandSelect(CoordinatorEntity[GLinetHub], SelectEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -209,8 +205,7 @@ class RepeaterBandSelect(CoordinatorEntity[GLinetHub], SelectEntity):
         self.async_write_ha_state()
 
 
-class GLinetClientParentalGroupSelect(CoordinatorEntity[GLinetHub], SelectEntity):
-    _attr_has_entity_name = True
+class GLinetClientParentalGroupSelect(GLinetEntity, SelectEntity):
     _attr_name = "Parental control group"
     _attr_icon = "mdi:account-child-circle"
 

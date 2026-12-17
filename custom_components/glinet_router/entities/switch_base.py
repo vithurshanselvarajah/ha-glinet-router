@@ -7,22 +7,19 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 
 _LOGGER = logging.getLogger(__name__)
 
 VPN_SETTLE_DELAY = 10
 
 
-class GLinetSwitchBase(CoordinatorEntity[GLinetHub], SwitchEntity):
-    _attr_has_entity_name = True
-
+class GLinetSwitchBase(GLinetEntity, SwitchEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def entity_category(self) -> EntityCategory:

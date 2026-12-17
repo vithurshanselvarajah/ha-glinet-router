@@ -4,10 +4,10 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_MCU_BATTERY, FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
 from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ParentalGroup
 
 if TYPE_CHECKING:
@@ -38,8 +38,7 @@ async def async_setup_entry(
     async_add_entities(entities, True)
 
 
-class RepeaterConnectedBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
+class RepeaterConnectedBinarySensor(GLinetEntity, BinarySensorEntity):
     _attr_name = "Repeater connected"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_icon = "mdi:wifi-sync"
@@ -47,7 +46,6 @@ class RepeaterConnectedBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEn
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -78,8 +76,7 @@ class RepeaterConnectedBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEn
         return attrs if attrs else None
 
 
-class RepeaterBareModeBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
+class RepeaterBareModeBinarySensor(GLinetEntity, BinarySensorEntity):
     _attr_translation_key = "repeater_bare_mode"
     _attr_icon = "mdi:wifi-off"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -87,7 +84,6 @@ class RepeaterBareModeBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEnt
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -98,8 +94,7 @@ class RepeaterBareModeBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEnt
         return self._hub.repeater_bare_mode
 
 
-class FanRunningBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
+class FanRunningBinarySensor(GLinetEntity, BinarySensorEntity):
     _attr_name = "Fan status"
     _attr_translation_key = "fan_status"
     _attr_device_class = BinarySensorDeviceClass.RUNNING
@@ -109,7 +104,6 @@ class FanRunningBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -129,8 +123,7 @@ class FanRunningBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
         return attrs if attrs else None
 
 
-class GLinetBatteryAbnormalBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
+class GLinetBatteryAbnormalBinarySensor(GLinetEntity, BinarySensorEntity):
     _attr_name = "Battery abnormal"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:battery-alert"
@@ -138,7 +131,6 @@ class GLinetBatteryAbnormalBinarySensor(CoordinatorEntity[GLinetHub], BinarySens
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -163,10 +155,9 @@ class GLinetBatteryAbnormalBinarySensor(CoordinatorEntity[GLinetHub], BinarySens
 
 
 class GLinetParentalControlGroupOverrideBinarySensor(
-    CoordinatorEntity[GLinetHub],
+    GLinetEntity,
     BinarySensorEntity,
 ):
-    _attr_has_entity_name = True
     _attr_icon = "mdi:timer-alert"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -174,7 +165,6 @@ class GLinetParentalControlGroupOverrideBinarySensor(
         super().__init__(hub)
         self._hub = hub
         self._group = group
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:

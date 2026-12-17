@@ -7,9 +7,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo
 
 if TYPE_CHECKING:
@@ -47,7 +47,8 @@ async def async_setup_entry(
     )
 
 
-class GLinetDevice(CoordinatorEntity[GLinetHub], ScannerEntity):
+class GLinetDevice(GLinetEntity, ScannerEntity):
+    _attr_has_entity_name = False
     _attr_source_type = SourceType.ROUTER
     _attr_icon = "mdi:radar"
     _attr_should_poll = False

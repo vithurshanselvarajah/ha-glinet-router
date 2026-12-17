@@ -4,10 +4,10 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_REPEATER
 from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -25,14 +25,12 @@ async def async_setup_entry(
     async_add_entities(entities, True)
 
 
-class RebootButton(CoordinatorEntity[GLinetHub], ButtonEntity):
+class RebootButton(GLinetEntity, ButtonEntity):
     _attr_icon = "mdi:restart"
-    _attr_has_entity_name = True
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -50,14 +48,12 @@ class RebootButton(CoordinatorEntity[GLinetHub], ButtonEntity):
         await self._hub.reboot()
 
 
-class DisconnectRepeaterButton(CoordinatorEntity[GLinetHub], ButtonEntity):
+class DisconnectRepeaterButton(GLinetEntity, ButtonEntity):
     _attr_icon = "mdi:lan-disconnect"
-    _attr_has_entity_name = True
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -75,14 +71,12 @@ class DisconnectRepeaterButton(CoordinatorEntity[GLinetHub], ButtonEntity):
         await self._hub.disconnect_wifi()
 
 
-class ScanWifiButton(CoordinatorEntity[GLinetHub], ButtonEntity):
+class ScanWifiButton(GLinetEntity, ButtonEntity):
     _attr_icon = "mdi:wifi-marker"
-    _attr_has_entity_name = True
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
@@ -100,8 +94,7 @@ class ScanWifiButton(CoordinatorEntity[GLinetHub], ButtonEntity):
         await self._hub.scan_wifi_networks()
 
 
-class TestFanButton(CoordinatorEntity[GLinetHub], ButtonEntity):
-    _attr_has_entity_name = True
+class TestFanButton(GLinetEntity, ButtonEntity):
     _attr_name = "Fan test"
     _attr_translation_key = "test_fan"
     _attr_icon = "mdi:fan-alert"
@@ -110,7 +103,6 @@ class TestFanButton(CoordinatorEntity[GLinetHub], ButtonEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
     def unique_id(self) -> str:
