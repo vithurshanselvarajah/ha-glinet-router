@@ -43,6 +43,7 @@ from .api.models import RouterStatus
 from .api.utils import decode_firmware_version
 from .const import (
     API_PATH,
+    CELLULAR_RAT_SENSOR_KEYS,
     CONF_ADD_ALL_DEVICES,
     CONF_CLEANUP_DEVICES,
     CONF_ENABLED_FEATURES,
@@ -72,14 +73,17 @@ from .const import (
     FEATURE_WG_SERVER,
     FEATURE_ZEROTIER,
     LEGACY_CELLULAR_SENSOR_KEYS,
+    SUPERSEDED_CELLULAR_SENSOR_KEYS,
 )
 from .hub_helpers import (
     _FIRMWARE_INFO_ALIASES,
     EntityCleanupRule,
     _extract_access_macs,
+    _merge_cells_by_rat,
     _merge_modem_lists,
     _modem_key,
     _normalise_traffic_config,
+    _present_cellular_rats,
     _resolve_access_mode,
     _select_sms_modem,
     _sms_status_is_read,
@@ -274,6 +278,12 @@ class GLinetHub(DataUpdateCoordinator[None]):
         suffix = unique_id.removeprefix(prefix)
         return suffix in LEGACY_CELLULAR_SENSOR_KEYS
 
+    def _is_superseded_cellular_sensor(self, unique_id: str) -> bool:
+        prefix = f"glinet_sensor/{self.device_mac}/"
+        if not unique_id.startswith(prefix):
+            return False
+        return unique_id.removeprefix(prefix) in SUPERSEDED_CELLULAR_SENSOR_KEYS
+
     async def async_initialize_hub(self) -> None:
         if not self._late_init_complete:
             await self._async_load_router_info()
@@ -358,6 +368,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 _LOGGER.debug(
                     "Removing unselected WAN status entity %s",
                     entry.entity_id,
+                )
+                entity_registry.async_remove(entry.entity_id)
+                removed = True
+
+            if not removed and self._is_superseded_cellular_sensor(entry.unique_id):
+                _LOGGER.debug(
+                    "Removing superseded cellular sensor %s (split per radio access technology)",
+                    entry.unique_id,
                 )
                 entity_registry.async_remove(entry.entity_id)
                 removed = True
@@ -1528,9 +1546,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
         if not self.is_firmware_4_9_or_above:
             for modem in modems:
-                modem["cell_info"] = await self._invoke_optional_api(
-                    lambda bus=modem["bus"]: self.router_api.modem.get_serving_cell(bus)
-                ) or modem.get("cell_info", {})
+                cells = await self._invoke_optional_api(
+                    lambda bus=modem["bus"]: self.router_api.modem.get_serving_cells(bus)
+                )
+                modem.update(_merge_cells_by_rat(modem, cells))
         self._modems = {_modem_key(modem): modem for modem in modems if modem.get("bus")}
 
         if self.is_firmware_4_9_or_above and self._modems:
@@ -1544,6 +1563,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             "default_bus": self._default_modem_bus,
             "default_slot": self._default_modem_slot,
         }
+        await self._async_refresh_cellular_rat_sensors()
 
         await self.fetch_traffic_config()
 
@@ -1589,6 +1609,45 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     rule.description,
                 )
                 entity_registry.async_remove(entry.entity_id)
+
+    async def _async_refresh_cellular_rat_sensors(self) -> None:
+        """Re-evaluate per-RAT sensor applicability after a cellular refresh."""
+        if getattr(self, "_entity_cleanup_rules", None) is None:
+            return
+        self._refresh_cellular_rat_cleanup_rule()
+        await self._async_cleanup_orphaned_sensor_entities()
+        async_dispatcher_send(self.hass, self.event_cellular_status_updated)
+
+    def _refresh_cellular_rat_cleanup_rule(self) -> None:
+        """Remove per-RAT sensors for radios the modem is not using."""
+        rules = getattr(self, "_entity_cleanup_rules", None)
+        if rules is None or not self.feature_enabled(FEATURE_CELLULAR):
+            return
+        prefix = f"glinet_sensor/{getattr(self, '_factory_mac', '')}/"
+        rat_keys = CELLULAR_RAT_SENSOR_KEYS
+        present = _present_cellular_rats(self._cellular_status)
+
+        def _matches(entry: RegistryEntry) -> bool:
+            if not entry.unique_id.startswith(prefix):
+                return False
+            return entry.unique_id[len(prefix) :] in rat_keys
+
+        def _should_keep(entry: RegistryEntry) -> bool:
+            rat = rat_keys[entry.unique_id[len(prefix) :]]
+            if not present:
+                return True
+            return rat in present
+
+        self._entity_cleanup_rules = [
+            rule for rule in rules if rule.description != "cellular radio not in use"
+        ]
+        self._entity_cleanup_rules.append(
+            EntityCleanupRule(
+                description="cellular radio not in use",
+                matches=_matches,
+                should_keep=_should_keep,
+            )
+        )
 
     def _refresh_cellular_limit_cleanup_rule(self) -> None:
         prefix = f"glinet_sensor/{self._factory_mac}/cellular_traffic_sim_"
@@ -2297,3 +2356,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
     @property
     def event_cellular_traffic_config_updated(self) -> str:
         return f"{DOMAIN}-cellular-traffic-config-updated-{self._factory_mac}"
+
+    @property
+    def event_cellular_status_updated(self) -> str:
+        return f"{DOMAIN}-cellular-status-updated-{self._factory_mac}"

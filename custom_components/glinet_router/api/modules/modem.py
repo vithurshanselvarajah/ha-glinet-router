@@ -4,23 +4,37 @@ from typing import Any
 
 from aiohttp import ClientError
 
-from ..const import FIRMWARE_4_9, LONG_TIMEOUT
+from ..const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR, FIRMWARE_4_9, LONG_TIMEOUT
 from ..exceptions import APIClientError, NonZeroResponse
 from ..models import ModemInfo
 from .base import BaseModule
 
 
+def _cell_rat(cell: dict[str, Any]) -> str | None:
+    """Classify a serving cell as LTE or NR from its reported mode."""
+    mode = str(cell.get("mode") or "").upper()
+    if "NR" in mode:
+        return CELLULAR_RAT_NR
+    if mode:
+        return CELLULAR_RAT_LTE
+    return None
+
+
 class ModemModule(BaseModule):
     async def get_serving_cell(self, bus: str) -> dict[str, Any]:
         """Read the serving cell, excluding neighbour cells, on legacy firmware."""
+        cells = await self.get_serving_cells(bus)
+        return cells[0] if cells else {}
+
+    async def get_serving_cells(self, bus: str) -> list[dict[str, Any]]:
+        """Read every serving cell, excluding neighbour cells, in router order."""
         response = await self._call("modem", "get_cells_info", {"bus": bus})
         cells = response.get("cells") if isinstance(response, dict) else None
         if not isinstance(cells, list):
-            return {}
-        for cell in cells:
-            if isinstance(cell, dict) and cell.get("type") == "servingcell":
-                return cell
-        return {}
+            return []
+        return [
+            cell for cell in cells if isinstance(cell, dict) and cell.get("type") == "servingcell"
+        ]
 
     async def get_status(self) -> dict[str, Any]:
         if await self._uses_modem_49_api:
@@ -242,6 +256,7 @@ class ModemModule(BaseModule):
                 "ipv6": _normalize_ip_info(network_info.get("ipv6")),
             },
             "cell_info": cell_info,
+            "cellular_rat": _cell_rat(cell_info),
             "traffic_total": network_status.get("traffic_total"),
             "protocol": network_status.get("protocol"),
             "network_interface": network_info.get("network_interface"),

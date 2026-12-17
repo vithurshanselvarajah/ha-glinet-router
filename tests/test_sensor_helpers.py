@@ -292,16 +292,28 @@ async def test_legacy_cellular_sensors_registered_only_on_firmware_4_8() -> None
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS
 
     keys = {d.key for d in HUB_SENSORS}
-    for legacy in ("cellular_signal", "cellular_rssi", "cellular_network"):
+    for legacy in ("cellular_rssi", "cellular_network"):
         assert legacy in keys
+    assert "cellular_signal" not in keys
     for expected in (
+        "cellular_mode",
+        "cellular_band_lte",
+        "cellular_band_nr",
+        "cellular_rsrp_lte",
+        "cellular_rsrp_nr",
+        "cellular_rsrq_lte",
+        "cellular_sinr_lte",
+        "cellular_apn",
+    ):
+        assert expected in keys
+    for superseded in (
         "cellular_band",
         "cellular_rsrp",
         "cellular_rsrq",
         "cellular_sinr",
-        "cellular_apn",
+        "cellular_signal",
     ):
-        assert expected in keys
+        assert superseded not in keys
 
 
 async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
@@ -309,7 +321,7 @@ async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
 
     legacy_descriptions = [
         next(d for d in HUB_SENSORS if d.key == key)
-        for key in ("cellular_signal", "cellular_rssi", "cellular_network")
+        for key in ("cellular_rssi", "cellular_network")
     ]
 
     hub_48 = types.SimpleNamespace(
@@ -343,7 +355,7 @@ async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
 async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload() -> None:
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS
 
-    legacy_keys = {"cellular_signal", "cellular_rssi", "cellular_network"}
+    legacy_keys = {"cellular_rssi", "cellular_network"}
     descriptions = {d.key: d for d in HUB_SENSORS if d.key in legacy_keys}
 
     hub = types.SimpleNamespace(
@@ -372,7 +384,6 @@ async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload(
         }
     )
 
-    assert descriptions["cellular_signal"].value_fn(hub) == -71
     assert descriptions["cellular_rssi"].value_fn(hub) == -71
     assert descriptions["cellular_network"].value_fn(hub) == "Vodafone"
 
@@ -380,8 +391,8 @@ async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload(
 def test_cellular_rsrp_remains_enabled_on_firmware_4_9() -> None:
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS, _sensor_is_enabled
 
-    desc_rsrp = next(d for d in HUB_SENSORS if d.key == "cellular_rsrp")
-    desc_band = next(d for d in HUB_SENSORS if d.key == "cellular_band")
+    desc_rsrp = next(d for d in HUB_SENSORS if d.key == "cellular_rsrp_lte")
+    desc_band = next(d for d in HUB_SENSORS if d.key == "cellular_band_lte")
     desc_apn = next(d for d in HUB_SENSORS if d.key == "cellular_apn")
 
     hub_49_enabled = types.SimpleNamespace(
@@ -978,6 +989,45 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
 
     er_module.async_get = original_get
     er_module.async_entries_for_config_entry = original_entries
+
+
+def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
+    from custom_components.glinet_router.entities import sensor as sensor_module
+
+    hub = types.SimpleNamespace(
+        feature_enabled=lambda feature: True,
+        device_mac="00:11:22:33:44:55",
+        device_info={},
+        hass=object(),
+        last_update_success=True,
+        is_firmware_4_9_or_above=False,
+        wan_status_monitors=None,
+        kmwan_status={"interfaces": []},
+        cellular_status={
+            "modems": [
+                {
+                    "bus": "2-1",
+                    "cell_info": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+                    "cell_info_lte": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+                    "cell_info_nr": {},
+                }
+            ]
+        },
+    )
+    registered: set[str] = set()
+    added: list[str] = []
+
+    callback = sensor_module._make_register_cellular_rat_sensors_callback(
+        hub, lambda entities: added.extend(e.unique_id for e in entities), registered
+    )
+    callback()
+
+    assert any(uid.endswith("/cellular_band_lte") for uid in added)
+    assert not any(uid.endswith("/cellular_band_nr") for uid in added)
+
+    added.clear()
+    callback()
+    assert added == []
 
 
 def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:

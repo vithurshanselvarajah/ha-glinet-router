@@ -57,10 +57,13 @@ async def async_setup_entry(
         for description in SYSTEM_SENSORS
         if description.value_fn(hub.router_status) is not None
     ]
+    registered: set[str] = {
+        description.key for description in HUB_SENSORS if _sensor_is_enabled(hub, description)
+    }
     entities.extend(
         HubStatusSensor(hub=hub, entity_description=description)
         for description in HUB_SENSORS
-        if _sensor_is_enabled(hub, description)
+        if description.key in registered
     )
     wan_status_monitors = hub.wan_status_monitors
     if wan_status_monitors is None:
@@ -132,6 +135,9 @@ async def async_setup_entry(
     register_cellular_limit_sensors = _make_register_cellular_limit_sensors_callback(
         hub, async_add_entities
     )
+    register_cellular_rat_sensors = _make_register_cellular_rat_sensors_callback(
+        hub, async_add_entities, registered
+    )
 
     register_client_sensors()
     entry.async_on_unload(
@@ -148,6 +154,38 @@ async def async_setup_entry(
             register_cellular_limit_sensors,
         )
     )
+    entry.async_on_unload(
+        async_dispatcher_connect(
+            hub.hass,
+            hub.event_cellular_status_updated,
+            register_cellular_rat_sensors,
+        )
+    )
+
+
+def _make_register_cellular_rat_sensors_callback(
+    hub: GLinetHub,
+    async_add_entities: AddEntitiesCallback,
+    registered: set[str],
+) -> Any:
+    """Add per-RAT cellular sensors that became applicable after startup."""
+
+    @callback
+    def _register() -> None:
+        if not hub.feature_enabled(FEATURE_CELLULAR):
+            return
+        new_entities: list[SensorEntity] = []
+        for description in HUB_SENSORS:
+            if description.key in registered:
+                continue
+            if not _sensor_is_enabled(hub, description):
+                continue
+            registered.add(description.key)
+            new_entities.append(HubStatusSensor(hub=hub, entity_description=description))
+        if new_entities:
+            async_add_entities(new_entities)
+
+    return _register
 
 
 def _make_register_cellular_limit_sensors_callback(

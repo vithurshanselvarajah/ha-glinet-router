@@ -15,6 +15,9 @@ from homeassistant.util.dt import utcnow
 
 from ..api.models import RouterStatus
 from ..const import (
+    CELLULAR_RAT_LTE,
+    CELLULAR_RAT_NR,
+    CELLULAR_RAT_SENSOR_KEYS,
     FEATURE_CELLULAR,
     FEATURE_FIREWALL,
     FEATURE_MCU_BATTERY,
@@ -54,15 +57,73 @@ def _get_cellular_ip(hub: GLinetHub, version: str) -> str | None:
     return None
 
 
+def _modem_cell_info(modem: Any) -> dict[str, Any]:
+    cell = modem.get("cell_info") if isinstance(modem, dict) else None
+    return cell if isinstance(cell, dict) else {}
+
+
 def _get_cellular_cell_value(hub: GLinetHub, field: str) -> str | None:
     for modem in hub.cellular_status.get("modems", []):
-        if not isinstance(modem, dict):
-            continue
-        cell = modem.get("cell_info")
-        value = cell.get(field) if isinstance(cell, dict) else None
+        cell = _modem_cell_info(modem)
+        value = cell.get(field)
         if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
             return str(value)
     return None
+
+
+def _cellular_rat_cell(hub: GLinetHub, rat: str) -> dict[str, Any]:
+    """Return the serving cell for one radio access technology."""
+    key = "cell_info_lte" if rat == CELLULAR_RAT_LTE else "cell_info_nr"
+    for modem in hub.cellular_status.get("modems", []):
+        if not isinstance(modem, dict):
+            continue
+        stored = modem.get(key)
+        if isinstance(stored, dict) and stored:
+            return stored
+        cell = _modem_cell_info(modem)
+        if not cell or not _cell_rat_matches(cell, rat):
+            continue
+        return cell
+    return {}
+
+
+def _cell_rat_matches(cell: dict[str, Any], rat: str) -> bool:
+    if not cell:
+        return False
+    mode = str(cell.get("mode") or "").upper()
+    if not mode:
+        return True
+    return ("NR" in mode) == (rat == CELLULAR_RAT_NR)
+
+
+def _cellular_rat_value(hub: GLinetHub, rat: str, field: str) -> str | None:
+    value = _cellular_rat_cell(hub, rat).get(field)
+    if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
+        return str(value)
+    return None
+
+
+def _cellular_rat_int(hub: GLinetHub, rat: str, field: str) -> int | None:
+    return get_first_int(_cellular_rat_cell(hub, rat), (field,))
+
+
+def _is_nr_standalone(mode: str) -> bool:
+    upper = mode.upper()
+    return "SA" in upper and "NSA" not in upper
+
+
+def _cellular_mode(hub: GLinetHub) -> str | None:
+    """Summarise the serving mode: the 4G air interface, 5G NSA or 5G SA."""
+    lte = _cellular_rat_cell(hub, CELLULAR_RAT_LTE)
+    nr = _cellular_rat_cell(hub, CELLULAR_RAT_NR)
+    if nr:
+        nr_mode = str(nr.get("mode") or "").strip() or "NR5G"
+        if lte:
+            return nr_mode if _is_nr_standalone(nr_mode) else "5G NSA"
+        return "5G SA" if _is_nr_standalone(nr_mode) else nr_mode
+    if lte:
+        return str(lte.get("mode") or "").strip() or None
+    return get_first_value(hub.cellular_status, ("network_type", "service_type"))
 
 
 def _get_traffic_sim(hub: GLinetHub, slot: int) -> dict[str, Any] | None:
@@ -411,20 +472,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         ),
     ),
     HubSensorEntityDescription(
-        key="cellular_signal",
-        name="Cellular signal",
-        has_entity_name=True,
-        icon="mdi:signal-cellular-2",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        native_unit_of_measurement="dBm",
-        state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda hub: get_first_int(
-            hub.cellular_status,
-            ("signal", "signal_strength", "rssi", "rsrp", "csq"),
-            nested=("modem", "cellular", "sim", "signal"),
-        ),
-    ),
-    HubSensorEntityDescription(
         key="cellular_rssi",
         name="Cellular RSSI",
         has_entity_name=True,
@@ -451,64 +498,104 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         ),
     ),
     HubSensorEntityDescription(
-        key="cellular_rsrp",
-        name="Cellular RSRP",
+        key="cellular_mode",
+        name="Cellular mode",
+        has_entity_name=True,
+        icon="mdi:cellphone-marker",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_cellular_mode,
+    ),
+    HubSensorEntityDescription(
+        key="cellular_band_lte",
+        name="Cellular band 4G",
+        has_entity_name=True,
+        icon="mdi:cellphone-wireless",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_LTE, "band"),
+    ),
+    HubSensorEntityDescription(
+        key="cellular_cell_id_lte",
+        name="Serving cell ID 4G",
+        has_entity_name=True,
+        icon="mdi:radio-tower",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_LTE, "id"),
+    ),
+    HubSensorEntityDescription(
+        key="cellular_rsrp_lte",
+        name="Cellular RSRP 4G",
         has_entity_name=True,
         icon="mdi:signal-variant",
         entity_category=EntityCategory.DIAGNOSTIC,
         native_unit_of_measurement="dBm",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda hub: get_first_int(
-            hub.cellular_status,
-            ("rsrp",),
-            nested=("modem", "cellular", "sim", "signal"),
-        ),
+        value_fn=lambda hub: _cellular_rat_int(hub, CELLULAR_RAT_LTE, "rsrp"),
     ),
     HubSensorEntityDescription(
-        key="cellular_rsrq",
-        name="Cellular RSRQ",
+        key="cellular_rsrq_lte",
+        name="Cellular RSRQ 4G",
         has_entity_name=True,
         icon="mdi:signal-distance-variant",
         entity_category=EntityCategory.DIAGNOSTIC,
         native_unit_of_measurement="dB",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda hub: get_first_int(
-            hub.cellular_status,
-            ("rsrq",),
-            nested=("modem", "cellular", "sim", "signal"),
-        ),
+        value_fn=lambda hub: _cellular_rat_int(hub, CELLULAR_RAT_LTE, "rsrq"),
     ),
     HubSensorEntityDescription(
-        key="cellular_sinr",
-        name="Cellular SINR",
+        key="cellular_sinr_lte",
+        name="Cellular SINR 4G",
         has_entity_name=True,
         icon="mdi:signal-3g",
         entity_category=EntityCategory.DIAGNOSTIC,
         native_unit_of_measurement="dB",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda hub: get_first_int(
-            hub.cellular_status,
-            ("sinr",),
-            nested=("modem", "cellular", "sim", "signal"),
-        ),
+        value_fn=lambda hub: _cellular_rat_int(hub, CELLULAR_RAT_LTE, "sinr"),
     ),
     HubSensorEntityDescription(
-        key="cellular_band",
-        name="Cellular band",
+        key="cellular_band_nr",
+        name="Cellular band 5G",
         has_entity_name=True,
         icon="mdi:cellphone-wireless",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda hub: (
-            _get_cellular_cell_value(hub, "band") or get_first_value(hub.cellular_status, ("band",))
-        ),
+        value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_NR, "band"),
     ),
     HubSensorEntityDescription(
-        key="cellular_cell_id",
-        name="Serving cell ID",
+        key="cellular_cell_id_nr",
+        name="Serving cell ID 5G",
         has_entity_name=True,
         icon="mdi:radio-tower",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda hub: _get_cellular_cell_value(hub, "id"),
+        value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_NR, "id"),
+    ),
+    HubSensorEntityDescription(
+        key="cellular_rsrp_nr",
+        name="Cellular RSRP 5G",
+        has_entity_name=True,
+        icon="mdi:signal-variant",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        native_unit_of_measurement="dBm",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda hub: _cellular_rat_int(hub, CELLULAR_RAT_NR, "rsrp"),
+    ),
+    HubSensorEntityDescription(
+        key="cellular_rsrq_nr",
+        name="Cellular RSRQ 5G",
+        has_entity_name=True,
+        icon="mdi:signal-distance-variant",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        native_unit_of_measurement="dB",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda hub: _cellular_rat_int(hub, CELLULAR_RAT_NR, "rsrq"),
+    ),
+    HubSensorEntityDescription(
+        key="cellular_sinr_nr",
+        name="Cellular SINR 5G",
+        has_entity_name=True,
+        icon="mdi:signal-3g",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        native_unit_of_measurement="dB",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda hub: _cellular_rat_int(hub, CELLULAR_RAT_NR, "sinr"),
     ),
     HubSensorEntityDescription(
         key="sms_messages",
@@ -662,14 +749,19 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
 
 
 FEATURE_SENSOR_MAP: dict[str, str] = {
-    "cellular_signal": FEATURE_CELLULAR,
     "cellular_rssi": FEATURE_CELLULAR,
     "cellular_network": FEATURE_CELLULAR,
-    "cellular_rsrp": FEATURE_CELLULAR,
-    "cellular_rsrq": FEATURE_CELLULAR,
-    "cellular_sinr": FEATURE_CELLULAR,
-    "cellular_band": FEATURE_CELLULAR,
-    "cellular_cell_id": FEATURE_CELLULAR,
+    "cellular_mode": FEATURE_CELLULAR,
+    "cellular_band_lte": FEATURE_CELLULAR,
+    "cellular_cell_id_lte": FEATURE_CELLULAR,
+    "cellular_rsrp_lte": FEATURE_CELLULAR,
+    "cellular_rsrq_lte": FEATURE_CELLULAR,
+    "cellular_sinr_lte": FEATURE_CELLULAR,
+    "cellular_band_nr": FEATURE_CELLULAR,
+    "cellular_cell_id_nr": FEATURE_CELLULAR,
+    "cellular_rsrp_nr": FEATURE_CELLULAR,
+    "cellular_rsrq_nr": FEATURE_CELLULAR,
+    "cellular_sinr_nr": FEATURE_CELLULAR,
     "cellular_apn": FEATURE_CELLULAR,
     "sms_messages": FEATURE_SMS,
     "repeater_state": FEATURE_REPEATER,
@@ -896,6 +988,15 @@ def _battery_charging_status(hub: GLinetHub) -> str | None:
     return None
 
 
+def _serving_rat_present(hub: GLinetHub, rat: str) -> bool:
+    """True when the router reports a serving cell for this RAT."""
+    status = getattr(hub, "cellular_status", None)
+    modems = status.get("modems", []) if isinstance(status, dict) else []
+    if not any(_modem_cell_info(modem) for modem in modems):
+        return True
+    return bool(_cellular_rat_cell(hub, rat))
+
+
 def _sensor_is_enabled(hub: GLinetHub, description: HubSensorEntityDescription) -> bool:
     if description.key in {"cellular_ipv4", "cellular_ipv6"}:
         monitors = hub.wan_status_monitors
@@ -903,6 +1004,10 @@ def _sensor_is_enabled(hub: GLinetHub, description: HubSensorEntityDescription) 
         if monitors is None:
             return any(iface.get("interface") == "modem_0001" for iface in _wan_interfaces(hub))
         return f"modem_0001:{protocol}" in monitors
+
+    rat = CELLULAR_RAT_SENSOR_KEYS.get(description.key)
+    if rat is not None:
+        return hub.feature_enabled(FEATURE_CELLULAR) and _serving_rat_present(hub, rat)
 
     if description.key in LEGACY_CELLULAR_SENSOR_KEYS:
         # The legacy overall-signal sensors were dropped in v1.6.1 because

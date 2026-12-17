@@ -412,6 +412,7 @@ async def test_modem_status_uses_49_slot_endpoints_for_new_firmware() -> None:
                 },
                 "network": {"ipv4": {"ip": "10.0.0.2"}, "ipv6": {}},
                 "cell_info": {"mode": "NR5G-SA TDD", "band": 78},
+                "cellular_rat": "nr",
                 "traffic_total": "1024",
                 "protocol": None,
                 "network_interface": "modem_cpu",
