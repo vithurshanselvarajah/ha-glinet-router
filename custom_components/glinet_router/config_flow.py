@@ -426,10 +426,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
             else:
-                return self.async_create_entry(
-                    title="",
-                    data=info["options"],
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    data={**self.config_entry.data, **info["data"]},
                 )
+                return self.async_create_entry(title="", data=info["options"])
 
         defaults = {**self.config_entry.data, **self.config_entry.options}
         wan_interfaces = None

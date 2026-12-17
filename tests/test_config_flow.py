@@ -673,3 +673,32 @@ async def test_dhcp_flow_aborts_when_unique_id_registered_as_ignored(hass) -> No
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+async def test_options_flow_persists_changed_connection_data(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    new_host = "http://10.0.0.2"
+
+    updated = {
+        "title": "",
+        "mac": "00:11:22:33:44:55",
+        "data": {**CONNECTION_DATA, "host": new_host},
+        "options": ENTRY_DATA,
+    }
+    with _patch_flow(updated):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**USER_INPUT, "host": new_host}
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.data["host"] == new_host
