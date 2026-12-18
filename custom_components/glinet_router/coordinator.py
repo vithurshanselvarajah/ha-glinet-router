@@ -149,6 +149,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._factory_mac = "UNKNOWN"
         self._model = "UNKNOWN"
         self._sw_version = "UNKNOWN"
+        self._serial_number = "UNKNOWN"
 
         self._devices: dict[str, ClientDeviceInfo] = {}
         self._all_connected_clients: dict[str, dict[str, Any]] = {}
@@ -496,6 +497,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._model = str(router_info.model or "UNKNOWN")
         self._sw_version = str(router_info.firmware_version or "UNKNOWN")
         self._factory_mac = str(router_info.mac or "UNKNOWN")
+        self._serial_number = str(router_info.sn or "UNKNOWN")
         self._late_init_complete = True
 
     async def refresh_session_token(self) -> None:
@@ -2150,6 +2152,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             },
             name=self.hub_name,
             model=self.router_model or "GL.iNet Router",
+            model_id=self._model if self._model != "UNKNOWN" else None,
+            serial_number=self._serial_number if self._serial_number != "UNKNOWN" else None,
             manufacturer="GL.iNet",
             configuration_url=self._host,
             sw_version=self._sw_version,

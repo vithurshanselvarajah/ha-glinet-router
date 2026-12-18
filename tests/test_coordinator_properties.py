@@ -21,6 +21,7 @@ def _hub(**overrides) -> GLinetHub:
     hub._factory_mac = "00:11:22:33:44:55"
     hub._model = "mr200"
     hub._sw_version = "4.8.0"
+    hub._serial_number = "SN12345"
     hub._api = None
     hub._upgrade_info = {"a": 1}
     hub._upgrade_config = {"b": 2}

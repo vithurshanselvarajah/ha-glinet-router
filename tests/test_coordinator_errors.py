@@ -184,7 +184,9 @@ async def test_load_router_info_stores_router_details() -> None:
     hub._host = "router"
     hub._settings = {"password": "x"}
     hub._invoke_api = AsyncMock(
-        return_value=SimpleNamespace(model="mr200", firmware_version="4.8.0", mac="AA:BB")
+        return_value=SimpleNamespace(
+            model="mr200", firmware_version="4.8.0", mac="AA:BB", sn="SN12345"
+        )
     )
     hub._create_api_client = lambda: SimpleNamespace(
         authenticate=AsyncMock(), system=SimpleNamespace(get_info=AsyncMock())
@@ -195,6 +197,7 @@ async def test_load_router_info_stores_router_details() -> None:
     assert hub._model == "mr200"
     assert hub._sw_version == "4.8.0"
     assert hub._factory_mac == "AA:BB"
+    assert hub._serial_number == "SN12345"
     assert hub._late_init_complete is True
 
 
