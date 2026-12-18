@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, override
 
-import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.components.device_tracker import CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PASSWORD, CONF_USERNAME
@@ -141,29 +141,29 @@ def _config_schema(
     defaults: dict[str, Any] | None = None,
     wan_interfaces: list[str] | None = None,
     discovered_devices: dict[str, str] | None = None,
-) -> vol.Schema:
+) -> probatio.Schema:
     defaults = defaults or {}
     wan_interfaces = wan_interfaces or DEFAULT_WAN_INTERFACES
     selected_interfaces = _wan_interfaces_from_monitors(defaults.get(CONF_WAN_STATUS_MONITORS, []))
     wan_interfaces = [*dict.fromkeys([*wan_interfaces, *selected_interfaces])]
 
     schema_dict = {
-        vol.Required(CONF_HOST, default=DEFAULT_URL): selector.TextSelector(
+        probatio.Required(CONF_HOST, default=DEFAULT_URL): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
         ),
-        vol.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD): selector.TextSelector(
+        probatio.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
         ),
-        vol.Required(CONF_VERIFY_SSL, default=False): bool,
-        vol.Optional(
+        probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+        probatio.Optional(
             CONF_PARALLEL_REQUESTS,
             default=defaults.get(CONF_PARALLEL_REQUESTS, DEFAULT_PARALLEL_REQUESTS),
         ): selector.BooleanSelector(),
-        vol.Optional(
+        probatio.Optional(
             CONF_CONSIDER_HOME,
             default=DEFAULT_CONSIDER_HOME.total_seconds(),
-        ): vol.All(vol.Coerce(int), vol.Clamp(min=0, max=900)),
-        vol.Optional(
+        ): probatio.All(probatio.Coerce(int), probatio.Clamp(min=0, max=900)),
+        probatio.Optional(
             CONF_ENABLED_FEATURES,
             default=DEFAULT_ENABLED_FEATURES,
         ): selector.SelectSelector(
@@ -172,7 +172,7 @@ def _config_schema(
                 multiple=True,
             )
         ),
-        vol.Optional(
+        probatio.Optional(
             CONF_WAN_STATUS_MONITORS,
             default=defaults.get(
                 CONF_WAN_STATUS_MONITORS,
@@ -184,12 +184,12 @@ def _config_schema(
                 multiple=True,
             )
         ),
-        vol.Optional(CONF_ADD_ALL_DEVICES, default=False): bool,
-        vol.Optional(
+        probatio.Optional(CONF_ADD_ALL_DEVICES, default=False): bool,
+        probatio.Optional(
             CONF_CLEANUP_DEVICES,
             default=0,
-        ): vol.All(vol.Coerce(int), vol.Clamp(min=0, max=10080)),
-        vol.Optional(
+        ): probatio.All(probatio.Coerce(int), probatio.Clamp(min=0, max=10080)),
+        probatio.Optional(
             CONF_UNKNOWN_DEVICES_FILTER_MODE,
             default=defaults.get(
                 CONF_UNKNOWN_DEVICES_FILTER_MODE,
@@ -208,7 +208,7 @@ def _config_schema(
 
     if discovered_devices:
         schema_dict[
-            vol.Optional(
+            probatio.Optional(
                 CONF_UNKNOWN_DEVICES_FILTER_SELECT,
                 default=defaults.get(CONF_UNKNOWN_DEVICES_FILTER_SELECT, []),
             )
@@ -221,7 +221,7 @@ def _config_schema(
         )
 
     schema_dict[
-        vol.Optional(
+        probatio.Optional(
             CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
             default="",
         )
@@ -232,7 +232,7 @@ def _config_schema(
         )
     )
 
-    return vol.Schema(schema_dict)
+    return probatio.Schema(schema_dict)
 
 
 STEP_USER_DATA_SCHEMA = _config_schema()
@@ -446,9 +446,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(CONF_PASSWORD): selector.TextSelector(
+                    probatio.Required(CONF_PASSWORD): selector.TextSelector(
                         selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                     )
                 }
@@ -493,15 +493,15 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
+                probatio.Schema(
                     {
-                        vol.Required(CONF_HOST): selector.TextSelector(
+                        probatio.Required(CONF_HOST): selector.TextSelector(
                             selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
                         ),
-                        vol.Required(CONF_PASSWORD): selector.TextSelector(
+                        probatio.Required(CONF_PASSWORD): selector.TextSelector(
                             selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                         ),
-                        vol.Required(CONF_VERIFY_SSL, default=False): bool,
+                        probatio.Required(CONF_VERIFY_SSL, default=False): bool,
                     }
                 ),
                 current,

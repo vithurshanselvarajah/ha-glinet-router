@@ -551,3 +551,34 @@ def test_brand_images_have_the_required_dimensions() -> None:
             assert (brand / name).read_bytes() != (brand / light).read_bytes(), (
                 f"{name} duplicates {light}"
             )
+
+
+def test_schemas_use_probatio_not_voluptuous() -> None:
+    """Probatio is Home Assistant's validation engine.
+
+    Home Assistant aliases voluptuous to probatio at import time, so the old
+    name still works. Using probatio directly keeps the type hints honest and
+    avoids depending on that compatibility shim.
+    """
+    offenders: list[str] = []
+    for path in INTEGRATION.rglob("*.py"):
+        source = path.read_text()
+        for lineno, line in enumerate(source.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith(("import voluptuous", "from voluptuous")):
+                offenders.append(f"{path.name}:{lineno} {stripped}")
+            elif "voluptuous as vol" in stripped:
+                offenders.append(f"{path.name}:{lineno} {stripped}")
+    assert offenders == []
+
+
+def test_flow_and_service_schemas_are_probatio_schemas() -> None:
+    import probatio
+
+    from custom_components.glinet_router.config_flow import (
+        STEP_USER_DATA_SCHEMA,
+        _config_schema,
+    )
+
+    assert isinstance(STEP_USER_DATA_SCHEMA, probatio.Schema)
+    assert isinstance(_config_schema(), probatio.Schema)

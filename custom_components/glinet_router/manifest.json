@@ -24,5 +24,5 @@
   "requirements": [
     "passlib==1.9.6"
   ],
-  "version": "1.6.8"
+  "version": "1.7.0"
 }
