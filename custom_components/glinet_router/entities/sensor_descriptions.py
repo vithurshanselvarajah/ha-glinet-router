@@ -376,7 +376,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         translation_key="connected_clients",
         key="connected_clients",
         has_entity_name=True,
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=attrgetter("online_client_count"),
     ),
     HubSensorEntityDescription(
@@ -432,7 +432,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="firewall_rules",
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda hub: len(hub._firewall_rules),
     ),
     HubSensorEntityDescription(
@@ -440,7 +440,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="port_forwards",
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda hub: len(hub._port_forwards),
     ),
     HubSensorEntityDescription(
@@ -599,7 +599,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         translation_key="sms_messages",
         key="sms_messages",
         has_entity_name=True,
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda hub: sum(1 for m in hub.sms_messages.values() if m.status == 0),
         extra_attributes_fn=lambda hub: {
             "unread_count": sum(1 for m in hub.sms_messages.values() if m.status == 0),
@@ -719,14 +719,14 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         translation_key="wg_server_users",
         key="wg_server_users",
         has_entity_name=True,
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=attrgetter("wg_server_connected_users"),
     ),
     HubSensorEntityDescription(
         translation_key="ovpn_server_users",
         key="ovpn_server_users",
         has_entity_name=True,
-        state_class=SensorStateClass.TOTAL,
+        state_class=SensorStateClass.MEASUREMENT,
         value_fn=attrgetter("ovpn_server_connected_users"),
     ),
 )

@@ -26,7 +26,7 @@ The integration exposes system status sensors that are always available regardle
 | Entity | Source | Notes |
 | --- | --- | --- |
 | **WAN status (per interface)** | `edgerouter/get_status` | One sensor per detected WAN interface (e.g., Ethernet 1, Ethernet 2, Repeater, Cellular, Tethering). Reports `Up`, `Down`, or `Unknown`. Specific interfaces and protocols (IPv4/IPv6) can be configured via the **WAN Status Monitors** option in the options flow. |
-| **Connected clients** | `clients/get_online` | Count of currently online tracked clients. Unitless, as Home Assistant has no unit for a count; the `total` state class is what makes it eligible for long-term statistics. |
+| **Connected clients** | `clients/get_online` | Count of currently online tracked clients. Unitless: Home Assistant has no unit for a count, and giving it one would break its long-term statistics. |
 
 ## Client Bandwidth
 

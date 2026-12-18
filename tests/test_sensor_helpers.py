@@ -1629,7 +1629,7 @@ def test_sensors_only_use_units_home_assistant_recognises() -> None:
 
 
 def test_count_sensors_are_statistic_worthy_without_a_bespoke_unit() -> None:
-    """Counts get a TOTAL state class, not an invented unit."""
+    """Counts stay unitless, which is what their statistics were built on."""
     from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
 
     counts = {
@@ -1642,5 +1642,7 @@ def test_count_sensors_are_statistic_worthy_without_a_bespoke_unit() -> None:
     }
     for description in HUB_SENSORS:
         if description.key in counts:
-            assert description.state_class == "total", description.key
+            # Counts stay unitless. Home Assistant keys statistics on the unit,
+            # so introducing one where there was none suppresses the history.
             assert description.native_unit_of_measurement is None, description.key
+            assert description.state_class == "measurement", description.key
