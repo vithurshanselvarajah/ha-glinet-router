@@ -4,10 +4,22 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
-from homeassistant.const import CONF_HOST
+from homeassistant.components.device_tracker import CONF_CONSIDER_HOME
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import issue_registry as ir
 
-from .const import CONF_VERIFY_SSL, DOMAIN
+from .const import (
+    CONF_ADD_ALL_DEVICES,
+    CONF_CLEANUP_DEVICES,
+    CONF_ENABLED_FEATURES,
+    CONF_PARALLEL_REQUESTS,
+    CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
+    CONF_UNKNOWN_DEVICES_FILTER_MODE,
+    CONF_UNKNOWN_DEVICES_FILTER_SELECT,
+    CONF_VERIFY_SSL,
+    CONF_WAN_STATUS_MONITORS,
+    DOMAIN,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -27,6 +39,56 @@ PLATFORMS = [
     "switch",
     "update",
 ]
+
+
+CONNECTION_KEYS = frozenset({CONF_HOST, CONF_USERNAME, CONF_PASSWORD, CONF_VERIFY_SSL})
+SETTING_KEYS = frozenset(
+    {
+        CONF_CONSIDER_HOME,
+        CONF_ENABLED_FEATURES,
+        CONF_ADD_ALL_DEVICES,
+        CONF_CLEANUP_DEVICES,
+        CONF_WAN_STATUS_MONITORS,
+        CONF_UNKNOWN_DEVICES_FILTER_MODE,
+        CONF_UNKNOWN_DEVICES_FILTER_SELECT,
+        CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
+        CONF_PARALLEL_REQUESTS,
+    }
+)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: GLinetConfigEntry) -> bool:
+    """Move a pre-1.7.0 entry to the separated data/options layout.
+
+    Older entries copied every key into both ``data`` and ``options`` and kept a
+    ``scan_interval`` that no longer has a UI. Connection details belong in
+    ``data`` (they are needed to connect) and settings in ``options``.
+    """
+    if entry.version > 2:
+        _LOGGER.error(
+            "Config entry version %s is newer than this integration supports", entry.version
+        )
+        return False
+    if entry.version == 2:
+        return True
+
+    merged = {**entry.data, **entry.options}
+    connection = {key: merged[key] for key in CONNECTION_KEYS if key in merged}
+    settings = {key: merged[key] for key in SETTING_KEYS if key in merged}
+
+    hass.config_entries.async_update_entry(
+        entry,
+        data=connection,
+        options=settings,
+        version=2,
+    )
+    _LOGGER.info(
+        "Migrated GL.iNet entry %s: %d connection keys, %d settings, scan_interval dropped",
+        entry.entry_id,
+        len(connection),
+        len(settings),
+    )
+    return True
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:

@@ -48,7 +48,7 @@ def values(hub):
             "cellular_mode",
             "cellular_band_lte",
             "cellular_band_nr",
-            "cellular_cell_id_lte",
+            "cellular_cell_id",
             "cellular_rsrp_lte",
             "cellular_rsrp_nr",
         )
@@ -83,7 +83,7 @@ async def test_nsa_capture_splits_lte_and_nr_metrics():
         "cellular_mode": "5G NSA",
         "cellular_band_lte": "3",
         "cellular_band_nr": "78",
-        "cellular_cell_id_lte": "81202",
+        "cellular_cell_id": "81202",
         "cellular_rsrp_lte": -87,
         "cellular_rsrp_nr": -90,
     }
@@ -153,10 +153,10 @@ async def test_missing_or_malformed_serving_cell(response):
 async def test_cell_id_is_refreshed_even_while_band_stays_the_same():
     hub = make_hub(cells=[LTE_CELL])
     await hub.fetch_cellular_status()
-    assert values(hub)["cellular_cell_id_lte"] == "81202"
+    assert values(hub)["cellular_cell_id"] == "81202"
     hub.router_api.modem.get_serving_cells.return_value = [{**LTE_CELL, "id": "ABCDE0"}]
     await hub.fetch_cellular_status()
-    assert values(hub)["cellular_cell_id_lte"] == "ABCDE0"
+    assert values(hub)["cellular_cell_id"] == "ABCDE0"
     hub.router_api.modem.get_info.assert_awaited_once()
     hub.router_api.modem.get_serving_cells.assert_awaited_with("2-1")
 
@@ -229,7 +229,7 @@ async def test_missing_serving_id_does_not_use_neighbour_id():
     hub.router_api.modem.get_serving_cells = modem.get_serving_cells
     await hub.fetch_cellular_status()
     assert values(hub)["cellular_band_lte"] == "3"
-    assert values(hub)["cellular_cell_id_lte"] is None
+    assert values(hub)["cellular_cell_id"] is None
 
 
 @pytest.mark.parametrize("malformed", [None, "1-1", 7, []])
@@ -243,7 +243,7 @@ def test_cellular_sensors_ignore_malformed_modem_entries(malformed):
         }
     )
     assert SENSORS["cellular_band_lte"].value_fn(hub) == "3"
-    assert SENSORS["cellular_cell_id_lte"].value_fn(hub) == "81202"
+    assert SENSORS["cellular_cell_id"].value_fn(hub) == "81202"
 
 
 def test_mode_sensor_is_gated_by_cellular_feature_and_has_no_statistics_class():

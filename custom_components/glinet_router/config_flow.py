@@ -348,7 +348,7 @@ async def process_user_input(
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         self._discovered_data: dict[str, Any] | None = None
@@ -537,7 +537,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     self.config_entry,
                     data={**self.config_entry.data, **info["data"]},
                 )
-                return self.async_create_entry(title="", data=info["options"])
+                # Options hold settings only: connection keys live in data.
+                settings = {
+                    key: value for key, value in info["options"].items() if key not in info["data"]
+                }
+                return self.async_create_entry(title="", data=settings)
 
         defaults = {**self.config_entry.data, **self.config_entry.options}
         wan_interfaces = None

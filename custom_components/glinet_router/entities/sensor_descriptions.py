@@ -103,6 +103,20 @@ def _cellular_rat_value(hub: GLinetHub, rat: str, field: str) -> str | None:
     return None
 
 
+def _serving_cell_id(hub: GLinetHub) -> str | None:
+    """Return the serving cell identity.
+
+    A modem only ever reports one serving cell ID, so splitting it per radio
+    produced a 4G sensor that was always populated and a 5G sensor that was
+    never populated. Prefer NR when it is the serving radio, else LTE.
+    """
+    for rat in (CELLULAR_RAT_NR, CELLULAR_RAT_LTE):
+        value = _cellular_rat_value(hub, rat, "id")
+        if value is not None:
+            return value
+    return None
+
+
 def _cellular_rat_int(hub: GLinetHub, rat: str, field: str) -> int | None:
     return get_first_int(_cellular_rat_cell(hub, rat), (field,))
 
@@ -362,7 +376,8 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         translation_key="connected_clients",
         key="connected_clients",
         has_entity_name=True,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement="clients",
         value_fn=attrgetter("online_client_count"),
     ),
     HubSensorEntityDescription(
@@ -372,7 +387,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_RATE,
         native_unit_of_measurement="B/s",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=attrgetter("current_traffic_download"),
+        value_fn=lambda hub: _round_bytes(hub.current_traffic_download),
     ),
     HubSensorEntityDescription(
         translation_key="wan_upload_rate",
@@ -381,7 +396,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_RATE,
         native_unit_of_measurement="B/s",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=attrgetter("current_traffic_upload"),
+        value_fn=lambda hub: _round_bytes(hub.current_traffic_upload),
     ),
     HubSensorEntityDescription(
         translation_key="wan_download_total",
@@ -418,7 +433,8 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="firewall_rules",
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement="rules",
         value_fn=lambda hub: len(hub._firewall_rules),
     ),
     HubSensorEntityDescription(
@@ -426,7 +442,8 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="port_forwards",
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement="forwards",
         value_fn=lambda hub: len(hub._port_forwards),
     ),
     HubSensorEntityDescription(
@@ -514,11 +531,11 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_LTE, "band"),
     ),
     HubSensorEntityDescription(
-        translation_key="cellular_cell_id_lte",
-        key="cellular_cell_id_lte",
+        translation_key="cellular_cell_id",
+        key="cellular_cell_id",
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_LTE, "id"),
+        value_fn=_serving_cell_id,
     ),
     HubSensorEntityDescription(
         translation_key="cellular_rsrp_lte",
@@ -555,13 +572,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_NR, "band"),
     ),
     HubSensorEntityDescription(
-        translation_key="cellular_cell_id_nr",
-        key="cellular_cell_id_nr",
-        has_entity_name=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda hub: _cellular_rat_value(hub, CELLULAR_RAT_NR, "id"),
-    ),
-    HubSensorEntityDescription(
         translation_key="cellular_rsrp_nr",
         key="cellular_rsrp_nr",
         has_entity_name=True,
@@ -592,7 +602,8 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         translation_key="sms_messages",
         key="sms_messages",
         has_entity_name=True,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement="messages",
         value_fn=lambda hub: sum(1 for m in hub.sms_messages.values() if m.status == 0),
         extra_attributes_fn=lambda hub: {
             "unread_count": sum(1 for m in hub.sms_messages.values() if m.status == 0),
@@ -712,14 +723,16 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         translation_key="wg_server_users",
         key="wg_server_users",
         has_entity_name=True,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement="clients",
         value_fn=attrgetter("wg_server_connected_users"),
     ),
     HubSensorEntityDescription(
         translation_key="ovpn_server_users",
         key="ovpn_server_users",
         has_entity_name=True,
-        state_class=SensorStateClass.MEASUREMENT,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement="clients",
         value_fn=attrgetter("ovpn_server_connected_users"),
     ),
 )
@@ -768,6 +781,7 @@ CLIENT_BANDWIDTH_SENSORS: tuple[ClientSensorEntityDescription, ...] = (
     ClientSensorEntityDescription(
         translation_key="rx_rate",
         key="rx_rate",
+        entity_registry_enabled_default=False,
         device_class=SensorDeviceClass.DATA_RATE,
         native_unit_of_measurement="B/s",
         state_class=SensorStateClass.MEASUREMENT,
@@ -776,6 +790,7 @@ CLIENT_BANDWIDTH_SENSORS: tuple[ClientSensorEntityDescription, ...] = (
     ClientSensorEntityDescription(
         translation_key="tx_rate",
         key="tx_rate",
+        entity_registry_enabled_default=False,
         device_class=SensorDeviceClass.DATA_RATE,
         native_unit_of_measurement="B/s",
         state_class=SensorStateClass.MEASUREMENT,
@@ -787,7 +802,7 @@ CLIENT_BANDWIDTH_SENSORS: tuple[ClientSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         state_class=SensorStateClass.TOTAL_INCREASING,
-        value_fn=lambda device: device.total_rx,
+        value_fn=lambda device: _round_bytes(device.total_rx),
     ),
     ClientSensorEntityDescription(
         translation_key="total_tx",
@@ -795,7 +810,7 @@ CLIENT_BANDWIDTH_SENSORS: tuple[ClientSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         state_class=SensorStateClass.TOTAL_INCREASING,
-        value_fn=lambda device: device.total_tx,
+        value_fn=lambda device: _round_bytes(device.total_tx),
     ),
 )
 
@@ -930,12 +945,24 @@ def _wan_monitor_parts(monitor: str) -> tuple[str, str] | None:
     return interface, protocol
 
 
+def _round_bytes(value: Any) -> int | None:
+    """Round a byte count to the nearest kilobyte.
+
+    The recorder stores a row per distinct state. These counters change on every
+    poll, so unrounded values produce ~73 rows per hour per sensor with no extra
+    information.
+    """
+    if not isinstance(value, (int, float)):
+        return None
+    return round(value / 1024) * 1024
+
+
 def _calc_usage_percent(total: Any, free: Any) -> float | None:
     if not isinstance(total, (int, float)) or total <= 0:
         return None
     if not isinstance(free, (int, float)) or free < 0:
         return None
-    value = 100 * (1 - free / total)
+    value = round(100 * (1 - free / total), 1)
     return value if 0 <= value <= 100 else None
 
 

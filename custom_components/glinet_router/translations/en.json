@@ -137,9 +137,6 @@
       "cellular_band_lte": {
         "name": "Cellular band 4G"
       },
-      "cellular_cell_id_lte": {
-        "name": "Serving cell ID 4G"
-      },
       "cellular_rsrp_lte": {
         "name": "Cellular RSRP 4G"
       },
@@ -151,9 +148,6 @@
       },
       "cellular_band_nr": {
         "name": "Cellular band 5G"
-      },
-      "cellular_cell_id_nr": {
-        "name": "Serving cell ID 5G"
       },
       "cellular_rsrp_nr": {
         "name": "Cellular RSRP 5G"
@@ -280,6 +274,9 @@
       },
       "data_limit": {
         "name": "{sim} Data limit"
+      },
+      "cellular_cell_id": {
+        "name": "Serving cell ID"
       }
     },
     "binary_sensor": {

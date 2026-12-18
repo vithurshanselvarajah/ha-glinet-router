@@ -253,10 +253,6 @@ CONNECTION_DATA = {
 }
 
 ENTRY_DATA = {
-    "username": DEFAULT_USERNAME,
-    "host": "http://router",
-    "password": "secret",
-    "verify_ssl": False,
     "consider_home": 180,
     "enabled_features": DEFAULT_ENABLED_FEATURES,
     "wan_status_monitors": ["wan:ipv4"],
@@ -846,7 +842,7 @@ async def test_reauth_flow_keeps_verify_ssl_choice(hass) -> None:
     assert entry.data["password"] == "new"
 
 
-async def test_reconfigure_flow_updates_host(hass) -> None:
+async def test_reconfigure_flow_updates_host(hass, mock_setup_entry) -> None:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     entry = MockConfigEntry(
@@ -854,6 +850,7 @@ async def test_reconfigure_flow_updates_host(hass) -> None:
         unique_id="00:11:22:33:44:55",
         data=CONNECTION_DATA,
         options=ENTRY_DATA,
+        version=2,
     )
     entry.add_to_hass(hass)
 
@@ -876,7 +873,7 @@ async def test_reconfigure_flow_updates_host(hass) -> None:
     assert entry.data["host"] == "http://10.0.0.9"
 
 
-async def test_reconfigure_flow_recovers_from_cannot_connect(hass) -> None:
+async def test_reconfigure_flow_recovers_from_cannot_connect(hass, mock_setup_entry) -> None:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     entry = MockConfigEntry(
@@ -884,6 +881,7 @@ async def test_reconfigure_flow_recovers_from_cannot_connect(hass) -> None:
         unique_id="00:11:22:33:44:55",
         data=CONNECTION_DATA,
         options=ENTRY_DATA,
+        version=2,
     )
     entry.add_to_hass(hass)
 
@@ -916,6 +914,7 @@ async def test_reconfigure_flow_rejects_a_different_router(hass) -> None:
         unique_id="00:11:22:33:44:55",
         data=CONNECTION_DATA,
         options=ENTRY_DATA,
+        version=2,
     )
     entry.add_to_hass(hass)
 

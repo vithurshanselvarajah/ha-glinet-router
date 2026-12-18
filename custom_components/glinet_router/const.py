@@ -75,12 +75,10 @@ LEGACY_CELLULAR_SENSOR_KEYS = frozenset({"cellular_rssi", "cellular_network"})
 
 CELLULAR_RAT_SENSOR_KEYS: dict[str, str] = {
     "cellular_band_lte": CELLULAR_RAT_LTE,
-    "cellular_cell_id_lte": CELLULAR_RAT_LTE,
     "cellular_rsrp_lte": CELLULAR_RAT_LTE,
     "cellular_rsrq_lte": CELLULAR_RAT_LTE,
     "cellular_sinr_lte": CELLULAR_RAT_LTE,
     "cellular_band_nr": CELLULAR_RAT_NR,
-    "cellular_cell_id_nr": CELLULAR_RAT_NR,
     "cellular_rsrp_nr": CELLULAR_RAT_NR,
     "cellular_rsrq_nr": CELLULAR_RAT_NR,
     "cellular_sinr_nr": CELLULAR_RAT_NR,
@@ -88,6 +86,8 @@ CELLULAR_RAT_SENSOR_KEYS: dict[str, str] = {
 
 SUPERSEDED_CELLULAR_SENSOR_KEYS = frozenset(
     {
+        "cellular_cell_id_lte",
+        "cellular_cell_id_nr",
         "cellular_band",
         "cellular_cell_id",
         "cellular_rsrp",

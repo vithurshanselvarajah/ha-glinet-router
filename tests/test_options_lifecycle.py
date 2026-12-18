@@ -63,3 +63,74 @@ async def test_unchanged_options_do_not_reload(hass) -> None:
         await handle_options_update(hass, entry)
 
     reload_mock.assert_not_awaited()
+
+
+async def test_migration_separates_connection_from_settings(hass) -> None:
+    """A pre-1.7.0 entry kept every key in both data and options."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.glinet_router import async_migrate_entry
+
+    duplicated = {
+        "host": "http://192.168.8.1",
+        "password": "pw",
+        "username": "root",
+        "verify_ssl": False,
+        "scan_interval": 30,
+        "consider_home": 180,
+        "enabled_features": ["sms"],
+        "add_all_devices": False,
+        "cleanup_devices": 0,
+        "wan_status_monitors": [],
+        "unknown_devices_filter_mode": "blacklist",
+        "unknown_devices_filter_select": [],
+        "unknown_devices_filter_manual": "",
+        "parallel_requests": False,
+    }
+    entry = MockConfigEntry(
+        domain="glinet_router",
+        unique_id="aa:bb",
+        data=dict(duplicated),
+        options=dict(duplicated),
+        version=1,
+    )
+    entry.add_to_hass(hass)
+
+    assert await async_migrate_entry(hass, entry) is True
+
+    assert entry.version == 2
+    assert set(entry.data) == {"host", "password", "username", "verify_ssl"}
+    assert "scan_interval" not in entry.options
+    assert "host" not in entry.options
+    assert entry.options["consider_home"] == 180
+
+
+async def test_migration_is_a_no_op_for_a_current_entry(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.glinet_router import async_migrate_entry
+
+    entry = MockConfigEntry(
+        domain="glinet_router",
+        unique_id="aa:bb",
+        data={"host": "http://router"},
+        options={},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    assert await async_migrate_entry(hass, entry) is True
+    assert entry.data == {"host": "http://router"}
+
+
+async def test_migration_refuses_a_newer_entry(hass) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.glinet_router import async_migrate_entry
+
+    entry = MockConfigEntry(
+        domain="glinet_router", unique_id="aa:bb", data={}, options={}, version=99
+    )
+    entry.add_to_hass(hass)
+
+    assert await async_migrate_entry(hass, entry) is False

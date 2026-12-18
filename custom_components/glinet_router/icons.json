@@ -1,38 +1,26 @@
 {
   "entity": {
     "sensor": {
-      "cpu_temp": {
+      "battery_charge": {
+        "default": "mdi:battery"
+      },
+      "battery_charging_status": {
+        "default": "mdi:battery-charging"
+      },
+      "battery_temperature": {
         "default": "mdi:thermometer"
       },
-      "load_avg1": {
-        "default": "mdi:cpu-64-bit"
+      "cellular_apn": {
+        "default": "mdi:sim"
       },
-      "load_avg5": {
-        "default": "mdi:cpu-64-bit"
+      "cellular_band_lte": {
+        "default": "mdi:signal-4g"
       },
-      "load_avg15": {
-        "default": "mdi:cpu-64-bit"
+      "cellular_band_nr": {
+        "default": "mdi:signal-5g"
       },
-      "memory_use": {
-        "default": "mdi:memory"
-      },
-      "flash_use": {
-        "default": "mdi:harddisk"
-      },
-      "connected_clients": {
-        "default": "mdi:devices"
-      },
-      "wan_download_rate": {
-        "default": "mdi:download-network"
-      },
-      "wan_upload_rate": {
-        "default": "mdi:upload-network"
-      },
-      "wan_download_total": {
-        "default": "mdi:database-arrow-down"
-      },
-      "wan_upload_total": {
-        "default": "mdi:database-arrow-up"
+      "cellular_cell_id": {
+        "default": "mdi:radio-tower"
       },
       "cellular_ipv4": {
         "default": "mdi:ip-network"
@@ -40,86 +28,44 @@
       "cellular_ipv6": {
         "default": "mdi:ip-network"
       },
-      "firewall_rules": {
-        "default": "mdi:shield-lock-outline"
-      },
-      "port_forwards": {
-        "default": "mdi:call-split"
-      },
-      "battery_temperature": {
-        "default": "mdi:thermometer"
-      },
-      "battery_charge": {
-        "default": "mdi:battery"
-      },
-      "battery_charging_status": {
-        "default": "mdi:battery-charging"
-      },
-      "cellular_apn": {
-        "default": "mdi:sim"
-      },
-      "cellular_rssi": {
-        "default": "mdi:signal"
+      "cellular_mode": {
+        "default": "mdi:cellphone-marker"
       },
       "cellular_network": {
         "default": "mdi:wan"
       },
-      "cellular_mode": {
-        "default": "mdi:cellphone-marker"
-      },
-      "cellular_band_lte": {
-        "default": "mdi:signal-4g"
-      },
-      "cellular_cell_id_lte": {
-        "default": "mdi:radio-tower"
-      },
       "cellular_rsrp_lte": {
+        "default": "mdi:signal-variant"
+      },
+      "cellular_rsrp_nr": {
         "default": "mdi:signal-variant"
       },
       "cellular_rsrq_lte": {
         "default": "mdi:quality-high"
       },
-      "cellular_sinr_lte": {
-        "default": "mdi:sine-wave"
-      },
-      "cellular_band_nr": {
-        "default": "mdi:signal-5g"
-      },
-      "cellular_cell_id_nr": {
-        "default": "mdi:radio-tower"
-      },
-      "cellular_rsrp_nr": {
-        "default": "mdi:signal-variant"
-      },
       "cellular_rsrq_nr": {
         "default": "mdi:quality-high"
+      },
+      "cellular_rssi": {
+        "default": "mdi:signal"
+      },
+      "cellular_sinr_lte": {
+        "default": "mdi:sine-wave"
       },
       "cellular_sinr_nr": {
         "default": "mdi:sine-wave"
       },
-      "sms_messages": {
-        "default": "mdi:email-alert"
+      "connected_clients": {
+        "default": "mdi:devices"
       },
-      "repeater_state": {
-        "default": "mdi:wifi-sync"
+      "cpu_temp": {
+        "default": "mdi:thermometer"
       },
-      "repeater_ssid": {
-        "default": "mdi:wifi"
+      "data_limit": {
+        "default": "mdi:database-off"
       },
-      "repeater_signal": {
-        "default": "mdi:wifi-strength-outline"
-      },
-      "repeater_ip": {
-        "default": "mdi:lan-connect"
-      },
-      "repeater_gateway": {
-        "default": "mdi:web"
-      },
-      "repeater_dns": {
-        "default": "mdi:dns"
-      },
-      "repeater_bssid": {
-        "default": "mdi:access-point-network"
+      "days_until_reset": {
+        "default": "mdi:calendar-refresh"
       },
       "fan_speed": {
         "default": "mdi:fan"
@@ -127,17 +73,59 @@
       "fan_temperature": {
         "default": "mdi:thermometer-auto"
       },
-      "wg_server_users": {
-        "default": "mdi:account-group"
+      "firewall_rules": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "flash_use": {
+        "default": "mdi:harddisk"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network-outline"
+      },
+      "load_avg1": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "load_avg15": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "load_avg5": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "memory_use": {
+        "default": "mdi:memory"
       },
       "ovpn_server_users": {
         "default": "mdi:account-group"
       },
+      "port_forwards": {
+        "default": "mdi:call-split"
+      },
+      "repeater_bssid": {
+        "default": "mdi:access-point-network"
+      },
+      "repeater_dns": {
+        "default": "mdi:dns"
+      },
+      "repeater_gateway": {
+        "default": "mdi:web"
+      },
+      "repeater_ip": {
+        "default": "mdi:lan-connect"
+      },
+      "repeater_signal": {
+        "default": "mdi:wifi-strength-outline"
+      },
+      "repeater_ssid": {
+        "default": "mdi:wifi"
+      },
+      "repeater_state": {
+        "default": "mdi:wifi-sync"
+      },
       "rx_rate": {
         "default": "mdi:download-network"
       },
-      "tx_rate": {
-        "default": "mdi:upload-network"
+      "sms_messages": {
+        "default": "mdi:email-alert"
       },
       "total_rx": {
         "default": "mdi:database-arrow-down"
@@ -145,17 +133,26 @@
       "total_tx": {
         "default": "mdi:database-arrow-up"
       },
-      "ip_address": {
-        "default": "mdi:ip-network-outline"
-      },
       "traffic_total": {
         "default": "mdi:chart-timeline-variant"
       },
-      "days_until_reset": {
-        "default": "mdi:calendar-refresh"
+      "tx_rate": {
+        "default": "mdi:upload-network"
       },
-      "data_limit": {
-        "default": "mdi:database-off"
+      "wan_download_rate": {
+        "default": "mdi:download-network"
+      },
+      "wan_download_total": {
+        "default": "mdi:database-arrow-down"
+      },
+      "wan_upload_rate": {
+        "default": "mdi:upload-network"
+      },
+      "wan_upload_total": {
+        "default": "mdi:database-arrow-up"
+      },
+      "wg_server_users": {
+        "default": "mdi:account-group"
       }
     }
   }

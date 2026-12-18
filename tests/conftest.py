@@ -24,3 +24,15 @@ def _serve_this_repo_as_custom_components(monkeypatch):
 
     repo = str(Path(__file__).resolve().parents[1] / "custom_components")
     monkeypatch.setattr(custom_components, "__path__", [repo], raising=False)
+
+
+@pytest.fixture
+def mock_setup_entry():
+    """Stop the integration from contacting the router during flow tests."""
+    from unittest.mock import AsyncMock, patch
+
+    with patch(
+        "custom_components.glinet_router.async_setup_entry",
+        new=AsyncMock(return_value=True),
+    ):
+        yield

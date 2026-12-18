@@ -143,3 +143,37 @@ async def test_known_router_rediscovery_updates_the_address(
     assert entry.data["host"] == "http://10.99.0.5", (
         "rediscovery must re-point the entry at the new address"
     )
+
+
+async def test_a_known_router_is_never_probed_again(
+    hass: HomeAssistant, enable_custom_integrations, monkeypatch
+) -> None:
+    """Rediscovery of a known router must update data without contacting it.
+
+    Probing every matched device is what filled the log with connection errors.
+    """
+    probes: list[str] = []
+
+    async def _record(self):
+        probes.append(self.host)
+        return False
+
+    monkeypatch.setattr(
+        "custom_components.glinet_router.config_flow.SetupHub.check_reachable", _record
+    )
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="94:83:c4:b6:f6:b8",
+        data={"host": "http://192.168.8.1", "password": "x", "verify_ssl": False},
+        options={},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+    await async_setup_component(hass, "dhcp", {})
+    await hass.async_block_till_done()
+
+    await _capture_discovery(hass, "10.99.0.5", "gl-x3000", "94:83:C4:B6:F6:B9")
+
+    assert probes == [], f"a known router must not be probed, got {probes}"
+    assert entry.data["host"] == "http://10.99.0.5"

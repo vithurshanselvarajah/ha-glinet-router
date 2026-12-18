@@ -1539,3 +1539,37 @@ def test_cellular_ip_sensor_survives_malformed_status() -> None:
     assert _get_cellular_ip(SimpleNamespace(cellular_status={}), "ipv4") is None
     assert _get_cellular_ip(SimpleNamespace(cellular_status={"modems": []}), "ipv4") is None
     assert _get_cellular_ip(SimpleNamespace(cellular_status={"modems": ["bad"]}), "ipv4") is None
+
+
+def test_byte_rounding_collapses_recorder_noise() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _round_bytes
+
+    # Values inside the same kilobyte must produce the same state, or the
+    # recorder stores a row per poll.
+    assert _round_bytes(1_000_000) == _round_bytes(1_000_500)
+    assert _round_bytes(2048) == 2048
+    assert _round_bytes(None) is None
+    assert _round_bytes("x") is None
+
+
+def test_serving_cell_id_prefers_nr_then_falls_back_to_lte() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _serving_cell_id,
+    )
+
+    def hub_with(lte, nr):
+        modem = {}
+        if lte:
+            modem["cell_info_lte"] = {"id": lte}
+        if nr:
+            modem["cell_info_nr"] = {"id": nr}
+        return SimpleNamespace(
+            cellular_status={"modems": [modem]},
+            feature_enabled=lambda _f: True,
+        )
+
+    assert _serving_cell_id(hub_with("111", "222")) == "222"
+    assert _serving_cell_id(hub_with("111", None)) == "111"
+    assert _serving_cell_id(hub_with(None, None)) is None
