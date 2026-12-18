@@ -48,7 +48,7 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 | **Cellular mode** | Serving air interface: the 4G mode (e.g. `LTE FDD`), `5G NSA` when both radios are serving, or `5G SA` when only NR is serving. | Derived from `modem/get_cells_info` serving cells | Derived from `modem.get_status` → `modems[].cell_info`. |
 | **Cellular band 4G** | Serving 4G band number, e.g. `3`. | `modem/get_cells_info` → `servingcell` (non-NR) `band` | Normalized `cell_info.band`, when the mode is not NR. |
 | **Cellular band 5G** | Serving 5G band number, e.g. `78`. | `modem/get_cells_info` → `servingcell` (NR) `band` | Normalized `cell_info.band`, when the mode is NR. |
-| **Serving cell ID 4G / 5G** | Cell identifier as reported by the router (including hexadecimal strings). Not a physical mast identifier. | `modem/get_cells_info` → matching `servingcell` `id` | Normalized `cell_info.id`, when available. |
+| **Serving cell ID** | Cell identifier as reported by the router (including hexadecimal strings). Not a physical mast identifier. A modem only ever reports one serving cell identity, so this is a single entity: it follows whichever radio is serving, preferring the NR cell when both are present. | `modem/get_cells_info` → matching `servingcell` `id` | Normalized `cell_info.id`, when available. |
 | **Cellular RSRP / RSRQ / SINR 4G / 5G** | Per-radio reference signal metrics, in dBm or dB. | `modem/get_cells_info` → matching `servingcell` | Normalized `cell_info` for the radio in use. |
 | **Cellular RSSI** | Received Signal Strength Indicator in dBm. **Firmware 4.8 only.** | `modem.get_status` → `modems[].simcard.signal.rssi` | Not registered — the 4.9 firmware no longer reports it. |
 | **Cellular network** | Network operator / service type. **Firmware 4.8 only.** | `modem.get_status` → `modems[].simcard.carrier` | Not registered — it duplicated `Cellular band`. |
@@ -57,7 +57,7 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 >
 > The former `Cellular signal` sensor was removed entirely: it resolved through the same `rssi` field as `Cellular RSSI`, so the two entities always reported identical values.
 
-> **Upgrading from 1.6.x**: the aggregate `Cellular band`, `Cellular cell ID`, `Cellular RSRP`, `Cellular RSRQ` and `Cellular SINR` entities are replaced by the per-RAT sensors. They are removed from the entity registry on the first reload; re-create any dashboard cards or automations that referenced them.
+> **Upgrading from 1.6.x**: the aggregate `Cellular band`, `Cellular RSRP`, `Cellular RSRQ` and `Cellular SINR` entities are replaced by the per-RAT sensors, and the aggregate `Cellular cell ID` is replaced by a single `Serving cell ID`. The old entities are removed from the entity registry on the first reload; re-create any dashboard cards or automations that referenced them.
 
 ### Per-RAT sensor split
 
@@ -74,6 +74,11 @@ Under 5G NSA the firmware 4.7/4.8 `get_cells_info` response reports the LTE
 anchor and the NR cell as two `type: servingcell` entries. Both are kept (as
 `cell_info_lte` / `cell_info_nr`) instead of discarding whichever the router
 listed second.
+
+`Serving cell ID` is the exception to the split: a modem reports only one
+serving cell identity, so exposing it per radio produced a 4G entity that was
+always populated and a 5G entity that never was. It reads the NR cell first and
+falls back to the LTE cell.
 
 Firmware 4.9+ publishes a single normalised `cell_info` per slot, so only the
 radio that entry describes is split out — it inherits the mode the firmware

@@ -17,13 +17,13 @@
 
 1. The config flow validates the router URL and password.
 2. `GLinetHub` authenticates and stores router metadata.
-3. The hub sequentially fetches system status, per-interface WAN status, firmware update metadata, client list, WiFi, fan, LED, WireGuard, OpenVPN, Tailscale, ZeroTier, AdGuard Home, cellular, firewall, parental control, SMS, and repeater state. Using a sequential loop instead of concurrent task execution acts as a native rate-limiter, ensuring the router's lighttpd/nginx server is not overwhelmed with JSON-RPC payloads.
+3. The hub fetches system status, per-interface WAN status, firmware update metadata, client list, WiFi, fan, LED, WireGuard, OpenVPN, Tailscale, ZeroTier, AdGuard Home, cellular, firewall, parental control, SMS, and repeater state. By default it awaits each JSON-RPC call in turn, which acts as a native rate-limiter and keeps the router's lighttpd/nginx server from being overwhelmed. The **Faster updates (parallel fetching)** option switches the same calls to `asyncio.gather` for routers that handle concurrent requests.
 4. Home Assistant entities read their values from the strongly-typed dataclasses in the hub.
 5. Mutating entities and services call the bundled API client, then refresh affected hub state.
 
 ## Polling
 
-The integration uses a user-configurable polling interval (defaulting to 30 seconds, clamped to the 10–300s range by the config flow) managed by a `DataUpdateCoordinator`. This ensures efficient data fetching and automatic entity updates across all platforms without flooding the router.
+The integration uses a fixed 30-second polling interval managed by a `DataUpdateCoordinator`. The interval is deliberately not exposed in the config flow, because the value that suits most users is a decision for the integration rather than a per-user setting. Users who need a different cadence override it per integration with Home Assistant's custom polling interval support. Automatic entity updates are driven from that single coordinator cycle so the router sees a predictable request rate.
 
 Optional modules (Cellular, SMS, VPNs, WAN policy, AdGuard Home) are handled defensively. If a router does not support an optional API (e.g., no modem present) or if it is disabled in the options flow, the coordinator logs a debug message and skips that data point, ensuring the core integration remains functional.
 

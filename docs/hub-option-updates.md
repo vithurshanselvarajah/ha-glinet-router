@@ -4,7 +4,7 @@ These methods are used internally to apply configuration changes to a running hu
 
 | Function | Purpose |
 | --- | --- |
-| `apply_option_updates` | Merges new options into the running hub, rebuilds the effective settings, and adjusts the polling interval. Returns `True` on success. |
+| `apply_option_updates` | Merges new options into the running hub and rebuilds the effective settings from the entry's connection data plus the new options. Returns `True` when something actually changed, so an unchanged form submission does not trigger a reload. |
 
 ## Related Pages
 
