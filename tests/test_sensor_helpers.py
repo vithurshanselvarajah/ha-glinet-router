@@ -1573,3 +1573,74 @@ def test_serving_cell_id_prefers_nr_then_falls_back_to_lte() -> None:
     assert _serving_cell_id(hub_with("111", "222")) == "222"
     assert _serving_cell_id(hub_with("111", None)) == "111"
     assert _serving_cell_id(hub_with(None, None)) is None
+
+
+def test_sensors_only_use_units_home_assistant_recognises() -> None:
+    """An unrecognised unit breaks long-term statistics.
+
+    Home Assistant stores statistics keyed on the unit. Introducing a unit where
+    there was none (e.g. "clients") makes it refuse to compile new statistics
+    against the existing rows, silently stopping the history.
+    """
+    from homeassistant.const import (
+        PERCENTAGE,
+        UnitOfInformation,
+        UnitOfTemperature,
+    )
+    from homeassistant.util.unit_conversion import DataRateConverter
+
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        CLIENT_BANDWIDTH_SENSORS,
+        CLIENT_DIAGNOSTIC_SENSORS,
+        HUB_SENSORS,
+        SYSTEM_SENSORS,
+    )
+
+    allowed = {
+        *UnitOfTemperature,
+        *UnitOfInformation,
+        PERCENTAGE,
+        "",
+        None,
+        "B/s",
+        "dB",
+        "dBm",
+        "RPM",
+        "d",
+        "s",
+    }
+    allowed.update(DataRateConverter.VALID_UNITS)
+
+    descriptions = [
+        *SYSTEM_SENSORS,
+        *HUB_SENSORS,
+        *CLIENT_BANDWIDTH_SENSORS,
+        *CLIENT_DIAGNOSTIC_SENSORS,
+    ]
+    offenders = [
+        (d.key, d.native_unit_of_measurement)
+        for d in descriptions
+        if d.native_unit_of_measurement not in allowed
+    ]
+    assert offenders == [], (
+        "these units are not convertible by Home Assistant, which suppresses "
+        f"long-term statistics: {offenders}"
+    )
+
+
+def test_count_sensors_are_statistic_worthy_without_a_bespoke_unit() -> None:
+    """Counts get a TOTAL state class, not an invented unit."""
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    counts = {
+        "connected_clients",
+        "sms_messages",
+        "firewall_rules",
+        "port_forwards",
+        "wg_server_users",
+        "ovpn_server_users",
+    }
+    for description in HUB_SENSORS:
+        if description.key in counts:
+            assert description.state_class == "total", description.key
+            assert description.native_unit_of_measurement is None, description.key

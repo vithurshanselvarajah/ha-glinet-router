@@ -25,6 +25,7 @@ This integration talks to the router's local JSON-RPC API at `/rpc`. Several lim
 ## Entities and devices
 
 - **Disabled features create no entities.** If a feature group is not in **Enabled features**, its entities are not registered and its services are not available.
+- **Count sensors have no unit.** Home Assistant has no unit for a count, so `Connected clients`, `Unread messages`, `Firewall rules`, `Port forwards` and the server user counts report bare numbers with a `total` state class. Giving them an invented unit would stop their long-term statistics.
 - **Some entities are disabled by default.** High-frequency diagnostics are off by default to keep history small: the three load-average sensors, and the per-client **Download rate** and **Upload rate** sensors. The per-client totals stay enabled, because those are the values worth keeping. Enable a disabled entity in its entity settings if you want it.
 - **Entity IDs changed in v1.7.0.** Unique IDs moved to a `uid/<mac>/...` format. Existing entities keep working, but customizing them requires the unique ID, and re-adding the router creates new entities.
 - **Cellular entities depend on what the modem reports.** If the modem reports only an LTE serving cell, only the 4G sensors appear. If it reports only an NR cell, only the 5G sensors appear. While the cell state is unknown, every sensor stays registered.

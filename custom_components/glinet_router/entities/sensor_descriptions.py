@@ -377,7 +377,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="connected_clients",
         has_entity_name=True,
         state_class=SensorStateClass.TOTAL,
-        native_unit_of_measurement="clients",
         value_fn=attrgetter("online_client_count"),
     ),
     HubSensorEntityDescription(
@@ -434,7 +433,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.TOTAL,
-        native_unit_of_measurement="rules",
         value_fn=lambda hub: len(hub._firewall_rules),
     ),
     HubSensorEntityDescription(
@@ -443,7 +441,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.TOTAL,
-        native_unit_of_measurement="forwards",
         value_fn=lambda hub: len(hub._port_forwards),
     ),
     HubSensorEntityDescription(
@@ -603,7 +600,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="sms_messages",
         has_entity_name=True,
         state_class=SensorStateClass.TOTAL,
-        native_unit_of_measurement="messages",
         value_fn=lambda hub: sum(1 for m in hub.sms_messages.values() if m.status == 0),
         extra_attributes_fn=lambda hub: {
             "unread_count": sum(1 for m in hub.sms_messages.values() if m.status == 0),
@@ -724,7 +720,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="wg_server_users",
         has_entity_name=True,
         state_class=SensorStateClass.TOTAL,
-        native_unit_of_measurement="clients",
         value_fn=attrgetter("wg_server_connected_users"),
     ),
     HubSensorEntityDescription(
@@ -732,7 +727,6 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         key="ovpn_server_users",
         has_entity_name=True,
         state_class=SensorStateClass.TOTAL,
-        native_unit_of_measurement="clients",
         value_fn=attrgetter("ovpn_server_connected_users"),
     ),
 )
