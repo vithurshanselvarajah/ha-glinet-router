@@ -26,7 +26,7 @@ This integration talks to the router's local JSON-RPC API at `/rpc`. Several lim
 
 - **Disabled features create no entities.** If a feature group is not in **Enabled features**, its entities are not registered and its services are not available.
 - **Some entities are disabled by default.** High-frequency diagnostics such as load averages are off by default to keep history small. Enable them in the entity settings if you want them.
-- **Entity IDs changed in v1.6.8.** Unique IDs moved to a `uid/<mac>/...` format. Existing entities keep working, but customizing them requires the unique ID, and re-adding the router creates new entities.
+- **Entity IDs changed in v1.7.0.** Unique IDs moved to a `uid/<mac>/...` format. Existing entities keep working, but customizing them requires the unique ID, and re-adding the router creates new entities.
 - **Cellular entities depend on what the modem reports.** If the modem reports only an LTE serving cell, only the 4G sensors appear. If it reports only an NR cell, only the 5G sensors appear. While the cell state is unknown, every sensor stays registered.
 
 ## Network
