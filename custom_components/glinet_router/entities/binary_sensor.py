@@ -102,7 +102,6 @@ class RepeaterBareModeBinarySensor(GLinetEntity, BinarySensorEntity):
 
 class FanRunningBinarySensor(GLinetEntity, BinarySensorEntity):
     _attr_translation_key = "fan_running"
-    _attr_translation_key = "fan_status"
     _attr_device_class = BinarySensorDeviceClass.RUNNING
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:fan"

@@ -289,9 +289,6 @@
       "repeater_bare_mode": {
         "name": "Repeater bare mode"
       },
-      "fan_status": {
-        "name": "Fan status"
-      },
       "fan_running": {
         "name": "Fan status"
       },
@@ -310,9 +307,6 @@
         "name": "Scan WiFi networks"
       },
       "test_fan": {
-        "name": "Fan test"
-      },
-      "fan_test": {
         "name": "Fan test"
       }
     },

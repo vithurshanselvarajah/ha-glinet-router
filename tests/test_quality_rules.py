@@ -582,3 +582,43 @@ def test_flow_and_service_schemas_are_probatio_schemas() -> None:
 
     assert isinstance(STEP_USER_DATA_SCHEMA, probatio.Schema)
     assert isinstance(_config_schema(), probatio.Schema)
+
+
+def test_runtime_translations_match_strings_json() -> None:
+    """translations/en.json is what Home Assistant loads at runtime.
+
+    strings.json is the source; en.json is the built copy. When they drift,
+    entity names silently fall back to the device class (so upload and download
+    both show "Data rate") or disappear entirely.
+    """
+    source = json.loads((INTEGRATION / "strings.json").read_text())
+    runtime = json.loads((INTEGRATION / "translations" / "en.json").read_text())
+    assert runtime == source, (
+        "translations/en.json is out of sync with strings.json; "
+        "regenerate it (see CONTRIBUTING) before releasing"
+    )
+
+
+def test_no_translation_key_is_defined_twice_with_the_same_name() -> None:
+    """Two keys sharing a name collide once they reach the entity registry."""
+    source = json.loads((INTEGRATION / "strings.json").read_text())
+    clashes: list[str] = []
+    for platform, keys in source.get("entity", {}).items():
+        by_name: dict[str, list[str]] = {}
+        for key, value in keys.items():
+            name = value.get("name")
+            if name:
+                by_name.setdefault(name, []).append(key)
+        for name, duplicates in by_name.items():
+            if len(duplicates) > 1:
+                clashes.append(f"{platform}: {name} <- {duplicates}")
+    assert clashes == []
+
+
+def test_every_entity_has_a_runtime_name_translation() -> None:
+    """Every translation key used in code must resolve at runtime."""
+    runtime = json.loads((INTEGRATION / "translations" / "en.json").read_text())
+    source = json.loads((INTEGRATION / "strings.json").read_text())
+    for platform, keys in source.get("entity", {}).items():
+        for key in keys:
+            assert key in runtime["entity"].get(platform, {}), f"{platform}.{key}"
