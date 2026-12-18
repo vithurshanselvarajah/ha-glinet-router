@@ -24,6 +24,14 @@ dependencies = [
 test = [
     "pytest-cov>=7.1.0",
     "pytest-homeassistant-custom-component>=0.13.375",
+    # tests/test_real_discovery.py drives Home Assistant's real DHCP component,
+    # which imports these. Their versions match the dhcp component's manifest.
+    "aiodhcpwatcher==1.2.7",
+    "aiodiscover==3.3.2",
+    # Strict typing: passlib ships no py.typed, so mypy needs the stub package.
+    "types-passlib>=1.7.7.20260211",
+    # Enforces the strict-typing quality-scale rule in CI.
+    "mypy>=2.5.0",
 ]
 
 [tool.ruff]
