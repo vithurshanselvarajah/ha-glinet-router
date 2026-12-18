@@ -622,3 +622,42 @@ def test_every_entity_has_a_runtime_name_translation() -> None:
     for platform, keys in source.get("entity", {}).items():
         for key in keys:
             assert key in runtime["entity"].get(platform, {}), f"{platform}.{key}"
+
+
+def test_dhcp_matchers_keep_the_oui_filter() -> None:
+    """``registered_devices`` disables hostname/OUI filtering in the same matcher.
+
+    Home Assistant's DHCP component does:
+
+        if REGISTERED_DEVICES in matcher:
+            registered_devices_domains.add(domain)
+            continue          # <- skips macaddress/hostname matching entirely
+
+    So mixing the two in one matcher makes every DHCP packet on the network
+    start a flow. They have to live in separate matchers.
+    """
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+    for matcher in manifest["dhcp"]:
+        if matcher.get("registered_devices"):
+            assert "macaddress" not in matcher, (
+                "registered_devices replaces OUI matching in the same matcher; "
+                "use a separate matcher"
+            )
+            assert "hostname" not in matcher, (
+                "registered_devices replaces hostname matching in the same matcher; "
+                "use a separate matcher"
+            )
+    oui = [m for m in manifest["dhcp"] if "macaddress" in m]
+    assert oui, "the OUI matcher must exist to filter non-GL.iNet devices"
+
+
+def test_discovery_probe_failures_are_not_logged_as_exceptions() -> None:
+    """An unreachable host during DHCP discovery is expected, not a fault."""
+    source = (INTEGRATION / "config_flow.py").read_text()
+    start = source.index("async def check_reachable")
+    end = source.index("async def attempt_login")
+    block = source[start:end]
+    assert "_LOGGER.exception" not in block, (
+        "check_reachable runs for every discovered device; log at debug instead "
+        "of dumping a traceback per unreachable host"
+    )

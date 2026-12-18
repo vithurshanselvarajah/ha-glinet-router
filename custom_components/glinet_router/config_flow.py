@@ -254,8 +254,10 @@ class SetupHub:
     async def check_reachable(self) -> bool:
         try:
             return await self.router.is_router_reachable(self.username)
-        except (ConnectionError, TypeError, TimeoutError, OSError):
-            _LOGGER.exception("Failed to connect to %s", self.host)
+        except (ConnectionError, TypeError, TimeoutError, OSError) as err:
+            # An unreachable host is an expected outcome during discovery, not a
+            # fault worth a traceback: DHCP sees every device on the network.
+            _LOGGER.debug("Failed to connect to %s: %s", self.host, err)
             return False
 
     async def attempt_login(self, password: str) -> bool:
@@ -263,7 +265,7 @@ class SetupHub:
             await self.router.authenticate(self.username, password)
             info = await self.router.system.get_info()
         except (ConnectionRefusedError, TimeoutError, OSError) as exc:
-            _LOGGER.exception("Connection failure during GL.iNet validation")
+            _LOGGER.debug("Connection failure during GL.iNet validation: %s", exc)
             raise ConnectionError from exc
         except NonZeroResponse:
             _LOGGER.info("Failed to authenticate with GL.iNet router during validation")

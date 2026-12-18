@@ -12,7 +12,9 @@
   "dhcp": [
     {
       "hostname": "*gl-*",
-      "macaddress": "9483C4*",
+      "macaddress": "9483C4*"
+    },
+    {
       "registered_devices": true
     }
   ],
