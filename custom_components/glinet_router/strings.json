@@ -699,5 +699,11 @@
     "router_info_unavailable": {
       "message": "Unable to retrieve router information during setup."
     }
+  },
+  "issues": {
+    "tls_verification_enabled": {
+      "title": "TLS certificate verification is enabled",
+      "description": "Home Assistant validates the certificate of the router at {host}. Self-signed certificates fail this check. Turn off **Verify SSL Certificate** in the integration options if the router uses a self-signed certificate."
+    }
   }
 }

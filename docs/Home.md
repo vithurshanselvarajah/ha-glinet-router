@@ -118,6 +118,10 @@ These pages cover what the integration provides, how to configure it, and how to
 - [SSL Verification](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/ssl-verification) - Manage TLS certificate validation for self-signed router certificates.
 - [Refresh Clients](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/refresh-clients) - Force a client list refresh outside the normal polling cycle.
 - [Targeting a Specific Router](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/router-targeting) - Use the optional `mac` parameter to address a single router.
+- [Supported Devices](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/supported-devices) - Tested models, capability matrix, and what is not supported.
+- [Use Cases](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/use-cases) - Common automations and what people build with the integration.
+- [Known Limitations](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/known-limitations) - Firmware, authentication, polling, and network constraints.
+- [Troubleshooting](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/troubleshooting) - Fix setup failures, unavailable entities, and failed actions.
 - [Triggers](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/triggers) - Building automations that react to GL.iNet router state.
 - [Conditions](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/conditions) - Using Home Assistant's built-in conditions on integration entities.
 

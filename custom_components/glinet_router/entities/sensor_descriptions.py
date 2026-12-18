@@ -284,6 +284,7 @@ SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
     SystemStatusEntityDescription(
         translation_key="load_avg1",
         key="load_avg1",
+        entity_registry_enabled_default=False,
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
@@ -293,6 +294,7 @@ SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
     SystemStatusEntityDescription(
         translation_key="load_avg5",
         key="load_avg5",
+        entity_registry_enabled_default=False,
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
@@ -302,6 +304,7 @@ SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
     SystemStatusEntityDescription(
         translation_key="load_avg15",
         key="load_avg15",
+        entity_registry_enabled_default=False,
         has_entity_name=True,
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
