@@ -3,13 +3,12 @@
   "config": {
     "step": {
       "user": {
-        "description": "Provide router details to link your GL.iNet device",
+        "description": "Enter your router connection details, choose the feature groups to enable, and select which WAN status sensors Home Assistant should create.",
         "data": {
           "host": "Router Address",
           "password": "Admin Password",
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
-          "scan_interval": "Update Interval",
           "enabled_features": "Enabled features",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
@@ -20,11 +19,10 @@
           "parallel_requests": "Faster updates (parallel fetching)"
         },
         "data_description": {
-          "host": "Type the router hostname, URL, or IP address.",
-          "password": "Enter the admin password configured on your GL.iNet router.",
+          "host": "Use the router URL or IP address (for example: http://192.168.8.1).",
+          "password": "Provide the same password you use for the router admin interface.",
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
-          "consider_home": "Number of seconds before a disconnected client is treated as away.",
-          "scan_interval": "Number of seconds between polling the router for updates.",
+          "consider_home": "Set how many seconds a client can be offline before it is marked away.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
@@ -34,15 +32,40 @@
           "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.",
           "parallel_requests": "Fetch data from all features at the same time to speed up each refresh. Off (default) is gentler on small routers."
         }
+      },
+      "reauth_confirm": {
+        "description": "Enter the new password for {host}. The integration will reconnect.",
+        "data": {
+          "password": "Admin Password"
+        },
+        "data_description": {
+          "password": "The password for the router's root account."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure GL.iNet Router",
+        "description": "Update the connection details for {host}.",
+        "data": {
+          "host": "Router Address",
+          "password": "Admin Password",
+          "verify_ssl": "Verify SSL Certificate"
+        },
+        "data_description": {
+          "host": "Type the router hostname, URL, or IP address.",
+          "password": "Enter the admin password configured on your GL.iNet router.",
+          "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate."
+        }
       }
     },
     "error": {
-      "cannot_connect": "Could not contact the router",
-      "invalid_auth": "Authentication failed with the supplied password",
-      "unknown": "An unexpected validation issue occurred"
+      "cannot_connect": "Unable to reach the router",
+      "invalid_auth": "The password was rejected",
+      "unknown": "Something went wrong while validating settings"
     },
     "abort": {
-      "already_configured": "This router has already been configured"
+      "already_configured": "This GL.iNet router is already set up",
+      "wrong_device": "The router answered with a different device identity, so the credentials were not saved.",
+      "reconfigure_successful": "The router was reconfigured"
     }
   },
   "options": {
@@ -53,7 +76,6 @@
           "password": "Admin Password",
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
-          "scan_interval": "Update Interval",
           "enabled_features": "Enabled features",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
@@ -64,11 +86,10 @@
           "parallel_requests": "Faster updates (parallel fetching)"
         },
         "data_description": {
-          "host": "Type the router hostname, URL, or IP address.",
-          "password": "Enter the admin password configured on your GL.iNet router.",
+          "host": "Use the router URL or IP address (for example: http://192.168.8.1).",
+          "password": "Provide the same password you use for the router admin interface.",
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
-          "consider_home": "Number of seconds before a disconnected client is treated as away.",
-          "scan_interval": "Number of seconds between polling the router for updates.",
+          "consider_home": "Set how many seconds a client can be offline before it is marked away.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
@@ -107,20 +128,41 @@
       "connected_clients": {
         "name": "Connected clients"
       },
-      "total_download": {
-        "name": "Total download"
+      "cellular_rssi": {
+        "name": "Cellular RSSI"
       },
-      "total_upload": {
-        "name": "Total upload"
+      "cellular_mode": {
+        "name": "Cellular mode"
       },
-      "cellular_signal": {
-        "name": "Cellular signal"
+      "cellular_band_lte": {
+        "name": "Cellular band 4G"
       },
-      "cellular_cell_id": {
-        "name": "Serving cell ID"
+      "cellular_rsrp_lte": {
+        "name": "Cellular RSRP 4G"
+      },
+      "cellular_rsrq_lte": {
+        "name": "Cellular RSRQ 4G"
+      },
+      "cellular_sinr_lte": {
+        "name": "Cellular SINR 4G"
+      },
+      "cellular_band_nr": {
+        "name": "Cellular band 5G"
+      },
+      "cellular_rsrp_nr": {
+        "name": "Cellular RSRP 5G"
+      },
+      "cellular_rsrq_nr": {
+        "name": "Cellular RSRQ 5G"
+      },
+      "cellular_sinr_nr": {
+        "name": "Cellular SINR 5G"
       },
       "cellular_network": {
         "name": "Cellular network"
+      },
+      "cellular_apn": {
+        "name": "Cellular APN"
       },
       "sms_messages": {
         "name": "Unread messages"
@@ -161,6 +203,12 @@
       "repeater_bssid": {
         "name": "Repeater BSSID"
       },
+      "fan_speed": {
+        "name": "Fan speed"
+      },
+      "fan_temperature": {
+        "name": "Fan threshold temperature"
+      },
       "cellular_ipv4": {
         "name": "Cellular WAN IPv4"
       },
@@ -172,17 +220,77 @@
       },
       "ovpn_server_users": {
         "name": "OpenVPN server users"
+      },
+      "wan_status": {
+        "name": "WAN status"
+      },
+      "firewall_rules": {
+        "name": "Firewall rules"
+      },
+      "port_forwards": {
+        "name": "Port forwards"
+      },
+      "wan_download_rate": {
+        "name": "WAN download rate"
+      },
+      "wan_upload_rate": {
+        "name": "WAN upload rate"
+      },
+      "wan_download_total": {
+        "name": "WAN total download"
+      },
+      "wan_upload_total": {
+        "name": "WAN total upload"
+      },
+      "battery_temperature": {
+        "name": "Battery temperature"
+      },
+      "battery_charge": {
+        "name": "Battery charge"
+      },
+      "battery_charging_status": {
+        "name": "Battery charging status"
+      },
+      "rx_rate": {
+        "name": "Download rate"
+      },
+      "tx_rate": {
+        "name": "Upload rate"
+      },
+      "total_rx": {
+        "name": "Total download"
+      },
+      "total_tx": {
+        "name": "Total upload"
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "traffic_total": {
+        "name": "{sim} Total traffic"
+      },
+      "days_until_reset": {
+        "name": "{sim} Days until reset"
+      },
+      "data_limit": {
+        "name": "{sim} Data limit"
+      },
+      "cellular_cell_id": {
+        "name": "Serving cell ID"
       }
     },
     "binary_sensor": {
-      "internet": {
-        "name": "Internet"
-      },
       "repeater_connected": {
         "name": "Repeater connected"
       },
       "repeater_bare_mode": {
         "name": "Repeater bare mode"
+      },
+      "fan_running": {
+        "name": "Fan status"
+      },
+      "battery_abnormal": {
+        "name": "Battery abnormal"
       }
     },
     "button": {
@@ -194,6 +302,9 @@
       },
       "scan_wifi": {
         "name": "Scan WiFi networks"
+      },
+      "test_fan": {
+        "name": "Fan test"
       }
     },
     "select": {
@@ -238,13 +349,27 @@
       "adguard_dns_enabled": {
         "name": "AdGuard Home DNS"
       },
+      "firewall_dmz": {
+        "name": "Firewall DMZ"
+      },
+      "wan_access_ping": {
+        "name": "WAN Ping Access"
+      },
+      "wan_access_https": {
+        "name": "WAN HTTPS Access"
+      },
+      "wan_access_ssh": {
+        "name": "WAN SSH Access"
+      },
       "parental_control": {
         "name": "Parental control"
       },
       "internet_access": {
         "name": "Internet access"
       }
-    }
+    },
+    "number": {},
+    "update": {}
   },
   "services": {
     "send_sms": {
@@ -381,6 +506,125 @@
         }
       }
     },
+    "set_fan_temperature": {
+      "name": "Set fan threshold temperature",
+      "description": "Set the temperature threshold at which the fan should start running.",
+      "fields": {
+        "temperature": {
+          "name": "Threshold temperature",
+          "description": "Trigger temperature in Celsius (70-90)."
+        },
+        "mac": {
+          "name": "MAC address",
+          "description": "Optional MAC of the target router."
+        }
+      }
+    },
+    "add_firewall_rule": {
+      "name": "Add firewall rule",
+      "description": "Add a custom firewall rule to the router.",
+      "fields": {
+        "name": {
+          "name": "Name"
+        },
+        "src": {
+          "name": "Source Zone"
+        },
+        "src_ip": {
+          "name": "Source IP"
+        },
+        "src_mac": {
+          "name": "Source MAC"
+        },
+        "src_port": {
+          "name": "Source Port"
+        },
+        "proto": {
+          "name": "Protocol"
+        },
+        "dest": {
+          "name": "Destination Zone"
+        },
+        "dest_ip": {
+          "name": "Destination IP"
+        },
+        "dest_port": {
+          "name": "Destination Port"
+        },
+        "target": {
+          "name": "Target"
+        },
+        "enabled": {
+          "name": "Enabled"
+        }
+      }
+    },
+    "remove_firewall_rule": {
+      "name": "Remove firewall rule",
+      "description": "Remove an existing firewall rule.",
+      "fields": {
+        "rule_id": {
+          "name": "Rule ID"
+        },
+        "remove_all": {
+          "name": "Remove all"
+        }
+      }
+    },
+    "add_port_forward": {
+      "name": "Add port forward",
+      "description": "Add a port forwarding rule.",
+      "fields": {
+        "name": {
+          "name": "Name"
+        },
+        "src": {
+          "name": "Source Zone"
+        },
+        "src_dport": {
+          "name": "Source Port"
+        },
+        "proto": {
+          "name": "Protocol"
+        },
+        "dest": {
+          "name": "Destination Zone"
+        },
+        "dest_ip": {
+          "name": "Destination IP"
+        },
+        "dest_port": {
+          "name": "Destination Port"
+        },
+        "enabled": {
+          "name": "Enabled"
+        }
+      }
+    },
+    "remove_port_forward": {
+      "name": "Remove port forward",
+      "description": "Remove an existing port forwarding rule.",
+      "fields": {
+        "rule_id": {
+          "name": "Rule ID"
+        },
+        "remove_all": {
+          "name": "Remove all"
+        }
+      }
+    },
+    "set_dmz": {
+      "name": "Set DMZ",
+      "description": "Configure DMZ settings.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled"
+        },
+        "dest_ip": {
+          "name": "Destination IP"
+        }
+      }
+    },
     "playground": {
       "name": "API Playground",
       "description": "Send a custom JSON-RPC or ubus request to the router.",
@@ -398,6 +642,59 @@
           "description": "Optional parameters or body for the request."
         }
       }
+    }
+  },
+  "exceptions": {
+    "action_no_response": {
+      "message": "The router at {host} did not respond while trying to {action}."
+    },
+    "action_credentials_rejected": {
+      "message": "The router at {host} rejected the credentials while trying to {action}. Reauthenticate and retry."
+    },
+    "action_router_error": {
+      "message": "The router at {host} could not {action}: {error}"
+    },
+    "action_failed": {
+      "message": "The router at {host} failed to {action}: {error}"
+    },
+    "switch_action_failed": {
+      "message": "Could not {action}: {error}"
+    },
+    "vpn_dashboard_unavailable": {
+      "message": "The VPN dashboard is not available on this firmware."
+    },
+    "sms_modem_missing": {
+      "message": "No SMS-capable GL.iNet modem was found."
+    },
+    "sms_send_rejected": {
+      "message": "The router did not accept the SMS send request."
+    },
+    "sms_modem_bus_missing": {
+      "message": "No GL.iNet modem bus is available for SMS removal."
+    },
+    "feature_not_enabled": {
+      "message": "{service} is not enabled for router {mac}."
+    },
+    "no_entries_loaded": {
+      "message": "No GL.iNet config entries are loaded."
+    },
+    "router_not_found": {
+      "message": "No GL.iNet router was found for MAC address {mac}."
+    },
+    "api_communication_error": {
+      "message": "Error communicating with the router API: {error}"
+    },
+    "router_unreachable": {
+      "message": "The router at {host} did not respond."
+    },
+    "router_info_unavailable": {
+      "message": "Unable to retrieve router information during setup."
+    }
+  },
+  "issues": {
+    "tls_verification_enabled": {
+      "title": "TLS certificate verification is enabled",
+      "description": "Home Assistant validates the certificate of the router at {host}. Self-signed certificates fail this check. Turn off **Verify SSL Certificate** in the integration options if the router uses a self-signed certificate."
     }
   }
 }

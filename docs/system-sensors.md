@@ -6,32 +6,44 @@ The integration exposes system status sensors that are always available regardle
 
 | Entity | Source | Notes |
 | --- | --- | --- |
-| **CPU temperature** | `system/get_status` | Diagnostic sensor. Available when supported by the router. |
-| **Load avg (1m)** | `system/get_status` | Diagnostic sensor. |
-| **Load avg (5m)** | `system/get_status` | Diagnostic sensor. |
-| **Load avg (15m)** | `system/get_status` | Diagnostic sensor. |
-| **Memory usage** | `system/get_status` | Calculated from total/free memory. |
-| **Flash usage** | `system/get_status` | Calculated from total/free flash. |
+| **CPU temperature** | `system/get_status` | Diagnostic sensor, in °C. Available when supported by the router. |
+| **Load avg (1m)** | `system/get_status` | Diagnostic sensor. Dimensionless, so it has no unit; reported to two decimal places. **Disabled by default.** |
+| **Load avg (5m)** | `system/get_status` | Diagnostic sensor. Dimensionless. **Disabled by default.** |
+| **Load avg (15m)** | `system/get_status` | Diagnostic sensor. Dimensionless. **Disabled by default.** |
+| **Memory usage** | `system/get_status` | Percentage (`%`), calculated from total/free memory and rounded to one decimal place. Total and free bytes are exposed as attributes. |
+| **Flash usage** | `system/get_status` | Percentage (`%`), calculated from total/free flash and rounded to one decimal place. |
 | **Uptime** | `system/get_status` | Timestamp sensor. |
-| **Fan speed** | `fan/get_status` | Diagnostic sensor showing current fan RPM. Available on routers with a fan. |
+| **Fan speed** | `fan/get_status` | Diagnostic sensor showing current fan RPM, with `running` and `temperature_threshold` attributes. Available on routers with a fan. |
 | **Fan threshold temperature** | `fan/get_config` | Diagnostic sensor showing the current fan temperature threshold. Available on routers with a fan. |
+
+> Load averages and memory/flash usage are diagnostic sensors with a
+> `measurement` state class, so Home Assistant keeps long-term statistics for
+> them. The load averages are disabled by default because they change on every
+> poll; enable them from the entity settings when you are investigating load.
 
 ## Internet and Traffic
 
 | Entity | Source | Notes |
 | --- | --- | --- |
 | **WAN status (per interface)** | `edgerouter/get_status` | One sensor per detected WAN interface (e.g., Ethernet 1, Ethernet 2, Repeater, Cellular, Tethering). Reports `Up`, `Down`, or `Unknown`. Specific interfaces and protocols (IPv4/IPv6) can be configured via the **WAN Status Monitors** option in the options flow. |
-| **Connected clients** | `clients/get_online` | Count of currently online tracked clients. |
+| **Connected clients** | `clients/get_online` | Count of currently online tracked clients. Unitless: Home Assistant has no unit for a count, and giving it one would break its long-term statistics. |
 
 ## Client Bandwidth
 
-Each tracked client includes real-time diagnostic sensors attached to the client device:
+Each tracked client includes diagnostic sensors attached to the client device:
 
-- **Download rate** — current download bandwidth.
-- **Upload rate** — current upload bandwidth.
-- **IP address** — current IP address of the client.
+| Entity | Notes |
+| --- | --- |
+| **Download rate** | Current download bandwidth. **Disabled by default** — it changes on every poll and is rarely wanted. |
+| **Upload rate** | Current upload bandwidth. **Disabled by default.** |
+| **Total download** | Cumulative bytes downloaded by this client. `total_increasing`, so it works with the utility meter helper and long-term statistics. Enabled by default. |
+| **Total upload** | Cumulative bytes uploaded by this client. Enabled by default. |
+| **IP address** | Current IP address of the client. |
 
-These sensors are created only when the router reports bandwidth fields in the client list. Rates are calculated from delta changes between polls when explicit rate fields are missing.
+These sensors are created only when the router reports bandwidth fields in the
+client list. Rates are calculated from delta changes between polls when explicit
+rate fields are missing. Byte counters are rounded to the nearest kilobyte so
+the recorder stores a row only when the value meaningfully changes.
 
 ## Related Pages
 

@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from .api.const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR
+
 DOMAIN = "glinet_router"
 API_PATH = "/rpc"
 INTEGRATION_NAME = "GL.iNet Router"
@@ -67,7 +71,31 @@ FEATURE_OPTIONS = [
 # reporting the underlying values, but firmware 4.8 still provides them, so
 # these sensors stay registered on 4.8 only. Keeping the list in one place
 # makes the registration gate and the entity-registry cleanup agree.
-LEGACY_CELLULAR_SENSOR_KEYS = frozenset({"cellular_signal", "cellular_rssi", "cellular_network"})
+LEGACY_CELLULAR_SENSOR_KEYS = frozenset({"cellular_rssi", "cellular_network"})
+
+CELLULAR_RAT_SENSOR_KEYS: dict[str, str] = {
+    "cellular_band_lte": CELLULAR_RAT_LTE,
+    "cellular_rsrp_lte": CELLULAR_RAT_LTE,
+    "cellular_rsrq_lte": CELLULAR_RAT_LTE,
+    "cellular_sinr_lte": CELLULAR_RAT_LTE,
+    "cellular_band_nr": CELLULAR_RAT_NR,
+    "cellular_rsrp_nr": CELLULAR_RAT_NR,
+    "cellular_rsrq_nr": CELLULAR_RAT_NR,
+    "cellular_sinr_nr": CELLULAR_RAT_NR,
+}
+
+SUPERSEDED_CELLULAR_SENSOR_KEYS = frozenset(
+    {
+        "cellular_cell_id_lte",
+        "cellular_cell_id_nr",
+        "cellular_band",
+        "cellular_cell_id",
+        "cellular_rsrp",
+        "cellular_rsrq",
+        "cellular_sinr",
+        "cellular_signal",
+    }
+)
 
 
 SERVICE_GET_SMS = "get_sms"

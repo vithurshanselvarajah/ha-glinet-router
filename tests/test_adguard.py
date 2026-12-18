@@ -1,6 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.glinet_router.hub import GLinetHub
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.models import AdGuardStatus
 
 

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
-import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.components.device_tracker import CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PASSWORD, CONF_USERNAME
@@ -21,7 +21,6 @@ from .const import (
     CONF_CLEANUP_DEVICES,
     CONF_ENABLED_FEATURES,
     CONF_PARALLEL_REQUESTS,
-    CONF_SCAN_INTERVAL,
     CONF_TITLE,
     CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
     CONF_UNKNOWN_DEVICES_FILTER_MODE,
@@ -59,6 +58,8 @@ from .utils import compute_mac_offset
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+
+    from .types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -140,29 +141,29 @@ def _config_schema(
     defaults: dict[str, Any] | None = None,
     wan_interfaces: list[str] | None = None,
     discovered_devices: dict[str, str] | None = None,
-) -> vol.Schema:
+) -> probatio.Schema:
     defaults = defaults or {}
     wan_interfaces = wan_interfaces or DEFAULT_WAN_INTERFACES
     selected_interfaces = _wan_interfaces_from_monitors(defaults.get(CONF_WAN_STATUS_MONITORS, []))
     wan_interfaces = [*dict.fromkeys([*wan_interfaces, *selected_interfaces])]
 
     schema_dict = {
-        vol.Required(CONF_HOST, default=DEFAULT_URL): selector.TextSelector(
+        probatio.Required(CONF_HOST, default=DEFAULT_URL): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
         ),
-        vol.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD): selector.TextSelector(
+        probatio.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
         ),
-        vol.Required(CONF_VERIFY_SSL, default=False): bool,
-        vol.Optional(
+        probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+        probatio.Optional(
             CONF_PARALLEL_REQUESTS,
             default=defaults.get(CONF_PARALLEL_REQUESTS, DEFAULT_PARALLEL_REQUESTS),
         ): selector.BooleanSelector(),
-        vol.Optional(
+        probatio.Optional(
             CONF_CONSIDER_HOME,
             default=DEFAULT_CONSIDER_HOME.total_seconds(),
-        ): vol.All(vol.Coerce(int), vol.Clamp(min=0, max=900)),
-        vol.Optional(
+        ): probatio.All(probatio.Coerce(int), probatio.Clamp(min=0, max=900)),
+        probatio.Optional(
             CONF_ENABLED_FEATURES,
             default=DEFAULT_ENABLED_FEATURES,
         ): selector.SelectSelector(
@@ -171,7 +172,7 @@ def _config_schema(
                 multiple=True,
             )
         ),
-        vol.Optional(
+        probatio.Optional(
             CONF_WAN_STATUS_MONITORS,
             default=defaults.get(
                 CONF_WAN_STATUS_MONITORS,
@@ -183,16 +184,12 @@ def _config_schema(
                 multiple=True,
             )
         ),
-        vol.Optional(
-            CONF_SCAN_INTERVAL,
-            default=30,
-        ): vol.All(vol.Coerce(int), vol.Clamp(min=10, max=300)),
-        vol.Optional(CONF_ADD_ALL_DEVICES, default=False): bool,
-        vol.Optional(
+        probatio.Optional(CONF_ADD_ALL_DEVICES, default=False): bool,
+        probatio.Optional(
             CONF_CLEANUP_DEVICES,
             default=0,
-        ): vol.All(vol.Coerce(int), vol.Clamp(min=0, max=10080)),
-        vol.Optional(
+        ): probatio.All(probatio.Coerce(int), probatio.Clamp(min=0, max=10080)),
+        probatio.Optional(
             CONF_UNKNOWN_DEVICES_FILTER_MODE,
             default=defaults.get(
                 CONF_UNKNOWN_DEVICES_FILTER_MODE,
@@ -211,7 +208,7 @@ def _config_schema(
 
     if discovered_devices:
         schema_dict[
-            vol.Optional(
+            probatio.Optional(
                 CONF_UNKNOWN_DEVICES_FILTER_SELECT,
                 default=defaults.get(CONF_UNKNOWN_DEVICES_FILTER_SELECT, []),
             )
@@ -224,7 +221,7 @@ def _config_schema(
         )
 
     schema_dict[
-        vol.Optional(
+        probatio.Optional(
             CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
             default="",
         )
@@ -235,7 +232,7 @@ def _config_schema(
         )
     )
 
-    return vol.Schema(schema_dict)
+    return probatio.Schema(schema_dict)
 
 
 STEP_USER_DATA_SCHEMA = _config_schema()
@@ -257,8 +254,10 @@ class SetupHub:
     async def check_reachable(self) -> bool:
         try:
             return await self.router.is_router_reachable(self.username)
-        except (ConnectionError, TypeError, TimeoutError, OSError):
-            _LOGGER.exception("Failed to connect to %s", self.host)
+        except (ConnectionError, TypeError, TimeoutError, OSError) as err:
+            # An unreachable host is an expected outcome during discovery, not a
+            # fault worth a traceback: DHCP sees every device on the network.
+            _LOGGER.debug("Failed to connect to %s: %s", self.host, err)
             return False
 
     async def attempt_login(self, password: str) -> bool:
@@ -266,7 +265,7 @@ class SetupHub:
             await self.router.authenticate(self.username, password)
             info = await self.router.system.get_info()
         except (ConnectionRefusedError, TimeoutError, OSError) as exc:
-            _LOGGER.exception("Connection failure during GL.iNet validation")
+            _LOGGER.debug("Connection failure during GL.iNet validation: %s", exc)
             raise ConnectionError from exc
         except NonZeroResponse:
             _LOGGER.info("Failed to authenticate with GL.iNet router during validation")
@@ -312,6 +311,8 @@ async def process_user_input(
             CONF_HOST: data[CONF_HOST],
             CONF_PASSWORD: data.get(CONF_PASSWORD, DEFAULT_PASSWORD) if valid_auth else "",
             CONF_VERIFY_SSL: verify_ssl_choice,
+        },
+        "options": {
             CONF_CONSIDER_HOME: data.get(
                 CONF_CONSIDER_HOME,
                 DEFAULT_CONSIDER_HOME.total_seconds(),
@@ -323,10 +324,6 @@ async def process_user_input(
             CONF_WAN_STATUS_MONITORS: data.get(
                 CONF_WAN_STATUS_MONITORS,
                 _default_wan_status_monitors(hub.wan_interfaces),
-            ),
-            CONF_SCAN_INTERVAL: data.get(
-                CONF_SCAN_INTERVAL,
-                30,
             ),
             CONF_ADD_ALL_DEVICES: data.get(CONF_ADD_ALL_DEVICES, False),
             CONF_CLEANUP_DEVICES: data.get(CONF_CLEANUP_DEVICES, 0),
@@ -351,11 +348,12 @@ async def process_user_input(
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         self._discovered_data: dict[str, Any] | None = None
 
+    @override
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -372,7 +370,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 unique_id = format_mac(info[CONF_MAC])
                 await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=info[CONF_TITLE], data=info["data"])
+                return self.async_create_entry(
+                    title=info[CONF_TITLE],
+                    data=info["data"],
+                    options=info["options"],
+                )
 
         defaults = user_input or self._discovered_data or {}
         return self.async_show_form(
@@ -384,13 +386,14 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    @override
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
         discovery_input = {CONF_HOST: f"http://{discovery_info.ip}"}
         self._async_abort_entries_match(discovery_input)
 
         unique_id = compute_mac_offset(discovery_info.macaddress, -1).lower()
         await self.async_set_unique_id(unique_id)
-        self._abort_if_unique_id_configured()
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_input[CONF_HOST]})
 
         if {unique_id, format_mac(discovery_info.macaddress)}.intersection(
             self._async_current_ids(include_ignore=True)
@@ -406,12 +409,113 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except CannotConnect:
             return self.async_abort(reason="cannot_connect")
 
-        self._discovered_data = entry["data"]
+        self._discovered_data = entry["data"] | entry["options"]
         return await self.async_step_user()
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            data = {
+                CONF_HOST: entry.data[CONF_HOST],
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+                CONF_VERIFY_SSL: entry.data.get(CONF_VERIFY_SSL, False),
+            }
+            try:
+                info = await process_user_input(data, self.hass)
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except Exception:
+                _LOGGER.exception("Unexpected exception")
+                errors["base"] = "unknown"
+            else:
+                await self.async_set_unique_id(format_mac(info[CONF_MAC]))
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        CONF_PASSWORD: data[CONF_PASSWORD],
+                        CONF_VERIFY_SSL: data[CONF_VERIFY_SSL],
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_PASSWORD): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    )
+                }
+            ),
+            description_placeholders={"host": entry.data[CONF_HOST]},
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            data = {
+                CONF_HOST: user_input[CONF_HOST],
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+                CONF_VERIFY_SSL: user_input[CONF_VERIFY_SSL],
+            }
+            try:
+                info = await process_user_input(data, self.hass)
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except Exception:
+                _LOGGER.exception("Unexpected exception")
+                errors["base"] = "unknown"
+            else:
+                await self.async_set_unique_id(format_mac(info[CONF_MAC]))
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates=data,
+                )
+
+        current = {
+            CONF_HOST: entry.data[CONF_HOST],
+            CONF_PASSWORD: entry.data.get(CONF_PASSWORD, DEFAULT_PASSWORD),
+            CONF_VERIFY_SSL: entry.data.get(CONF_VERIFY_SSL, False),
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(
+                    {
+                        probatio.Required(CONF_HOST): selector.TextSelector(
+                            selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+                        ),
+                        probatio.Required(CONF_PASSWORD): selector.TextSelector(
+                            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                        ),
+                        probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+                    }
+                ),
+                current,
+            ),
+            description_placeholders={"host": entry.data[CONF_HOST]},
+            errors=errors,
+        )
 
     @staticmethod
     @callback
-    def async_get_options_flow(_: config_entries.ConfigEntry) -> OptionsFlowHandler:
+    @override
+    def async_get_options_flow(_: GLinetConfigEntry) -> OptionsFlowHandler:
         return OptionsFlowHandler()
 
 
@@ -429,10 +533,15 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
             else:
-                return self.async_create_entry(
-                    title="",
-                    data=self.config_entry.options | info["data"],
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    data={**self.config_entry.data, **info["data"]},
                 )
+                # Options hold settings only: connection keys live in data.
+                settings = {
+                    key: value for key, value in info["options"].items() if key not in info["data"]
+                }
+                return self.async_create_entry(title="", data=settings)
 
         defaults = {**self.config_entry.data, **self.config_entry.options}
         wan_interfaces = None

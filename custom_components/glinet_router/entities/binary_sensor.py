@@ -1,25 +1,26 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_MCU_BATTERY, FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ParentalGroup
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+    from ..types import GLinetConfigEntry
+
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     entities: list[BinarySensorEntity] = [FanRunningBinarySensor(hub)]
     if hub.feature_enabled(FEATURE_REPEATER):
         entities.extend(
@@ -38,26 +39,27 @@ async def async_setup_entry(
     async_add_entities(entities, True)
 
 
-class RepeaterConnectedBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Repeater connected"
+class RepeaterConnectedBinarySensor(GLinetEntity, BinarySensorEntity):
+    _attr_translation_key = "repeater_connected"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_icon = "mdi:wifi-sync"
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/repeater_connected"
+        return f"uid/{self._hub.device_mac}/repeater_connected"
 
     @property
+    @override
     def is_on(self) -> bool | None:
         return self._hub.repeater_connected
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         status = self._hub.repeater_status
         if status is None:
@@ -78,8 +80,7 @@ class RepeaterConnectedBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEn
         return attrs if attrs else None
 
 
-class RepeaterBareModeBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
+class RepeaterBareModeBinarySensor(GLinetEntity, BinarySensorEntity):
     _attr_translation_key = "repeater_bare_mode"
     _attr_icon = "mdi:wifi-off"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -87,21 +88,20 @@ class RepeaterBareModeBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEnt
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/repeater_bare_mode"
+        return f"uid/{self._hub.device_mac}/repeater_bare_mode"
 
     @property
+    @override
     def is_on(self) -> bool | None:
         return self._hub.repeater_bare_mode
 
 
-class FanRunningBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Fan status"
-    _attr_translation_key = "fan_status"
+class FanRunningBinarySensor(GLinetEntity, BinarySensorEntity):
+    _attr_translation_key = "fan_running"
     _attr_device_class = BinarySensorDeviceClass.RUNNING
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:fan"
@@ -109,17 +109,19 @@ class FanRunningBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/fan_running"
+        return f"uid/{self._hub.device_mac}/fan_running"
 
     @property
+    @override
     def is_on(self) -> bool | None:
         return self._hub.fan_running
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         attrs: dict[str, Any] = {}
         if self._hub.fan_speed is not None:
@@ -129,22 +131,22 @@ class FanRunningBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
         return attrs if attrs else None
 
 
-class GLinetBatteryAbnormalBinarySensor(CoordinatorEntity[GLinetHub], BinarySensorEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Battery abnormal"
+class GLinetBatteryAbnormalBinarySensor(GLinetEntity, BinarySensorEntity):
+    _attr_translation_key = "battery_abnormal"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:battery-alert"
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_binary_sensor/{self._hub.device_mac}/battery_abnormal"
+        return f"uid/{self._hub.device_mac}/battery_abnormal"
 
     @property
+    @override
     def is_on(self) -> bool | None:
         status = self._hub.router_status
         if status is None or "abnormal" not in status.mcu:
@@ -152,6 +154,7 @@ class GLinetBatteryAbnormalBinarySensor(CoordinatorEntity[GLinetHub], BinarySens
         return bool(status.mcu.get("abnormal"))
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         status = self._hub.router_status
         if status is None:
@@ -163,10 +166,9 @@ class GLinetBatteryAbnormalBinarySensor(CoordinatorEntity[GLinetHub], BinarySens
 
 
 class GLinetParentalControlGroupOverrideBinarySensor(
-    CoordinatorEntity[GLinetHub],
+    GLinetEntity,
     BinarySensorEntity,
 ):
-    _attr_has_entity_name = True
     _attr_icon = "mdi:timer-alert"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -174,25 +176,25 @@ class GLinetParentalControlGroupOverrideBinarySensor(
         super().__init__(hub)
         self._hub = hub
         self._group = group
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return (
-            f"glinet_binary_sensor/{self._hub.device_mac}/"
-            f"parental_control_group_{self._group.id}_override"
-        )
+        return f"uid/{self._hub.device_mac}/parental_control_group_{self._group.id}_override"
 
     @property
+    @override
     def name(self) -> str:
         return f"Parental control {self._group.name} override"
 
     @property
+    @override
     def is_on(self) -> bool | None:
         self._group = self._hub.parental_groups.get(self._group.id, self._group)
         return self._group.brief
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         attrs: dict[str, Any] = {}
         if self._group.rule:

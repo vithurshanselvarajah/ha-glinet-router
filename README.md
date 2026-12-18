@@ -42,7 +42,7 @@ This integration gives you a lot of useful router data and controls out of the b
 
 | Module | What it adds | Docs |
 | --- | --- | --- |
-| Cellular | Cellular signal and network sensors, plus modem diagnostics | [Cellular](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/cellular) |
+| Cellular | Per-radio (4G/5G) band, cell ID, RSRP, RSRQ and SINR sensors, cellular mode, APN, WAN IP, per-SIM traffic and data limits | [Cellular](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/cellular) |
 | Repeater | Scan nearby Wi-Fi networks, connect or disconnect, and manage saved networks | [Repeater](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/repeater) |
 | SMS | Send, receive, and delete text messages from the router's SIM card | [SMS](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/sms) |
 | VPNs | WireGuard client/server, OpenVPN client/server, Tailscale, and ZeroTier toggles | [WireGuard Client](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/wireguard-client), [WireGuard Server](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/wireguard-server), [OpenVPN Client](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/openvpn-client), [OpenVPN Server](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/openvpn-server), [Tailscale](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/tailscale), [ZeroTier](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/zerotier) |
@@ -81,8 +81,10 @@ You can turn optional features on or off during setup, or later from the Configu
 1. In Home Assistant, go to Settings > Devices & services.
 2. Click Add Integration in the bottom-right corner.
 3. Search for GL.iNet and select it.
-4. Enter your router URL (default: `http://192.168.8.1`) and admin password.
-5. Choose your setup options, including whether you want device tracking, update frequency, and any optional features enabled.
+4. Enter your **Router Address** (default `http://192.168.8.1`) and **Admin Password** — the same password you use for the router's web UI.
+5. Adjust the optional settings: **Verify SSL Certificate**, **Faster updates (parallel fetching)**, **Away Delay**, **Enabled features**, **Monitored WAN status sensors**, and the unknown-device discovery and filter options. The integration tests the connection before saving.
+
+Every field can be changed afterwards under **Configure** on the integration card. See [Setup parameters](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/Home#setup-parameters) for what each field does.
 
 ---
 

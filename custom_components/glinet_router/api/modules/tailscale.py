@@ -36,7 +36,7 @@ class TailscaleModule(BaseModule):
             return True
         try:
             config = await self.get_config()
-            return config is not False
+            return bool(config)
         except APIClientError:
             return False
 

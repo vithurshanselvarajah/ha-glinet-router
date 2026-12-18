@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
     CONF_ID,
@@ -14,7 +13,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
-from .hub import GLinetHub
+from .types import GLinetConfigEntry
 
 TO_REDACT = {
     CONF_HOST,
@@ -41,9 +40,9 @@ TO_REDACT = {
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
+    hass: HomeAssistant, entry: GLinetConfigEntry
 ) -> dict[str, Any]:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
 
     diag_data = {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
@@ -102,6 +101,8 @@ async def async_get_config_entry_diagnostics(
                         "signal": modem.get("signal"),
                         "network_type": modem.get("network_type"),
                         "cell_info": modem.get("cell_info"),
+                        "cell_info_lte": modem.get("cell_info_lte"),
+                        "cell_info_nr": modem.get("cell_info_nr"),
                         "apn": modem.get("apn") or modem.get("simcard", {}).get("apn"),
                     }
                     for modem in hub.cellular_status.get("modems", [])

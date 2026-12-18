@@ -118,7 +118,7 @@ def test_wan_status_helpers_report_interface_protocol_state() -> None:
     sensor = WanStatusSensor(hub, "wan", {"ipv4", "ipv6"})
 
     assert sensor._attr_name == "Ethernet 1 status"
-    assert sensor.unique_id == "glinet_sensor/00:11:22:33:44:55/wan_status_wan"
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/wan_status_wan"
     assert sensor.native_value == "Up"
     assert sensor.extra_state_attributes == {
         "interface": "wan",
@@ -292,16 +292,28 @@ async def test_legacy_cellular_sensors_registered_only_on_firmware_4_8() -> None
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS
 
     keys = {d.key for d in HUB_SENSORS}
-    for legacy in ("cellular_signal", "cellular_rssi", "cellular_network"):
+    for legacy in ("cellular_rssi", "cellular_network"):
         assert legacy in keys
+    assert "cellular_signal" not in keys
     for expected in (
+        "cellular_mode",
+        "cellular_band_lte",
+        "cellular_band_nr",
+        "cellular_rsrp_lte",
+        "cellular_rsrp_nr",
+        "cellular_rsrq_lte",
+        "cellular_sinr_lte",
+        "cellular_apn",
+    ):
+        assert expected in keys
+    for superseded in (
         "cellular_band",
         "cellular_rsrp",
         "cellular_rsrq",
         "cellular_sinr",
-        "cellular_apn",
+        "cellular_signal",
     ):
-        assert expected in keys
+        assert superseded not in keys
 
 
 async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
@@ -309,7 +321,7 @@ async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
 
     legacy_descriptions = [
         next(d for d in HUB_SENSORS if d.key == key)
-        for key in ("cellular_signal", "cellular_rssi", "cellular_network")
+        for key in ("cellular_rssi", "cellular_network")
     ]
 
     hub_48 = types.SimpleNamespace(
@@ -343,7 +355,7 @@ async def test_legacy_cellular_sensors_enabled_only_on_firmware_4_8() -> None:
 async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload() -> None:
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS
 
-    legacy_keys = {"cellular_signal", "cellular_rssi", "cellular_network"}
+    legacy_keys = {"cellular_rssi", "cellular_network"}
     descriptions = {d.key: d for d in HUB_SENSORS if d.key in legacy_keys}
 
     hub = types.SimpleNamespace(
@@ -372,7 +384,6 @@ async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload(
         }
     )
 
-    assert descriptions["cellular_signal"].value_fn(hub) == -71
     assert descriptions["cellular_rssi"].value_fn(hub) == -71
     assert descriptions["cellular_network"].value_fn(hub) == "Vodafone"
 
@@ -380,8 +391,8 @@ async def test_legacy_cellular_sensors_resolve_values_from_firmware_4_8_payload(
 def test_cellular_rsrp_remains_enabled_on_firmware_4_9() -> None:
     from custom_components.glinet_router.entities.sensor import HUB_SENSORS, _sensor_is_enabled
 
-    desc_rsrp = next(d for d in HUB_SENSORS if d.key == "cellular_rsrp")
-    desc_band = next(d for d in HUB_SENSORS if d.key == "cellular_band")
+    desc_rsrp = next(d for d in HUB_SENSORS if d.key == "cellular_rsrp_lte")
+    desc_band = next(d for d in HUB_SENSORS if d.key == "cellular_band_lte")
     desc_apn = next(d for d in HUB_SENSORS if d.key == "cellular_apn")
 
     hub_49_enabled = types.SimpleNamespace(
@@ -501,7 +512,7 @@ def test_cellular_status_keeps_aggregate_on_firmware_4_8() -> None:
 
 
 def test_normalise_traffic_config_4_8_with_one_sim_present() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": True,
@@ -551,7 +562,7 @@ def test_normalise_traffic_config_4_8_with_one_sim_present() -> None:
 
 
 def test_normalise_traffic_config_4_8_when_no_sim_has_traffic() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": False,
@@ -568,7 +579,7 @@ def test_normalise_traffic_config_4_8_when_no_sim_has_traffic() -> None:
 
 
 def test_normalise_traffic_config_4_8_tolerates_missing_limit_block() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "sim1_traffic_total": 42,
@@ -586,7 +597,7 @@ def test_normalise_traffic_config_4_8_tolerates_missing_limit_block() -> None:
 
 
 def test_normalise_traffic_config_4_9_with_traffic_and_limit() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": True,
@@ -630,7 +641,7 @@ def test_normalise_traffic_config_4_9_with_traffic_and_limit() -> None:
 
 
 def test_normalise_traffic_config_4_9_handles_only_traffic_array() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "save_to_flash": False,
@@ -651,7 +662,7 @@ def test_normalise_traffic_config_4_9_handles_only_traffic_array() -> None:
 
 
 def test_normalise_traffic_config_4_9_handles_esim_type() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     response = {
         "traffic": [
@@ -666,14 +677,14 @@ def test_normalise_traffic_config_4_9_handles_esim_type() -> None:
 
 
 def test_normalise_traffic_config_returns_empty_for_non_dict() -> None:
-    from custom_components.glinet_router.hub_helpers import _normalise_traffic_config
+    from custom_components.glinet_router.coordinator_helpers import _normalise_traffic_config
 
     assert _normalise_traffic_config(None, is_firmware_4_9=True) == []
     assert _normalise_traffic_config("not-a-dict", is_firmware_4_9=False) == []
 
 
 def test_compute_days_until_reset_disabled_returns_none() -> None:
-    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
+    from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
     record = {
         "limit_enabled": False,
@@ -686,7 +697,7 @@ def test_compute_days_until_reset_disabled_returns_none() -> None:
 
 
 def test_compute_days_until_reset_unknown_period_returns_none() -> None:
-    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
+    from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
     record = {
         "limit_enabled": True,
@@ -701,7 +712,7 @@ def test_compute_days_until_reset_unknown_period_returns_none() -> None:
 def test_compute_days_until_reset_month_anchor_in_future() -> None:
     from datetime import datetime
 
-    from custom_components.glinet_router.hub_helpers import _compute_days_until_reset
+    from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
     now = datetime.now()
     target_day = 5 if now.day < 5 else 20
@@ -774,16 +785,17 @@ def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
     by_key = {d.key: d for d in descs}
     assert by_key["traffic_total"].value_fn(hub, 1, 0) == 4096
     assert by_key["days_until_reset"].value_fn(hub, 1, 0) == 12
-    assert by_key["data_limit"].value_fn(hub, 1, 0) == 10
+    assert by_key["data_limit"].value_fn(hub, 1, 0) == 10 * 1024**3
 
     for d in descs:
         assert d.value_fn(hub, 2, 0) is None
 
     traffic_sensor = CellularTrafficSensor(hub=hub, entity_description=by_key["traffic_total"])
     assert traffic_sensor.unique_id == (
-        "glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total"
+        "uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total"
     )
-    assert traffic_sensor._attr_name == "SIM 1 Traffic total"
+    assert traffic_sensor.translation_key == "traffic_total"
+    assert traffic_sensor.translation_placeholders == {"sim": "SIM 1"}
     assert traffic_sensor.native_value == 4096
     assert traffic_sensor.available is True
 
@@ -960,7 +972,7 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
 
     callback = sensor_module._make_register_cellular_limit_sensors_callback(hub, _capture)
 
-    _make_entry("glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total")
+    _make_entry("uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total")
     callback()
     assert any("data_limit" in uid for uid in added)
     assert any("days_until_reset" in uid for uid in added)
@@ -980,6 +992,45 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
     er_module.async_entries_for_config_entry = original_entries
 
 
+def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
+    from custom_components.glinet_router.entities import sensor as sensor_module
+
+    hub = types.SimpleNamespace(
+        feature_enabled=lambda feature: True,
+        device_mac="00:11:22:33:44:55",
+        device_info={},
+        hass=object(),
+        last_update_success=True,
+        is_firmware_4_9_or_above=False,
+        wan_status_monitors=None,
+        kmwan_status={"interfaces": []},
+        cellular_status={
+            "modems": [
+                {
+                    "bus": "2-1",
+                    "cell_info": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+                    "cell_info_lte": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+                    "cell_info_nr": {},
+                }
+            ]
+        },
+    )
+    registered: set[str] = set()
+    added: list[str] = []
+
+    callback = sensor_module._make_register_cellular_rat_sensors_callback(
+        hub, lambda entities: added.extend(e.unique_id for e in entities), registered
+    )
+    callback()
+
+    assert any(uid.endswith("/cellular_band_lte") for uid in added)
+    assert not any(uid.endswith("/cellular_band_nr") for uid in added)
+
+    added.clear()
+    callback()
+    assert added == []
+
+
 def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
     from custom_components.glinet_router.entities.sensor import (
         _build_cellular_traffic_descriptions,
@@ -990,3 +1041,608 @@ def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
     assert by_key["traffic_total"].requires_limit is False
     assert by_key["days_until_reset"].requires_limit is True
     assert by_key["data_limit"].requires_limit is True
+
+
+def test_data_limit_is_reported_in_bytes_using_the_router_unit() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _build_cellular_traffic_descriptions,
+    )
+
+    desc = {d.key: d for d in _build_cellular_traffic_descriptions(1, 0)}["data_limit"]
+    hub = types.SimpleNamespace(
+        traffic_sim_data={
+            1: {
+                "slot": 1,
+                "sim_type": 0,
+                "limit_enabled": True,
+                "threshold": 5,
+                "unit": "GB",
+                "traffic_total": 1024,
+            }
+        }
+    )
+    assert desc.value_fn(hub, 1, 0) == 5 * 1024**3
+
+
+def test_data_limit_is_unknown_without_a_recognised_unit() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _build_cellular_traffic_descriptions,
+    )
+
+    desc = {d.key: d for d in _build_cellular_traffic_descriptions(1, 0)}["data_limit"]
+    hub = types.SimpleNamespace(
+        traffic_sim_data={
+            1: {
+                "slot": 1,
+                "sim_type": 0,
+                "limit_enabled": True,
+                "threshold": 5,
+                "unit": None,
+                "traffic_total": 1024,
+            }
+        }
+    )
+    assert desc.value_fn(hub, 1, 0) is None
+
+
+def test_nsa_is_labelled_5g_nsa_even_without_the_lte_anchor() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    desc = next(d for d in HUB_SENSORS if d.key == "cellular_mode")
+    hub = types.SimpleNamespace(
+        cellular_status={"modems": [{"cell_info_nr": {"mode": "NR5G-NSA", "band": 78}}]}
+    )
+    assert desc.value_fn(hub) == "5G NSA"
+
+
+def test_every_hub_sensor_declares_an_mdi_icon() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        CLIENT_BANDWIDTH_SENSORS,
+        CLIENT_DIAGNOSTIC_SENSORS,
+        HUB_SENSORS,
+        SYSTEM_SENSORS,
+        _build_cellular_traffic_descriptions,
+    )
+
+    descriptions = [
+        *HUB_SENSORS,
+        *SYSTEM_SENSORS,
+        *CLIENT_BANDWIDTH_SENSORS,
+        *CLIENT_DIAGNOSTIC_SENSORS,
+        *_build_cellular_traffic_descriptions(1, 0),
+    ]
+    import json
+    from pathlib import Path
+
+    icons = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "custom_components/glinet_router/icons.json"
+        ).read_text()
+    )
+    sensor_icons = icons["entity"]["sensor"]
+    missing = [
+        d.translation_key
+        for d in descriptions
+        if not str(sensor_icons.get(d.translation_key, {}).get("default", "")).startswith("mdi:")
+    ]
+    assert missing == []
+
+
+def test_cellular_metrics_use_distinct_icons_per_metric_and_radio() -> None:
+
+    import json
+    from pathlib import Path
+
+    sensor_icons = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "custom_components/glinet_router/icons.json"
+        ).read_text()
+    )["entity"]["sensor"]
+    keys = (
+        "cellular_band_lte",
+        "cellular_band_nr",
+        "cellular_rsrp_lte",
+        "cellular_rsrp_nr",
+        "cellular_rsrq_lte",
+        "cellular_rsrq_nr",
+        "cellular_sinr_lte",
+        "cellular_sinr_nr",
+    )
+    icons = {key: sensor_icons[key]["default"] for key in keys}
+    assert icons["cellular_band_lte"] != icons["cellular_band_nr"]
+    assert icons["cellular_rsrp_lte"] != icons["cellular_rsrq_lte"] != icons["cellular_sinr_lte"]
+    assert icons["cellular_sinr_lte"] != "mdi:signal-3g"
+    assert set(icons.values()).isdisjoint({"mdi:signal-3g", "mdi:signal-cellular-outline"})
+
+
+def test_system_status_sensor_reads_router_status() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor import SystemStatusSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import SYSTEM_SENSORS
+
+    status = RouterStatus()
+    status.temperature = 48
+    hub = types.SimpleNamespace(
+        device_mac="00:11:22:33:44:55", device_info={}, router_status=status
+    )
+    description = next(d for d in SYSTEM_SENSORS if d.key == "cpu_temp")
+    sensor = SystemStatusSensor(hub, description)
+
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/system_cpu_temp"
+    assert sensor.native_value == 48
+
+
+def test_system_status_sensor_attributes_from_description() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor import SystemStatusSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import SYSTEM_SENSORS
+
+    status = RouterStatus()
+    status.memory_total = 100
+    status.memory_free = 40
+    hub = types.SimpleNamespace(
+        device_mac="00:11:22:33:44:55", device_info={}, router_status=status
+    )
+    description = next(d for d in SYSTEM_SENSORS if d.key == "memory_use")
+    sensor = SystemStatusSensor(hub, description)
+
+    assert sensor.extra_state_attributes["memory_total"] == 100
+
+
+def test_system_status_sensor_without_attributes_fn() -> None:
+    from custom_components.glinet_router.entities.sensor import SystemStatusSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import SYSTEM_SENSORS
+
+    hub = types.SimpleNamespace(device_mac="aa", device_info={}, router_status=None)
+    description = next(d for d in SYSTEM_SENSORS if d.key == "cpu_temp")
+    assert SystemStatusSensor(hub, description).extra_state_attributes is None
+
+
+def test_hub_status_sensor_value_and_attributes() -> None:
+    from custom_components.glinet_router.entities.sensor import HubStatusSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    hub = types.SimpleNamespace(
+        device_mac="00:11:22:33:44:55",
+        device_info={},
+        online_client_count=3,
+        sms_messages={},
+    )
+    description = next(d for d in HUB_SENSORS if d.key == "connected_clients")
+    sensor = HubStatusSensor(hub, description)
+
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/connected_clients"
+    assert sensor.native_value == 3
+
+
+def test_hub_status_sensor_without_attributes_fn() -> None:
+    from custom_components.glinet_router.entities.sensor import HubStatusSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    hub = types.SimpleNamespace(device_mac="aa", device_info={}, online_client_count=0)
+    description = next(d for d in HUB_SENSORS if d.key == "connected_clients")
+    assert HubStatusSensor(hub, description).extra_state_attributes is None
+
+
+def test_hub_status_sensor_availability_rules() -> None:
+    from custom_components.glinet_router.entities.sensor import HubStatusSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    descriptions = {d.key: d for d in HUB_SENSORS}
+
+    hub = types.SimpleNamespace(
+        device_mac="aa",
+        device_info={},
+        cellular_status={"modems": []},
+        repeater_status=None,
+        last_update_success=True,
+    )
+    sensor = HubStatusSensor(hub, descriptions["repeater_ssid"])
+    assert sensor.available is False
+
+    from custom_components.glinet_router.models import RepeaterState
+
+    hub.repeater_status = types.SimpleNamespace(
+        state=RepeaterState.CONNECTED,
+        connected=True,
+        ssid="x",
+        signal=-50,
+        bssid="aa",
+        ip="1.2.3.4",
+        gateway="1.1.1.1",
+        dns="8.8.8.8",
+    )
+    assert sensor.available is True
+
+    ip_sensor = HubStatusSensor(hub, descriptions["repeater_ip"])
+    assert ip_sensor.available is True
+
+
+def test_wan_status_sensor_value_and_attributes() -> None:
+    from custom_components.glinet_router.entities.sensor import WanStatusSensor
+
+    hub = types.SimpleNamespace(
+        device_mac="00:11:22:33:44:55",
+        device_info={},
+        wan_status_monitors=None,
+        kmwan_status={
+            "interfaces": [
+                {"interface": "wan", "status_v4": 0, "status_v6": 1},
+            ]
+        },
+    )
+    sensor = WanStatusSensor(hub, "wan", {"ipv4", "ipv6"})
+
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/wan_status_wan"
+    assert sensor.native_value == "Up"
+    attrs = sensor.extra_state_attributes
+    assert attrs["interface"] == "wan"
+    assert attrs["ipv4_status"] == "Up"
+    assert attrs["ipv6_status"] == "Down"
+
+
+def test_wan_status_sensor_reports_down_and_unknown() -> None:
+    from custom_components.glinet_router.entities.sensor import WanStatusSensor
+
+    down_hub = types.SimpleNamespace(
+        device_mac="aa",
+        device_info={},
+        kmwan_status={"interfaces": [{"interface": "wan", "status_v4": 1, "status_v6": 1}]},
+    )
+    assert WanStatusSensor(down_hub, "wan", {"ipv4"}).native_value == "Down"
+
+    unknown_hub = types.SimpleNamespace(
+        device_mac="aa", device_info={}, kmwan_status={"interfaces": []}
+    )
+    assert WanStatusSensor(unknown_hub, "wan", {"ipv4"}).native_value == "Unknown"
+
+
+def test_uptime_sensor_tracks_router_uptime() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor import SystemUptimeSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        SystemStatusEntityDescription,
+    )
+
+    status = RouterStatus()
+    status.uptime = 3600
+    hub = types.SimpleNamespace(
+        device_mac="aa",
+        device_info={},
+        router_status=status,
+    )
+    description = SystemStatusEntityDescription(key="uptime", value_fn=lambda _: None)
+    sensor = SystemUptimeSensor(hub, description)
+
+    first = sensor.native_value
+    assert first is not None
+    assert sensor.native_value == first
+
+
+def test_uptime_sensor_without_status() -> None:
+    from custom_components.glinet_router.entities.sensor import SystemUptimeSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        SystemStatusEntityDescription,
+    )
+
+    hub = types.SimpleNamespace(device_mac="aa", device_info={}, router_status=None)
+    description = SystemStatusEntityDescription(key="uptime", value_fn=lambda _: None)
+    assert SystemUptimeSensor(hub, description).native_value is None
+
+
+def test_repeater_channel_sensor_reports_band() -> None:
+    from custom_components.glinet_router.entities.sensor import RepeaterChannelSensor
+    from custom_components.glinet_router.models import RepeaterState
+
+    hub = types.SimpleNamespace(
+        device_mac="aa",
+        device_info={},
+        repeater_status=types.SimpleNamespace(state=RepeaterState.CONNECTED, channel=36),
+        last_update_success=True,
+    )
+    sensor = RepeaterChannelSensor(hub)
+
+    assert sensor.unique_id == "uid/aa/repeater_channel"
+    assert sensor.native_value == "5ghz"
+    assert sensor.extra_state_attributes == {"channel": 36, "band": "5ghz"}
+    assert sensor.available is True
+
+
+def test_repeater_channel_sensor_without_status() -> None:
+    from custom_components.glinet_router.entities.sensor import RepeaterChannelSensor
+
+    hub = types.SimpleNamespace(
+        device_mac="aa", device_info={}, repeater_status=None, last_update_success=True
+    )
+    sensor = RepeaterChannelSensor(hub)
+
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes is None
+    assert sensor.available is False
+
+
+def test_client_sensor_value_tracks_device() -> None:
+    from custom_components.glinet_router.entities.sensor import ClientSensor
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        CLIENT_DIAGNOSTIC_SENSORS,
+    )
+    from custom_components.glinet_router.models import ClientDeviceInfo
+
+    device = ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")
+    device.apply_update({"online": True, "ip": "10.0.0.5"})
+    hub = types.SimpleNamespace(
+        device_mac="aa",
+        device_info={},
+        router_device_id="dev",
+        tracked_devices={"aa:bb:cc:dd:ee:ff": device},
+    )
+    description = next(d for d in CLIENT_DIAGNOSTIC_SENSORS if d.key == "ip_address")
+    sensor = ClientSensor(hub, device, description)
+
+    assert sensor.unique_id == "uid/client/aa:bb:cc:dd:ee:ff/ip_address"
+    assert sensor.native_value == "10.0.0.5"
+
+
+def test_get_cellular_ip_handles_malformed_status() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _get_cellular_ip
+
+    assert _get_cellular_ip(types.SimpleNamespace(cellular_status=None), "ipv4") is None
+    assert _get_cellular_ip(types.SimpleNamespace(cellular_status={"modems": "x"}), "ipv4") is None
+    assert (
+        _get_cellular_ip(types.SimpleNamespace(cellular_status={"modems": ["bad"]}), "ipv4") is None
+    )
+
+
+def test_get_cellular_ip_reads_flat_and_nested_forms() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _get_cellular_ip
+
+    nested = types.SimpleNamespace(
+        cellular_status={"modems": [{"network": {"ipv4": {"ip": "10.0.0.1"}}}]}
+    )
+    assert _get_cellular_ip(nested, "ipv4") == "10.0.0.1"
+
+    flat = types.SimpleNamespace(cellular_status={"modems": [{"ipv4": {"ip": "10.0.0.2"}}]})
+    assert _get_cellular_ip(flat, "ipv4") == "10.0.0.2"
+
+    blank = types.SimpleNamespace(cellular_status={"modems": [{"ipv4": {"ip": ""}}]})
+    assert _get_cellular_ip(blank, "ipv4") is None
+
+
+def test_cell_rat_matches_modes() -> None:
+    from custom_components.glinet_router.const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR
+    from custom_components.glinet_router.entities.sensor_descriptions import _cell_rat_matches
+
+    assert _cell_rat_matches({}, CELLULAR_RAT_LTE) is False
+    assert _cell_rat_matches({"mode": ""}, CELLULAR_RAT_NR) is True
+    assert _cell_rat_matches({"mode": "NR5G-SA"}, CELLULAR_RAT_NR) is True
+    assert _cell_rat_matches({"mode": "LTE FDD"}, CELLULAR_RAT_NR) is False
+
+
+def test_traffic_helpers_tolerate_missing_records() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _cellular_traffic_attributes,
+        _get_traffic_sim,
+        _traffic_sim_limit_enabled,
+        _traffic_sim_present,
+    )
+
+    hub = types.SimpleNamespace(traffic_sim_data=None)
+    assert _get_traffic_sim(hub, 1) is None
+    assert _traffic_sim_present(hub, 1) is False
+    assert _traffic_sim_limit_enabled(hub, 1) is False
+    assert _cellular_traffic_attributes(hub, 1) is None
+
+    hub = types.SimpleNamespace(traffic_sim_data={1: "not-a-dict"})
+    assert _get_traffic_sim(hub, 1) is None
+
+
+def test_traffic_present_falls_back_to_totals() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _traffic_sim_present
+
+    hub = types.SimpleNamespace(traffic_sim_data={1: {"traffic_total": 5}, 2: {"traffic_total": 0}})
+    assert _traffic_sim_present(hub, 1) is True
+    assert _traffic_sim_present(hub, 2) is False
+
+
+def test_repeater_state_value_and_attributes() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _repeater_state_attributes,
+        _repeater_state_value,
+    )
+    from custom_components.glinet_router.models import RepeaterState
+
+    hub = types.SimpleNamespace(repeater_status=None)
+    assert _repeater_state_value(hub) is None
+    assert _repeater_state_attributes(hub) is None
+
+    hub.repeater_status = types.SimpleNamespace(state=RepeaterState.CONNECTED)
+    assert _repeater_state_value(hub) == "connected"
+
+    hub.repeater_status = types.SimpleNamespace(
+        state=RepeaterState.CONNECTED,
+        bssid="aa",
+        fail_type=None,
+        device="d",
+        wifi_generation="wifi6",
+        eap=False,
+        bare_mode=True,
+    )
+    attrs = _repeater_state_attributes(hub)
+    assert attrs == {
+        "bssid": "aa",
+        "device": "d",
+        "wifi_generation": "wifi6",
+        "eap": False,
+        "bare_mode": True,
+    }
+
+    hub.repeater_status = types.SimpleNamespace(
+        state=RepeaterState.CONNECTED,
+        bssid="",
+        fail_type=None,
+        device=None,
+        wifi_generation="",
+        eap=None,
+        bare_mode=None,
+    )
+    assert _repeater_state_attributes(hub) is None
+
+
+def test_usage_percent_and_mcu_helpers() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _battery_charging_status,
+        _calc_usage_percent,
+        _mcu_value,
+    )
+
+    assert _calc_usage_percent(None, 0) is None
+    assert _calc_usage_percent(0, 0) is None
+    assert _calc_usage_percent(100, -1) is None
+    assert _calc_usage_percent(100, 40) == 60
+    assert _calc_usage_percent(100, 200) is None
+
+    assert _mcu_value(types.SimpleNamespace(router_status=None), "x") is None
+    status = RouterStatus()
+    status.mcu = {"charging_status": 1}
+    hub = types.SimpleNamespace(router_status=status)
+    assert _mcu_value(hub, "charging_status") == 1
+    assert _battery_charging_status(hub) == "charging"
+
+    status.mcu = {"charging_status": 0}
+    assert _battery_charging_status(hub) == "not_charging"
+
+    status.mcu = {"charging_status": "weird"}
+    assert _battery_charging_status(hub) is None
+
+
+def test_load_average_helper_handles_missing_values() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _load_average_at,
+    )
+
+    assert _load_average_at(None, 0) is None
+    assert _load_average_at(RouterStatus(load_average=[]), 0) is None
+    assert _load_average_at(RouterStatus(load_average=[1.5]), 2) is None
+    assert _load_average_at(RouterStatus(load_average=[1.5, 2.5, 3.5]), 2) == 3.5
+
+
+def test_cellular_ip_sensor_survives_malformed_status() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _get_cellular_ip,
+    )
+
+    assert _get_cellular_ip(SimpleNamespace(cellular_status=None), "ipv4") is None
+    assert _get_cellular_ip(SimpleNamespace(cellular_status={}), "ipv4") is None
+    assert _get_cellular_ip(SimpleNamespace(cellular_status={"modems": []}), "ipv4") is None
+    assert _get_cellular_ip(SimpleNamespace(cellular_status={"modems": ["bad"]}), "ipv4") is None
+
+
+def test_byte_rounding_collapses_recorder_noise() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import _round_bytes
+
+    # Values inside the same kilobyte must produce the same state, or the
+    # recorder stores a row per poll.
+    assert _round_bytes(1_000_000) == _round_bytes(1_000_500)
+    assert _round_bytes(2048) == 2048
+    assert _round_bytes(None) is None
+    assert _round_bytes("x") is None
+
+
+def test_serving_cell_id_prefers_nr_then_falls_back_to_lte() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _serving_cell_id,
+    )
+
+    def hub_with(lte, nr):
+        modem = {}
+        if lte:
+            modem["cell_info_lte"] = {"id": lte}
+        if nr:
+            modem["cell_info_nr"] = {"id": nr}
+        return SimpleNamespace(
+            cellular_status={"modems": [modem]},
+            feature_enabled=lambda _f: True,
+        )
+
+    assert _serving_cell_id(hub_with("111", "222")) == "222"
+    assert _serving_cell_id(hub_with("111", None)) == "111"
+    assert _serving_cell_id(hub_with(None, None)) is None
+
+
+def test_sensors_only_use_units_home_assistant_recognises() -> None:
+    """An unrecognised unit breaks long-term statistics.
+
+    Home Assistant stores statistics keyed on the unit. Introducing a unit where
+    there was none (e.g. "clients") makes it refuse to compile new statistics
+    against the existing rows, silently stopping the history.
+    """
+    from homeassistant.const import (
+        PERCENTAGE,
+        UnitOfInformation,
+        UnitOfTemperature,
+    )
+    from homeassistant.util.unit_conversion import DataRateConverter
+
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        CLIENT_BANDWIDTH_SENSORS,
+        CLIENT_DIAGNOSTIC_SENSORS,
+        HUB_SENSORS,
+        SYSTEM_SENSORS,
+    )
+
+    allowed = {
+        *UnitOfTemperature,
+        *UnitOfInformation,
+        PERCENTAGE,
+        "",
+        None,
+        "B/s",
+        "dB",
+        "dBm",
+        "RPM",
+        "d",
+        "s",
+    }
+    allowed.update(DataRateConverter.VALID_UNITS)
+
+    descriptions = [
+        *SYSTEM_SENSORS,
+        *HUB_SENSORS,
+        *CLIENT_BANDWIDTH_SENSORS,
+        *CLIENT_DIAGNOSTIC_SENSORS,
+    ]
+    offenders = [
+        (d.key, d.native_unit_of_measurement)
+        for d in descriptions
+        if d.native_unit_of_measurement not in allowed
+    ]
+    assert offenders == [], (
+        "these units are not convertible by Home Assistant, which suppresses "
+        f"long-term statistics: {offenders}"
+    )
+
+
+def test_count_sensors_are_statistic_worthy_without_a_bespoke_unit() -> None:
+    """Counts stay unitless, which is what their statistics were built on."""
+    from custom_components.glinet_router.entities.sensor_descriptions import HUB_SENSORS
+
+    counts = {
+        "connected_clients",
+        "sms_messages",
+        "firewall_rules",
+        "port_forwards",
+        "wg_server_users",
+        "ovpn_server_users",
+    }
+    for description in HUB_SENSORS:
+        if description.key in counts:
+            # Counts stay unitless. Home Assistant keys statistics on the unit,
+            # so introducing one where there was none suppresses the history.
+            assert description.native_unit_of_measurement is None, description.key
+            assert description.state_class == "measurement", description.key

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from .base import BaseModule
 
@@ -13,24 +13,26 @@ class ParentalControlModule(BaseModule):
         super().__init__(client)
 
     async def get_config(self) -> dict[str, Any]:
-        return await self._call("parental-control", "get_config")
+        return cast("dict[str, Any]", await self._call("parental-control", "get_config"))
 
     async def set_config(self, enable: bool) -> dict[str, Any]:
-        return await self._call(
+        response = await self._call(
             "parental-control",
             "set_config",
             {"enable": enable},
         )
+        return cast("dict[str, Any]", response)
 
     async def get_status(self) -> dict[str, Any]:
-        return await self._call("parental-control", "get_status")
+        return cast("dict[str, Any]", await self._call("parental-control", "get_status"))
 
     async def get_brief(self, group_id: str) -> dict[str, Any]:
-        return await self._call(
+        response = await self._call(
             "parental-control",
             "get_brief",
             {"group_id": group_id},
         )
+        return cast("dict[str, Any]", response)
 
     async def set_brief(
         self,
@@ -40,7 +42,7 @@ class ParentalControlModule(BaseModule):
         group_id: str,
         manual_stop: bool,
     ) -> dict[str, Any]:
-        return await self._call(
+        response = await self._call(
             "parental-control",
             "set_brief",
             {
@@ -51,15 +53,21 @@ class ParentalControlModule(BaseModule):
                 "manual_stop": manual_stop,
             },
         )
+        return cast("dict[str, Any]", response)
 
     async def set_group(self, id: str, **kwargs: Any) -> dict[str, Any]:
-        return await self._call("parental-control", "set_group", {"id": id, **kwargs})
+        return cast(
+            "dict[str, Any]",
+            await self._call("parental-control", "set_group", {"id": id, **kwargs}),
+        )
 
     async def get_mode(self) -> dict[str, Any]:
-        return await self._call("parental-control", "get_mode")
+        return cast("dict[str, Any]", await self._call("parental-control", "get_mode"))
 
     async def set_mode(self, mode: int) -> dict[str, Any]:
-        return await self._call("parental-control", "set_mode", {"mode": mode})
+        return cast(
+            "dict[str, Any]", await self._call("parental-control", "set_mode", {"mode": mode})
+        )
 
     async def update(self) -> dict[str, Any]:
-        return await self._call("parental-control", "update")
+        return cast("dict[str, Any]", await self._call("parental-control", "update"))

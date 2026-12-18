@@ -3,9 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.const import CONF_MAC
-from homeassistant.core import SupportsResponse
+from homeassistant.core import SupportsResponse, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -114,14 +115,14 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
-    from .hub import GLinetHub
+    from .coordinator import GLinetHub
 
 
 @dataclass(frozen=True)
 class _ServiceSpec:
     name: str
     handler: Callable[[ServiceCall], Any]
-    schema: vol.Schema
+    schema: probatio.Schema
     supports_response: SupportsResponse | None = None
     feature: str | None = None
 
@@ -141,7 +142,14 @@ def _enabled_features_from_entry(entry: Any) -> set[str]:
 
 def _ensure_feature_enabled(hub: GLinetHub, feature: str, service_name: str) -> None:
     if not hub.feature_enabled(feature):
-        raise ValueError(f"{service_name} is not enabled for router {hub.device_mac}")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="feature_not_enabled",
+            translation_placeholders={
+                "service": service_name,
+                "mac": hub.device_mac,
+            },
+        )
 
 
 def _feature_enabled_for_any_entry(entries: list[Any], feature: str) -> bool:
@@ -167,10 +175,9 @@ def _params_without_mac(call_data: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in call_data.items() if k != CONF_MAC}
 
 
-async def async_register_services(hass: HomeAssistant) -> None:
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
     entries = hass.config_entries.async_entries(DOMAIN)
-    if not entries:
-        return
 
     async def async_set_fan_temperature(call: ServiceCall) -> None:
         hub = _get_hub(hass, call.data)
@@ -481,10 +488,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_SEND_SMS,
             async_send_sms,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Required(ATTR_RECIPIENT): cv.string,
-                    vol.Required(ATTR_TEXT): cv.string,
+                    probatio.Required(ATTR_RECIPIENT): cv.string,
+                    probatio.Required(ATTR_TEXT): cv.string,
                 }
             ),
             feature=FEATURE_SMS,
@@ -492,26 +499,26 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_REFRESH_SMS,
             async_refresh_sms,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             feature=FEATURE_SMS,
         ),
         _ServiceSpec(
             SERVICE_GET_SMS,
             async_get_sms,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_SMS,
         ),
         _ServiceSpec(
             SERVICE_REMOVE_SMS,
             async_remove_sms,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_SCOPE, default=10): vol.In(
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_SCOPE, default=10): probatio.In(
                         [0, 1, 2, 3, 4, 5, 10, 11, 12, 13]
                     ),
-                    vol.Optional(ATTR_MESSAGE_ID): cv.string,
+                    probatio.Optional(ATTR_MESSAGE_ID): cv.string,
                 }
             ),
             feature=FEATURE_SMS,
@@ -522,12 +529,12 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_SCAN_WIFI,
             async_scan_wifi,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Optional(ATTR_ALL_BAND, default=False): cv.boolean,
-                    vol.Optional(ATTR_DFS, default=False): cv.boolean,
-                    vol.Optional(ATTR_REFRESH, default=False): cv.boolean,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Optional(ATTR_ALL_BAND, default=False): cv.boolean,
+                    probatio.Optional(ATTR_DFS, default=False): cv.boolean,
+                    probatio.Optional(ATTR_REFRESH, default=False): cv.boolean,
                 }
             ),
             supports_response=SupportsResponse.ONLY,
@@ -536,13 +543,13 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_CONNECT_WIFI,
             async_connect_wifi,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_SSID): cv.string,
-                    vol.Optional(ATTR_PASSWORD): cv.string,
-                    vol.Optional(ATTR_REMEMBER, default=True): cv.boolean,
-                    vol.Optional(ATTR_BSSID): cv.string,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_SSID): cv.string,
+                    probatio.Optional(ATTR_PASSWORD): cv.string,
+                    probatio.Optional(ATTR_REMEMBER, default=True): cv.boolean,
+                    probatio.Optional(ATTR_BSSID): cv.string,
                 }
             ),
             feature=FEATURE_REPEATER,
@@ -550,23 +557,23 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_DISCONNECT_WIFI,
             async_disconnect_wifi,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             feature=FEATURE_REPEATER,
         ),
         _ServiceSpec(
             SERVICE_GET_SAVED_NETWORKS,
             async_get_saved_networks,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_REPEATER,
         ),
         _ServiceSpec(
             SERVICE_REMOVE_SAVED_NETWORK,
             async_remove_saved_network,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_SSID): cv.string,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_SSID): cv.string,
                 }
             ),
             feature=FEATURE_REPEATER,
@@ -577,20 +584,20 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_ADD_FIREWALL_RULE,
             async_add_firewall_rule,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_NAME): cv.string,
-                    vol.Required(ATTR_SRC): cv.string,
-                    vol.Optional(ATTR_SRC_IP): cv.string,
-                    vol.Optional(ATTR_SRC_MAC): cv.string,
-                    vol.Optional(ATTR_SRC_PORT): cv.string,
-                    vol.Required(ATTR_PROTO): cv.string,
-                    vol.Required(ATTR_DEST): cv.string,
-                    vol.Optional(ATTR_DEST_IP): cv.string,
-                    vol.Optional(ATTR_DEST_PORT): cv.string,
-                    vol.Required(ATTR_TARGET): cv.string,
-                    vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_NAME): cv.string,
+                    probatio.Required(ATTR_SRC): cv.string,
+                    probatio.Optional(ATTR_SRC_IP): cv.string,
+                    probatio.Optional(ATTR_SRC_MAC): cv.string,
+                    probatio.Optional(ATTR_SRC_PORT): cv.string,
+                    probatio.Required(ATTR_PROTO): cv.string,
+                    probatio.Required(ATTR_DEST): cv.string,
+                    probatio.Optional(ATTR_DEST_IP): cv.string,
+                    probatio.Optional(ATTR_DEST_PORT): cv.string,
+                    probatio.Required(ATTR_TARGET): cv.string,
+                    probatio.Optional(ATTR_ENABLED, default=True): cv.boolean,
                 }
             ),
             feature=FEATURE_FIREWALL,
@@ -598,17 +605,17 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_GET_FIREWALL_RULES,
             async_get_firewall_rules,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_FIREWALL,
         ),
         _ServiceSpec(
             SERVICE_REMOVE_FIREWALL_RULE,
             async_remove_firewall_rule,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_RULE_ID): cv.string,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_RULE_ID): cv.string,
                 }
             ),
             feature=FEATURE_FIREWALL,
@@ -616,17 +623,17 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_ADD_PORT_FORWARD,
             async_add_port_forward,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_NAME): cv.string,
-                    vol.Required(ATTR_SRC): cv.string,
-                    vol.Required(ATTR_SRC_DPORT): cv.string,
-                    vol.Required(ATTR_PROTO): cv.string,
-                    vol.Required(ATTR_DEST): cv.string,
-                    vol.Required(ATTR_DEST_IP): cv.string,
-                    vol.Required(ATTR_DEST_PORT): cv.string,
-                    vol.Optional(ATTR_ENABLED, default=True): cv.boolean,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_NAME): cv.string,
+                    probatio.Required(ATTR_SRC): cv.string,
+                    probatio.Required(ATTR_SRC_DPORT): cv.string,
+                    probatio.Required(ATTR_PROTO): cv.string,
+                    probatio.Required(ATTR_DEST): cv.string,
+                    probatio.Required(ATTR_DEST_IP): cv.string,
+                    probatio.Required(ATTR_DEST_PORT): cv.string,
+                    probatio.Optional(ATTR_ENABLED, default=True): cv.boolean,
                 }
             ),
             feature=FEATURE_FIREWALL,
@@ -634,11 +641,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_REMOVE_PORT_FORWARD,
             async_remove_port_forward,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Optional(ATTR_RULE_ID): cv.string,
-                    vol.Optional(ATTR_REMOVE_ALL, default=False): cv.boolean,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Optional(ATTR_RULE_ID): cv.string,
+                    probatio.Optional(ATTR_REMOVE_ALL, default=False): cv.boolean,
                 }
             ),
             feature=FEATURE_FIREWALL,
@@ -646,11 +653,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_SET_DMZ,
             async_set_dmz,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_ENABLED): cv.boolean,
-                    vol.Optional(ATTR_DEST_IP): cv.string,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_ENABLED): cv.boolean,
+                    probatio.Optional(ATTR_DEST_IP): cv.string,
                 }
             ),
             feature=FEATURE_FIREWALL,
@@ -661,24 +668,24 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_KMWAN_GET_CONFIG,
             async_kmwan_get_config,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_KMWAN,
         ),
         _ServiceSpec(
             SERVICE_KMWAN_GET_STATUS,
             async_kmwan_get_status,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_KMWAN,
         ),
         _ServiceSpec(
             SERVICE_KMWAN_SET_CONFIG,
             async_kmwan_set_config,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_CONFIG): object,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_CONFIG): object,
                 }
             ),
             feature=FEATURE_KMWAN,
@@ -686,10 +693,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_KMWAN_SET_INTERFACE,
             async_kmwan_set_interface,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_INTERFACE): object,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_INTERFACE): object,
                 }
             ),
             feature=FEATURE_KMWAN,
@@ -697,10 +704,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_KMWAN_SET_SENSITIVITY,
             async_kmwan_set_sensitivity,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_SENSITIVITY): object,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_SENSITIVITY): object,
                 }
             ),
             feature=FEATURE_KMWAN,
@@ -711,24 +718,24 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_MWAN3_GET_CONFIG,
             async_mwan3_get_config,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_MWAN3,
         ),
         _ServiceSpec(
             SERVICE_MWAN3_GET_STATUS,
             async_mwan3_get_status,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_MWAN3,
         ),
         _ServiceSpec(
             SERVICE_MWAN3_SET_CONFIG,
             async_mwan3_set_config,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_CONFIG): object,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_CONFIG): object,
                 }
             ),
             feature=FEATURE_MWAN3,
@@ -736,10 +743,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_MWAN3_SET_INTERFACE,
             async_mwan3_set_interface,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_INTERFACE): object,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_INTERFACE): object,
                 }
             ),
             feature=FEATURE_MWAN3,
@@ -750,24 +757,24 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_GET_MCU_BATTERY_CONFIG,
             async_get_mcu_battery_config,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_MCU_BATTERY,
         ),
         _ServiceSpec(
             SERVICE_SET_MCU_BATTERY_CONFIG,
             async_set_mcu_battery_config,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_CAPACITY_ENABLED): cv.boolean,
-                    vol.Required(ATTR_CAPACITY): vol.All(
-                        vol.Coerce(int), vol.Range(min=1, max=100)
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_CAPACITY_ENABLED): cv.boolean,
+                    probatio.Required(ATTR_CAPACITY): probatio.All(
+                        probatio.Coerce(int), probatio.Range(min=1, max=100)
                     ),
-                    vol.Required(ATTR_TEMP_HIGH_ENABLED): cv.boolean,
-                    vol.Required(ATTR_TEMP_HIGH): vol.Coerce(int),
-                    vol.Required(ATTR_TEMP_LOW_ENABLED): cv.boolean,
-                    vol.Required(ATTR_TEMP_LOW): vol.Coerce(int),
+                    probatio.Required(ATTR_TEMP_HIGH_ENABLED): cv.boolean,
+                    probatio.Required(ATTR_TEMP_HIGH): probatio.Coerce(int),
+                    probatio.Required(ATTR_TEMP_LOW_ENABLED): cv.boolean,
+                    probatio.Required(ATTR_TEMP_LOW): probatio.Coerce(int),
                 }
             ),
             feature=FEATURE_MCU_BATTERY,
@@ -778,24 +785,24 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_GET_MCU_OLED_CONFIG,
             async_get_mcu_oled_config,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             supports_response=SupportsResponse.ONLY,
             feature=FEATURE_MCU_OLED,
         ),
         _ServiceSpec(
             SERVICE_SET_MCU_OLED_CONFIG,
             async_set_mcu_oled_config,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Optional(ATTR_MAIN): cv.boolean,
-                    vol.Optional(ATTR_WIFI_PASSWORD): cv.boolean,
-                    vol.Optional(ATTR_WIFI_2G): cv.boolean,
-                    vol.Optional(ATTR_WIFI_5G): cv.boolean,
-                    vol.Optional(ATTR_LAN): cv.boolean,
-                    vol.Optional(ATTR_VPN): cv.boolean,
-                    vol.Optional(ATTR_CUSTOM): cv.boolean,
-                    vol.Optional(ATTR_CONTENT): cv.string,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Optional(ATTR_MAIN): cv.boolean,
+                    probatio.Optional(ATTR_WIFI_PASSWORD): cv.boolean,
+                    probatio.Optional(ATTR_WIFI_2G): cv.boolean,
+                    probatio.Optional(ATTR_WIFI_5G): cv.boolean,
+                    probatio.Optional(ATTR_LAN): cv.boolean,
+                    probatio.Optional(ATTR_VPN): cv.boolean,
+                    probatio.Optional(ATTR_CUSTOM): cv.boolean,
+                    probatio.Optional(ATTR_CONTENT): cv.string,
                 }
             ),
             feature=FEATURE_MCU_OLED,
@@ -806,13 +813,13 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_PARENTAL_CONTROL_SET_TEMPORARY_OVERRIDE,
             async_parental_control_set_temporary_override,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_GROUP_ID): cv.string,
-                    vol.Required(ATTR_ENABLED): cv.boolean,
-                    vol.Required(ATTR_RULE_ID): cv.string,
-                    vol.Optional(ATTR_DURATION, default=""): cv.string,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_GROUP_ID): cv.string,
+                    probatio.Required(ATTR_ENABLED): cv.boolean,
+                    probatio.Required(ATTR_RULE_ID): cv.string,
+                    probatio.Optional(ATTR_DURATION, default=""): cv.string,
                 }
             ),
             feature=FEATURE_PARENTAL_CONTROL,
@@ -820,10 +827,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_PARENTAL_CONTROL_SET_FILTERING_MODE,
             async_parental_control_set_filtering_mode,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_MODE): vol.Coerce(int),
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_MODE): probatio.Coerce(int),
                 }
             ),
             feature=FEATURE_PARENTAL_CONTROL,
@@ -831,16 +838,16 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_PARENTAL_CONTROL_UPDATE_SIGNATURES,
             async_parental_control_update_signatures,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
             feature=FEATURE_PARENTAL_CONTROL,
         ),
         _ServiceSpec(
             SERVICE_ACCESS_CONTROL_SET_MODE,
             async_access_control_set_mode,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_MODE): vol.In(["black", "white"]),
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_MODE): probatio.In(["black", "white"]),
                 }
             ),
             feature=FEATURE_PARENTAL_CONTROL,
@@ -848,11 +855,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_ACCESS_CONTROL_SET_DEVICE_BLOCK,
             async_access_control_set_device_block,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_SRC_MAC): cv.string,
-                    vol.Required(ATTR_BLOCK): cv.boolean,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_SRC_MAC): cv.string,
+                    probatio.Required(ATTR_BLOCK): cv.boolean,
                 }
             ),
             feature=FEATURE_PARENTAL_CONTROL,
@@ -860,11 +867,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_PARENTAL_CONTROL_SET_GROUP_SCHEDULES,
             async_parental_control_set_group_schedules,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_GROUP_ID): cv.string,
-                    vol.Required(ATTR_ENABLED): cv.boolean,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_GROUP_ID): cv.string,
+                    probatio.Required(ATTR_ENABLED): cv.boolean,
                 }
             ),
             feature=FEATURE_PARENTAL_CONTROL,
@@ -875,11 +882,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_PLAYGROUND,
             async_playground,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_METHOD): cv.string,
-                    vol.Optional(ATTR_BODY): object,
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_METHOD): cv.string,
+                    probatio.Optional(ATTR_BODY): object,
                 }
             ),
             supports_response=SupportsResponse.ONLY,
@@ -891,11 +898,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_SET_FAN_TEMPERATURE,
             async_set_fan_temperature,
-            vol.Schema(
+            probatio.Schema(
                 {
-                    vol.Optional(CONF_MAC): cv.string,
-                    vol.Required(ATTR_TEMPERATURE): vol.All(
-                        vol.Coerce(int), vol.Range(min=70, max=90)
+                    probatio.Optional(CONF_MAC): cv.string,
+                    probatio.Required(ATTR_TEMPERATURE): probatio.All(
+                        probatio.Coerce(int), probatio.Range(min=70, max=90)
                     ),
                 }
             ),
@@ -903,7 +910,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _ServiceSpec(
             SERVICE_REFRESH_CLIENTS,
             async_refresh_clients,
-            vol.Schema({vol.Optional(CONF_MAC): cv.string}),
+            probatio.Schema({probatio.Optional(CONF_MAC): cv.string}),
         ),
     )
 
@@ -930,7 +937,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
 def _get_hub(hass: HomeAssistant, call_data: dict[str, Any]) -> GLinetHub:
     entries = hass.config_entries.async_entries(DOMAIN)
     if not entries:
-        raise ValueError("No GL.iNet config entries are loaded")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_entries_loaded",
+        )
 
     target_mac = call_data.get(CONF_MAC)
     for config_entry in entries:
@@ -939,4 +949,8 @@ def _get_hub(hass: HomeAssistant, call_data: dict[str, Any]) -> GLinetHub:
             continue
         if target_mac is None or hub.device_mac.lower() == str(target_mac).lower():
             return hub
-    raise ValueError(f"No GL.iNet router found for MAC address {target_mac}")
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="router_not_found",
+        translation_placeholders={"mac": str(target_mac)},
+    )

@@ -107,7 +107,7 @@ def _make_hub() -> Any:
 
 
 def test_vpn_tunnels_property_returns_dict() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = _make_hub()._vpn_tunnels
@@ -118,7 +118,7 @@ def test_vpn_tunnels_property_returns_dict() -> None:
 
 
 def test_active_vpn_connections_includes_dashboard_tunnels() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = _make_hub()._vpn_tunnels
@@ -134,7 +134,7 @@ def test_active_vpn_connections_includes_dashboard_tunnels() -> None:
 def test_feature_map_keywords_target_tunnel_unique_ids() -> None:
     import inspect
 
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     source = inspect.getsource(GLinetHub.async_initialize_hub)
     assert "vpn_tunnel/wg" in source
@@ -145,7 +145,7 @@ def test_feature_map_keywords_target_tunnel_unique_ids() -> None:
 
 
 async def test_fetch_vpn_tunnels_routes_through_wg_client_submodule() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = {}
@@ -187,7 +187,7 @@ async def test_fetch_vpn_tunnels_routes_through_wg_client_submodule() -> None:
 
 
 async def test_set_vpn_tunnel_uses_wg_client_vpn_client() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {}
@@ -210,7 +210,7 @@ async def test_set_vpn_tunnel_uses_wg_client_vpn_client() -> None:
 
     hub._api = _StubApi()
 
-    async def _invoke(api_callable: Any) -> Any:
+    async def _invoke(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     hub._invoke_api = _invoke
@@ -228,7 +228,7 @@ async def _async_noop(*_args: Any, **_kwargs: Any) -> None:
 
 
 async def test_fetch_vpn_tunnels_handles_missing_vpn_client_submodule() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = {"keep": "stale"}
@@ -246,7 +246,7 @@ async def test_fetch_vpn_tunnels_handles_missing_vpn_client_submodule() -> None:
 
 
 async def test_fetch_vpn_tunnels_dispatches_update_event() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = {}
@@ -260,7 +260,7 @@ async def test_fetch_vpn_tunnels_dispatches_update_event() -> None:
         captured["signal"] = signal
         captured["payload"] = payload
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     original = hub_module.async_dispatcher_send
     hub_module.async_dispatcher_send = _capture

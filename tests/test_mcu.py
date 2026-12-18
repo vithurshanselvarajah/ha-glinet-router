@@ -5,9 +5,9 @@ from typing import Any
 
 from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.models import RouterStatus
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.entities.binary_sensor import GLinetBatteryAbnormalBinarySensor
 from custom_components.glinet_router.entities.sensor import HUB_SENSORS
-from custom_components.glinet_router.hub import GLinetHub
 from tests.test_api_client import FakeSession
 
 
@@ -55,7 +55,7 @@ async def test_hub_mcu_actions_call_api_and_cache_config() -> None:
         async def set_oled_config(self, config: dict[str, Any]) -> None:
             api_calls.append(("set_oled_config", config))
 
-    async def invoke_api(api_callable: Any) -> Any:
+    async def invoke_api(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     async def invoke_optional_api(api_callable: Any) -> Any:
@@ -138,6 +138,6 @@ def test_battery_abnormal_binary_sensor_reads_mcu_status() -> None:
 
     sensor = GLinetBatteryAbnormalBinarySensor(hub)
 
-    assert sensor.unique_id == "glinet_binary_sensor/00:11:22:33:44:55/battery_abnormal"
+    assert sensor.unique_id == "uid/00:11:22:33:44:55/battery_abnormal"
     assert sensor.is_on is True
     assert sensor.extra_state_attributes == {"abnormal_type": 2}

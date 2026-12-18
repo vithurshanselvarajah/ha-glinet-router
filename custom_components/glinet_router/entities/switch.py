@@ -19,7 +19,7 @@ from ..const import (
     FEATURE_WG_SERVER,
     FEATURE_ZEROTIER,
 )
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
 from ..models import VpnTunnel, VpnTunnelType
 from .switch_base import GLinetSwitchBase
 from .switch_core import LedSwitch, WifiApSwitch
@@ -47,9 +47,10 @@ from .switch_vpn import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from ..types import GLinetConfigEntry
 
 
 def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:
@@ -69,9 +70,9 @@ def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:
 
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     entities: list[SwitchEntity] = []
     dashboard_tunnels = _candidate_tunnels_for_features(hub)
 
@@ -106,7 +107,7 @@ async def async_setup_entry(
         entities.append(AdGuardDnsEnabledSwitch(hub))
     if hub.feature_enabled(FEATURE_FIREWALL):
         entities.append(GLinetDMZSwitch(hub))
-        entities.append(GLinetWANAccessSwitch(hub, "ping", "WAN Ping", "mdi:access-point-network"))
+        entities.append(GLinetWANAccessSwitch(hub, "ping", "WAN Ping", "mdi:wan"))
         entities.append(GLinetWANAccessSwitch(hub, "https", "WAN HTTPS Access", "mdi:web"))
         entities.append(GLinetWANAccessSwitch(hub, "ssh", "WAN SSH Access", "mdi:console-network"))
     if hub.feature_enabled(FEATURE_PARENTAL_CONTROL):

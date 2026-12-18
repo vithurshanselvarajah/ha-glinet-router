@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast, override
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -12,10 +12,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import FEATURE_CELLULAR, FEATURE_REPEATER
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo
 from ..utils import channel_to_band
 from .sensor_descriptions import (
@@ -43,24 +43,28 @@ from .sensor_descriptions import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from ..types import GLinetConfigEntry
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     tracked: set[str] = set()
     entities: list[SensorEntity] = [
         SystemStatusSensor(hub=hub, entity_description=description)
         for description in SYSTEM_SENSORS
         if description.value_fn(hub.router_status) is not None
     ]
+    registered: set[str] = {
+        description.key for description in HUB_SENSORS if _sensor_is_enabled(hub, description)
+    }
     entities.extend(
         HubStatusSensor(hub=hub, entity_description=description)
         for description in HUB_SENSORS
-        if _sensor_is_enabled(hub, description)
+        if description.key in registered
     )
     wan_status_monitors = hub.wan_status_monitors
     if wan_status_monitors is None:
@@ -104,7 +108,7 @@ async def async_setup_entry(
             key=lambda item: item[0] if isinstance(item[0], int) else int(item[0]),
         ):
             if not isinstance(sim_record, dict):
-                continue
+                continue  # type: ignore[unreachable]
             if not sim_record.get("present"):
                 continue
             sim_type = int(sim_record.get("sim_type") or 0)
@@ -121,7 +125,7 @@ async def async_setup_entry(
         new_entities: list[SensorEntity] = []
         for mac, device in hub.tracked_devices.items():
             for description in CLIENT_BANDWIDTH_SENSORS + CLIENT_DIAGNOSTIC_SENSORS:
-                unique_id = f"glinet_client_sensor/{mac}/{description.key}"
+                unique_id = f"uid/client/{mac}/{description.key}"
                 if unique_id in tracked:
                     continue
                 tracked.add(unique_id)
@@ -131,6 +135,9 @@ async def async_setup_entry(
 
     register_cellular_limit_sensors = _make_register_cellular_limit_sensors_callback(
         hub, async_add_entities
+    )
+    register_cellular_rat_sensors = _make_register_cellular_rat_sensors_callback(
+        hub, async_add_entities, registered
     )
 
     register_client_sensors()
@@ -148,6 +155,38 @@ async def async_setup_entry(
             register_cellular_limit_sensors,
         )
     )
+    entry.async_on_unload(
+        async_dispatcher_connect(
+            hub.hass,
+            hub.event_cellular_status_updated,
+            register_cellular_rat_sensors,
+        )
+    )
+
+
+def _make_register_cellular_rat_sensors_callback(
+    hub: GLinetHub,
+    async_add_entities: AddEntitiesCallback,
+    registered: set[str],
+) -> Any:
+    """Add per-RAT cellular sensors that became applicable after startup."""
+
+    @callback
+    def _register() -> None:
+        if not hub.feature_enabled(FEATURE_CELLULAR):
+            return
+        new_entities: list[SensorEntity] = []
+        for description in HUB_SENSORS:
+            if description.key in registered:
+                continue
+            if not _sensor_is_enabled(hub, description):
+                continue
+            registered.add(description.key)
+            new_entities.append(HubStatusSensor(hub=hub, entity_description=description))
+        if new_entities:
+            async_add_entities(new_entities)
+
+    return _register
 
 
 def _make_register_cellular_limit_sensors_callback(
@@ -163,9 +202,7 @@ def _make_register_cellular_limit_sensors_callback(
         existing_ids = {
             entry.unique_id
             for entry in er.async_entries_for_config_entry(entity_registry, hub._entry.entry_id)
-            if entry.unique_id.startswith(
-                f"glinet_sensor/{hub.device_mac}/{CELLULAR_TRAFFIC_SIM_PREFIX}_"
-            )
+            if entry.unique_id.startswith(f"uid/{hub.device_mac}/{CELLULAR_TRAFFIC_SIM_PREFIX}_")
         }
         new_entities: list[SensorEntity] = []
         for slot, sim_record in sorted(
@@ -173,7 +210,7 @@ def _make_register_cellular_limit_sensors_callback(
             key=lambda item: item[0] if isinstance(item[0], int) else int(item[0]),
         ):
             if not isinstance(sim_record, dict):
-                continue
+                continue  # type: ignore[unreachable]
             if not sim_record.get("present"):
                 continue
             if not sim_record.get("limit_enabled"):
@@ -192,52 +229,67 @@ def _make_register_cellular_limit_sensors_callback(
     return _register
 
 
-class GLinetSensorBase(CoordinatorEntity[GLinetHub], SensorEntity):
+class GLinetSensorBase(GLinetEntity, SensorEntity):
     def __init__(self, hub: GLinetHub, entity_description: SystemStatusEntityDescription) -> None:
         super().__init__(hub)
-        self.hub = hub
         self.entity_description = entity_description
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self.hub.device_mac}/system_{self.entity_description.key}"
+        return f"uid/{self.hub.device_mac}/system_{self.entity_description.key}"
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.extra_attributes_fn is None:  # type: ignore[attr-defined]
             return None
-        return self.entity_description.extra_attributes_fn(self.hub.router_status)  # type: ignore[attr-defined]
+        return cast(
+            "dict[str, Any] | None",
+            self.entity_description.extra_attributes_fn(self.hub.router_status),  # type: ignore[attr-defined]
+        )
 
 
 class SystemStatusSensor(GLinetSensorBase):
     @property
+    @override
     def native_value(self) -> int | float | None:
-        return self.entity_description.value_fn(self.hub.router_status)  # type: ignore[attr-defined]
+        return cast(
+            "int | float | None",
+            self.entity_description.value_fn(self.hub.router_status),  # type: ignore[attr-defined]
+        )
 
 
-class HubStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
+class HubStatusSensor(GLinetEntity, SensorEntity):
     def __init__(self, hub: GLinetHub, entity_description: HubSensorEntityDescription) -> None:
         super().__init__(hub)
-        self.hub = hub
         self.entity_description = entity_description
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self.hub.device_mac}/{self.entity_description.key}"
+        return f"uid/{self.hub.device_mac}/{self.entity_description.key}"
 
     @property
+    @override
     def native_value(self) -> int | float | str | None:
-        return self.entity_description.value_fn(self.hub)  # type: ignore[attr-defined]
+        return cast(
+            "int | float | str | None",
+            self.entity_description.value_fn(self.hub),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.extra_attributes_fn is None:  # type: ignore[attr-defined]
             return None
-        return self.entity_description.extra_attributes_fn(self.hub)  # type: ignore[attr-defined]
+        return cast(
+            "dict[str, Any] | None",
+            self.entity_description.extra_attributes_fn(self.hub),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def available(self) -> bool:
         if not super().available:
             return False
@@ -258,41 +310,48 @@ class HubStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return True
 
 
-class CellularTrafficSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
-
+class CellularTrafficSensor(GLinetEntity, SensorEntity):
     def __init__(
         self,
         hub: GLinetHub,
         entity_description: CellularTrafficSensorDescription,
     ) -> None:
         super().__init__(hub)
-        self.hub = hub
         self.entity_description = entity_description
         self._slot = entity_description.slot
         self._sim_type = entity_description.sim_type
-        self._attr_name = f"{_traffic_sim_label(self._slot)} {entity_description.name}".strip()
-        self._attr_device_info = hub.device_info
+        self._attr_translation_key = entity_description.translation_key
+        self._attr_translation_placeholders = {"sim": _traffic_sim_label(self._slot)}
 
     @property
+    @override
     def unique_id(self) -> str:
         return (
-            f"glinet_sensor/{self.hub.device_mac}/"
+            f"uid/{self.hub.device_mac}/"
             f"{CELLULAR_TRAFFIC_SIM_PREFIX}_{self._slot}_{self._sim_type}_"
             f"{self.entity_description.key}"
         )
 
     @property
+    @override
     def native_value(self) -> int | float | None:
-        return self.entity_description.value_fn(self.hub, self._slot, self._sim_type)  # type: ignore[attr-defined]
+        return cast(
+            "int | float | None",
+            self.entity_description.value_fn(self.hub, self._slot, self._sim_type),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.extra_attributes_fn is None:  # type: ignore[attr-defined]
             return None
-        return self.entity_description.extra_attributes_fn(self.hub, self._slot, self._sim_type)  # type: ignore[attr-defined]
+        return cast(
+            "dict[str, Any] | None",
+            self.entity_description.extra_attributes_fn(self.hub, self._slot, self._sim_type),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def available(self) -> bool:
         if not super().available:
             return False
@@ -301,24 +360,23 @@ class CellularTrafficSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return self.native_value is not None
 
 
-class WanStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
+class WanStatusSensor(GLinetEntity, SensorEntity):
     _attr_icon = "mdi:web"
 
     def __init__(self, hub: GLinetHub, interface_name: str, protocols: set[str]) -> None:
         super().__init__(hub)
-        self.hub = hub
         self._interface_name = interface_name
         self._interface_label = _wan_interface_label(interface_name)
         self._protocols = protocols
         self._attr_name = f"{self._interface_label} status"
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self.hub.device_mac}/wan_status_{self._interface_name}"
+        return f"uid/{self.hub.device_mac}/wan_status_{self._interface_name}"
 
     @property
+    @override
     def native_value(self) -> str:
         interface = _wan_interface_by_name(self.hub, self._interface_name)
         statuses = [
@@ -333,6 +391,7 @@ class WanStatusSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return "Unknown"
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any]:
         interface = _wan_interface_by_name(self.hub, self._interface_name) or {}
         resolved_interface_name = str(interface.get("interface") or self._interface_name)
@@ -357,6 +416,7 @@ class SystemUptimeSensor(GLinetSensorBase):
     _current_value: datetime | None = None
 
     @property
+    @override
     def native_value(self) -> datetime | None:
         status = self.hub.router_status
         uptime = status.uptime if status else None
@@ -366,8 +426,7 @@ class SystemUptimeSensor(GLinetSensorBase):
         return self._current_value
 
 
-class ClientSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
+class ClientSensor(GLinetEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
@@ -387,18 +446,22 @@ class ClientSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         )
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_client_sensor/{self._device.mac}/{self.entity_description.key}"
+        return f"uid/client/{self._device.mac}/{self.entity_description.key}"
 
     @property
+    @override
     def native_value(self) -> int | str | None:
         self._device = self._hub.tracked_devices.get(self._device.mac, self._device)
-        return self.entity_description.value_fn(self._device)  # type: ignore[attr-defined]
+        return cast(
+            "int | str | None",
+            self.entity_description.value_fn(self._device),  # type: ignore[attr-defined]
+        )
 
 
-class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:radio-tower"
+class RepeaterChannelSensor(GLinetEntity, SensorEntity):
+    _attr_icon = "mdi:wifi-marker"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_translation_key = "repeater_channel"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -406,14 +469,15 @@ class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
         self._attr_options = ["2_4ghz", "5ghz"]
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_sensor/{self._hub.device_mac}/repeater_channel"
+        return f"uid/{self._hub.device_mac}/repeater_channel"
 
     @property
+    @override
     def native_value(self) -> str | None:
         if not self._hub.repeater_status:
             return None
@@ -423,6 +487,7 @@ class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return channel_to_band(channel)
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if not self._hub.repeater_status:
             return None
@@ -430,6 +495,7 @@ class RepeaterChannelSensor(CoordinatorEntity[GLinetHub], SensorEntity):
         return {"channel": channel, "band": channel_to_band(channel)}
 
     @property
+    @override
     def available(self) -> bool:
         return super().available and _repeater_link_sensor_available(self._hub)
 

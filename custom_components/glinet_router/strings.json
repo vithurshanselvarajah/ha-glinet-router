@@ -9,28 +9,51 @@
           "password": "Admin Password",
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
-          "scan_interval": "Update Interval",
           "enabled_features": "Enabled features",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
           "cleanup_devices": "Auto-cleanup unknown devices",
           "unknown_devices_filter_mode": "Unknown Devices Filter Mode",
           "unknown_devices_filter_select": "Select Unknown Devices",
-          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)"
+          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)",
+          "parallel_requests": "Faster updates (parallel fetching)"
         },
         "data_description": {
           "host": "Use the router URL or IP address (for example: http://192.168.8.1).",
           "password": "Provide the same password you use for the router admin interface.",
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
           "consider_home": "Set how many seconds a client can be offline before it is marked away.",
-          "scan_interval": "Number of seconds between polling the router for updates.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
           "cleanup_devices": "Set this to 0 to disable automatic cleanup. Any other number is treated as minutes; unknown discovered devices are removed after that period if they remain offline or disconnected.",
           "unknown_devices_filter_mode": "Select whether the list of unknown devices behaves as a whitelist or blacklist. (Blank defaults to Blacklist which won't block anything)",
           "unknown_devices_filter_select": "Select from currently discovered unknown devices to whitelist or blacklist.",
-          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist."
+          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.",
+          "parallel_requests": "Fetch data from all features at the same time to speed up each refresh. Off (default) is gentler on small routers."
+        }
+      },
+      "reauth_confirm": {
+        "description": "Enter the new password for {host}. The integration will reconnect.",
+        "data": {
+          "password": "Admin Password"
+        },
+        "data_description": {
+          "password": "The password for the router's root account."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure GL.iNet Router",
+        "description": "Update the connection details for {host}.",
+        "data": {
+          "host": "Router Address",
+          "password": "Admin Password",
+          "verify_ssl": "Verify SSL Certificate"
+        },
+        "data_description": {
+          "host": "Type the router hostname, URL, or IP address.",
+          "password": "Enter the admin password configured on your GL.iNet router.",
+          "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate."
         }
       }
     },
@@ -40,7 +63,9 @@
       "unknown": "Something went wrong while validating settings"
     },
     "abort": {
-      "already_configured": "This GL.iNet router is already set up"
+      "already_configured": "This GL.iNet router is already set up",
+      "wrong_device": "The router answered with a different device identity, so the credentials were not saved.",
+      "reconfigure_successful": "The router was reconfigured"
     }
   },
   "options": {
@@ -51,28 +76,28 @@
           "password": "Admin Password",
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
-          "scan_interval": "Update Interval",
           "enabled_features": "Enabled features",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
           "cleanup_devices": "Auto-cleanup unknown devices",
           "unknown_devices_filter_mode": "Unknown Devices Filter Mode",
           "unknown_devices_filter_select": "Select Unknown Devices",
-          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)"
+          "unknown_devices_filter_manual": "Unknown Devices Manual MAC Address List (One per line)",
+          "parallel_requests": "Faster updates (parallel fetching)"
         },
         "data_description": {
           "host": "Use the router URL or IP address (for example: http://192.168.8.1).",
           "password": "Provide the same password you use for the router admin interface.",
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
           "consider_home": "Set how many seconds a client can be offline before it is marked away.",
-          "scan_interval": "Number of seconds between polling the router for updates.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
           "cleanup_devices": "Set this to 0 to disable automatic cleanup. Any other number is treated as minutes; unknown discovered devices are removed after that period if they remain offline or disconnected.",
           "unknown_devices_filter_mode": "Select whether the list of unknown devices behaves as a whitelist or blacklist. (Blank defaults to Blacklist which won't block anything)",
           "unknown_devices_filter_select": "Select from currently discovered unknown devices to whitelist or blacklist.",
-          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist."
+          "unknown_devices_filter_manual": "Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.",
+          "parallel_requests": "Fetch data from all features at the same time to speed up each refresh. Off (default) is gentler on small routers."
         }
       }
     }
@@ -103,26 +128,35 @@
       "connected_clients": {
         "name": "Connected clients"
       },
-      "cellular_signal": {
-        "name": "Cellular signal"
-      },
       "cellular_rssi": {
         "name": "Cellular RSSI"
       },
-      "cellular_rsrp": {
-        "name": "Cellular RSRP"
+      "cellular_mode": {
+        "name": "Cellular mode"
       },
-      "cellular_rsrq": {
-        "name": "Cellular RSRQ"
+      "cellular_band_lte": {
+        "name": "Cellular band 4G"
       },
-      "cellular_sinr": {
-        "name": "Cellular SINR"
+      "cellular_rsrp_lte": {
+        "name": "Cellular RSRP 4G"
       },
-      "cellular_band": {
-        "name": "Cellular band"
+      "cellular_rsrq_lte": {
+        "name": "Cellular RSRQ 4G"
       },
-      "cellular_cell_id": {
-        "name": "Serving cell ID"
+      "cellular_sinr_lte": {
+        "name": "Cellular SINR 4G"
+      },
+      "cellular_band_nr": {
+        "name": "Cellular band 5G"
+      },
+      "cellular_rsrp_nr": {
+        "name": "Cellular RSRP 5G"
+      },
+      "cellular_rsrq_nr": {
+        "name": "Cellular RSRQ 5G"
+      },
+      "cellular_sinr_nr": {
+        "name": "Cellular SINR 5G"
       },
       "cellular_network": {
         "name": "Cellular network"
@@ -195,6 +229,54 @@
       },
       "port_forwards": {
         "name": "Port forwards"
+      },
+      "wan_download_rate": {
+        "name": "WAN download rate"
+      },
+      "wan_upload_rate": {
+        "name": "WAN upload rate"
+      },
+      "wan_download_total": {
+        "name": "WAN total download"
+      },
+      "wan_upload_total": {
+        "name": "WAN total upload"
+      },
+      "battery_temperature": {
+        "name": "Battery temperature"
+      },
+      "battery_charge": {
+        "name": "Battery charge"
+      },
+      "battery_charging_status": {
+        "name": "Battery charging status"
+      },
+      "rx_rate": {
+        "name": "Download rate"
+      },
+      "tx_rate": {
+        "name": "Upload rate"
+      },
+      "total_rx": {
+        "name": "Total download"
+      },
+      "total_tx": {
+        "name": "Total upload"
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "traffic_total": {
+        "name": "{sim} Total traffic"
+      },
+      "days_until_reset": {
+        "name": "{sim} Days until reset"
+      },
+      "data_limit": {
+        "name": "{sim} Data limit"
+      },
+      "cellular_cell_id": {
+        "name": "Serving cell ID"
       }
     },
     "binary_sensor": {
@@ -204,8 +286,11 @@
       "repeater_bare_mode": {
         "name": "Repeater bare mode"
       },
-      "fan_status": {
+      "fan_running": {
         "name": "Fan status"
+      },
+      "battery_abnormal": {
+        "name": "Battery abnormal"
       }
     },
     "button": {
@@ -283,7 +368,8 @@
         "name": "Internet access"
       }
     },
-    "number": {}
+    "number": {},
+    "update": {}
   },
   "services": {
     "send_sms": {
@@ -556,6 +642,59 @@
           "description": "Optional parameters or body for the request."
         }
       }
+    }
+  },
+  "exceptions": {
+    "action_no_response": {
+      "message": "The router at {host} did not respond while trying to {action}."
+    },
+    "action_credentials_rejected": {
+      "message": "The router at {host} rejected the credentials while trying to {action}. Reauthenticate and retry."
+    },
+    "action_router_error": {
+      "message": "The router at {host} could not {action}: {error}"
+    },
+    "action_failed": {
+      "message": "The router at {host} failed to {action}: {error}"
+    },
+    "switch_action_failed": {
+      "message": "Could not {action}: {error}"
+    },
+    "vpn_dashboard_unavailable": {
+      "message": "The VPN dashboard is not available on this firmware."
+    },
+    "sms_modem_missing": {
+      "message": "No SMS-capable GL.iNet modem was found."
+    },
+    "sms_send_rejected": {
+      "message": "The router did not accept the SMS send request."
+    },
+    "sms_modem_bus_missing": {
+      "message": "No GL.iNet modem bus is available for SMS removal."
+    },
+    "feature_not_enabled": {
+      "message": "{service} is not enabled for router {mac}."
+    },
+    "no_entries_loaded": {
+      "message": "No GL.iNet config entries are loaded."
+    },
+    "router_not_found": {
+      "message": "No GL.iNet router was found for MAC address {mac}."
+    },
+    "api_communication_error": {
+      "message": "Error communicating with the router API: {error}"
+    },
+    "router_unreachable": {
+      "message": "The router at {host} did not respond."
+    },
+    "router_info_unavailable": {
+      "message": "Unable to retrieve router information during setup."
+    }
+  },
+  "issues": {
+    "tls_verification_enabled": {
+      "title": "TLS certificate verification is enabled",
+      "description": "Home Assistant validates the certificate of the router at {host}. Self-signed certificates fail this check. Turn off **Verify SSL Certificate** in the integration options if the router uses a self-signed certificate."
     }
   }
 }

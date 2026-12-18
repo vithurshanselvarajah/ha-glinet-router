@@ -3,10 +3,10 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
-from typing import Any
+from typing import Any, cast
 
 from aiohttp import ClientResponse, ClientResponseError, ClientSession
-from passlib.hash import md5_crypt, sha256_crypt, sha512_crypt  # type: ignore[import-untyped]
+from passlib.hash import md5_crypt, sha256_crypt, sha512_crypt
 
 from .const import (
     DEFAULT_TIMEOUT,
@@ -191,14 +191,18 @@ class GLinetApiClient:
             login_username: str,
             login_password: str,
         ) -> str:
-            if algorithm == 1:
-                cipher_password = md5_crypt.using(salt=salt).hash(login_password)
-            elif algorithm == 5:
-                cipher_password = sha256_crypt.using(salt=salt, rounds=5000).hash(login_password)
-            elif algorithm == 6:
-                cipher_password = sha512_crypt.using(salt=salt, rounds=5000).hash(login_password)
-            else:
+            hasher: Any = {
+                1: md5_crypt,
+                5: sha256_crypt,
+                6: sha512_crypt,
+            }.get(algorithm)
+            if hasher is None:
                 raise ValueError("Unsupported router cipher algorithm")
+            rounds = None if algorithm == 1 else 5000
+            options: dict[str, Any] = {"salt": salt}
+            if rounds is not None:
+                options["rounds"] = rounds
+            cipher_password = str(hasher.using(**options).hash(login_password))
 
             data = f"{login_username}:{cipher_password}:{nonce}"
             if hash_method == "md5":
@@ -249,4 +253,4 @@ class GLinetApiClient:
                 payload = self._build_sid_payload(method, params, self.sid)
             else:
                 payload = self._build_sid_payload(method, [params], self.sid)
-        return await self._send_request(payload)
+        return cast("dict[str, Any] | list[Any]", await self._send_request(payload))

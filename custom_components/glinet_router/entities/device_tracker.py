@@ -1,30 +1,31 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from ..hub import GLinetHub
+from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+    from ..types import GLinetConfigEntry
 
 DEFAULT_DEVICE_NAME = "Unknown device"
 
 
 async def async_setup_entry(
     _: HomeAssistant,
-    entry: ConfigEntry,
+    entry: GLinetConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     tracked: set[str] = set()
 
     @callback
@@ -47,10 +48,9 @@ async def async_setup_entry(
     )
 
 
-class GLinetDevice(CoordinatorEntity[GLinetHub], ScannerEntity):
+class GLinetDevice(GLinetEntity, ScannerEntity):
     _attr_source_type = SourceType.ROUTER
     _attr_icon = "mdi:radar"
-    _attr_should_poll = False
 
     def __init__(self, hub: GLinetHub, device: ClientDeviceInfo) -> None:
         super().__init__(hub)
@@ -58,7 +58,6 @@ class GLinetDevice(CoordinatorEntity[GLinetHub], ScannerEntity):
         self._device = device
         self._attr_unique_id = device.mac
         self._attr_hostname = device.name or DEFAULT_DEVICE_NAME
-        self._attr_name = self._attr_hostname
         self._attr_ip_address = device.ip_address
         self._attr_mac_address = device.mac
         self._attr_device_info = DeviceInfo(  # type: ignore[assignment]
@@ -68,22 +67,24 @@ class GLinetDevice(CoordinatorEntity[GLinetHub], ScannerEntity):
         )
 
     @property
+    @override
     def is_connected(self) -> bool:
         return self._device.is_connected
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any]:
         attributes: dict[str, Any] = {"interface_type": str(self._device.interface_type)}
-        if self._device.last_activity:
+        if self._device.last_activity is not None:
             attributes["last_time_reachable"] = self._device.last_activity.isoformat(
                 timespec="seconds"
             )
         return attributes
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         self._device = self._hub.tracked_devices[self._device.mac]
         self._attr_hostname = self._device.name or DEFAULT_DEVICE_NAME
-        self._attr_name = self._attr_hostname
         self._attr_ip_address = self._device.ip_address
         super()._handle_coordinator_update()

@@ -1,0 +1,59 @@
+rules:
+  action-exceptions: done
+  action-setup: done
+  appropriate-polling: done
+  async-dependency: done
+  brands: done
+  common-modules: done
+  config-entry-unloading: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  devices: done
+  diagnostics: done
+  discovery: done
+  discovery-update-info: done
+  docs-actions: done
+  docs-conditions:
+    comment: The integration provides no conditions.
+    status: exempt
+  docs-configuration-parameters: done
+  docs-data-update: done
+  docs-examples: done
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-installation-parameters: done
+  docs-known-limitations: done
+  docs-removal-instructions: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-triggers:
+    comment: The integration provides no triggers.
+    status: exempt
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-event-setup: done
+  entity-translations: done
+  entity-unavailable: done
+  entity-unique-id: done
+  exception-translations: done
+  has-entity-name: done
+  icon-translations: done
+  inject-websession: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow: done
+  reconfiguration-flow: done
+  repair-issues: done
+  runtime-data: done
+  stale-devices: done
+  strict-typing: done
+  test-before-configure: done
+  test-before-setup: done
+  test-coverage: done
+  unique-config-entry: done

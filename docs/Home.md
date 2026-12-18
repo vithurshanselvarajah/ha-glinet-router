@@ -45,11 +45,41 @@ All communication happens over your local network using the credentials you prov
 1. In Home Assistant, go to **Settings → Devices & Services**.
 2. Click **Add Integration** in the bottom-right corner.
 3. Search for **GL.iNet** and select it.
-4. Enter your router URL (default: `http://192.168.8.1`) and admin password.
-5. Choose your setup options, including whether you want device tracking, the polling update frequency, and any optional features to enable.
-6. The integration will test the connection and authenticate before saving the entry.
+4. Fill in the setup fields described in [Setup parameters](#setup-parameters).
+5. The integration will test the connection and authenticate before saving the entry. If the router is unreachable or rejects the password, the form shows the error and lets you correct it without starting over.
 
 > The router is auto-discovered via DHCP if its hostname starts with `gl-` and the MAC prefix matches a known GL.iNet OUI (`94:83:C4:*`). In that case, Home Assistant will offer the integration in the **Discovered** section of **Devices & Services**.
+
+#### Setup parameters
+
+| Field | Required | Description |
+| --- | --- | --- |
+| **Router Address** | Yes | Hostname, URL, or IP address of the router. Default `http://192.168.8.1`, the factory address of most GL.iNet travel routers. Find the real value in your router's admin UI under **System → Overview**, or in your DHCP client list. |
+| **Admin Password** | Yes | The admin password for the router's `root` account — the same password you use to log in to the GL.iNet web UI. There is no read-only or API-specific password. |
+| **Verify SSL Certificate** | Yes | Validate the router's TLS certificate. Leave this off for the default `http://` address. Turn it on only when the router serves `https://` with a certificate your Home Assistant host already trusts. Self-signed certificates will fail validation — see [SSL Verification](ssl-verification). |
+| **Faster updates (parallel fetching)** | No | Fetch each feature group at the same time instead of one after another, which shortens each refresh. Off is gentler on small routers and is the default. |
+| **Away Delay** | No | Seconds before a disconnected client is treated as `away`, from 0 to 900. Default 180. Raise it if devices flicker between `home` and `away`; lower it if departures feel slow to register. |
+| **Enabled features** | No | Which feature groups to set up. Choose from **Cellular**, **Repeater**, **SMS**, **Tailscale**, **WireGuard client**, **WireGuard server**, **OpenVPN client**, **OpenVPN server**, **ZeroTier**, **Firewall**, **MCU battery**, **MCU OLED**, **Parental control**, and **Playground**. Disabled groups create no entities and register no services, so this is the main lever for keeping your entity list small. Core router telemetry, device tracking, and WiFi controls are always enabled. |
+| **Monitored WAN status sensors** | No | Which interface and IP-version checks get a WAN status sensor. Interfaces are listed with friendly names where known (Ethernet 1, Repeater, …). GL.iNet reports `0` as up and `1` as down. |
+| **Discover unknown devices** | No | Automatically create tracker entities for every client seen on the router, including ones Home Assistant has never seen. Default off. |
+| **Auto-cleanup unknown devices** | No | Minutes of continuous disconnection after which an unknown device is removed. `0` (default) disables cleanup. Values above `0` keep your device list tidy on busy networks. |
+| **Unknown Devices Filter Mode** | No | Whether the MAC lists act as a **Whitelist** or **Blacklist**. Blank behaves as Blacklist, which blocks nothing. |
+| **Select Unknown Devices** | No | Pick from devices currently seen on the router instead of typing MAC addresses. Only shown when unknown devices have been discovered. |
+| **Unknown Devices Manual MAC Address List (One per line)** | No | MAC addresses, one per line, to whitelist or blacklist. Use this for devices that are not currently connected. |
+
+---
+
+## Options
+
+Every field from setup can be changed later without deleting the entry:
+
+1. Go to **Settings → Devices & Services**.
+2. Select the **GL.iNet Router** integration card.
+3. Click **Configure**.
+
+The options form uses the same fields and the same labels as [Setup parameters](#setup-parameters), so the descriptions above apply unchanged. Saving the form reloads the entry so the new settings take effect immediately. Changing **Router Address**, **Admin Password**, or **Verify SSL Certificate** here re-tests the connection the same way setup does, and reports failures in the form.
+
+If the router's password changes, Home Assistant raises a reauthentication prompt instead of failing silently. It asks for the new password only and reuses the stored address.
 
 ---
 
@@ -58,8 +88,8 @@ All communication happens over your local network using the credentials you prov
 To completely remove the GL.iNet Router integration from Home Assistant:
 
 1. Go to **Settings → Devices & Services**.
-2. Find the **GL.iNet Router** integration card and click it.
-3. Click the three-dot menu in the top-right corner of the device page and choose **Delete**.
+2. Find the **GL.iNet Router** integration card in the **Integrations** list, and click the three-dot menu on that card.
+3. Choose **Delete**.
 4. Confirm the deletion in the dialog.
 
 When removed, Home Assistant will:
@@ -88,6 +118,10 @@ These pages cover what the integration provides, how to configure it, and how to
 - [SSL Verification](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/ssl-verification) - Manage TLS certificate validation for self-signed router certificates.
 - [Refresh Clients](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/refresh-clients) - Force a client list refresh outside the normal polling cycle.
 - [Targeting a Specific Router](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/router-targeting) - Use the optional `mac` parameter to address a single router.
+- [Supported Devices](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/supported-devices) - Tested models, capability matrix, and what is not supported.
+- [Use Cases](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/use-cases) - Common automations and what people build with the integration.
+- [Known Limitations](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/known-limitations) - Firmware, authentication, polling, and network constraints.
+- [Troubleshooting](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/troubleshooting) - Fix setup failures, unavailable entities, and failed actions.
 - [Triggers](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/triggers) - Building automations that react to GL.iNet router state.
 - [Conditions](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/conditions) - Using Home Assistant's built-in conditions on integration entities.
 
