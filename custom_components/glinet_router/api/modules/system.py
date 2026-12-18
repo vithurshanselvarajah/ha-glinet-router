@@ -28,7 +28,7 @@ class SystemModule(BaseModule):
         status = dict(response)
         sys_info = status.get("system", {})
 
-        def _get(key, default=None):
+        def _get(key: str, default: Any = None) -> Any:
             val = status.get(key)
             if val is None:
                 val = sys_info.get(key)

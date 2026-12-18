@@ -269,6 +269,15 @@ class SystemStatusEntityDescription(SensorEntityDescription):
     extra_attributes_fn: Callable[[RouterStatus | None], dict[str, Any]] | None = None
 
 
+def _load_average_at(status: RouterStatus | None, index: int) -> float | None:
+    if status is None:
+        return None
+    values = status.load_average or []
+    if index >= len(values):
+        return None
+    return values[index]
+
+
 SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
     SystemStatusEntityDescription(
         translation_key="cpu_temp",
@@ -289,7 +298,7 @@ SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
-        value_fn=lambda s: (s.load_average or [None])[0] if s else None,  # type: ignore[arg-type,list-item,return-value]
+        value_fn=lambda s: _load_average_at(s, 0),
     ),
     SystemStatusEntityDescription(
         translation_key="load_avg5",
@@ -299,7 +308,7 @@ SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
-        value_fn=lambda s: (s.load_average or [None, None])[1] if s else None,  # type: ignore[arg-type,list-item,return-value]
+        value_fn=lambda s: _load_average_at(s, 1),
     ),
     SystemStatusEntityDescription(
         translation_key="load_avg15",
@@ -309,7 +318,7 @@ SYSTEM_SENSORS: tuple[SystemStatusEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
-        value_fn=lambda s: (s.load_average or [None, None, None])[2] if s else None,  # type: ignore[arg-type,list-item,return-value]
+        value_fn=lambda s: _load_average_at(s, 2),
     ),
     SystemStatusEntityDescription(
         translation_key="memory_use",

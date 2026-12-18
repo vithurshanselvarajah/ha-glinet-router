@@ -1514,3 +1514,28 @@ def test_usage_percent_and_mcu_helpers() -> None:
 
     status.mcu = {"charging_status": "weird"}
     assert _battery_charging_status(hub) is None
+
+
+def test_load_average_helper_handles_missing_values() -> None:
+    from custom_components.glinet_router.api.models import RouterStatus
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _load_average_at,
+    )
+
+    assert _load_average_at(None, 0) is None
+    assert _load_average_at(RouterStatus(load_average=[]), 0) is None
+    assert _load_average_at(RouterStatus(load_average=[1.5]), 2) is None
+    assert _load_average_at(RouterStatus(load_average=[1.5, 2.5, 3.5]), 2) == 3.5
+
+
+def test_cellular_ip_sensor_survives_malformed_status() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _get_cellular_ip,
+    )
+
+    assert _get_cellular_ip(SimpleNamespace(cellular_status=None), "ipv4") is None
+    assert _get_cellular_ip(SimpleNamespace(cellular_status={}), "ipv4") is None
+    assert _get_cellular_ip(SimpleNamespace(cellular_status={"modems": []}), "ipv4") is None
+    assert _get_cellular_ip(SimpleNamespace(cellular_status={"modems": ["bad"]}), "ipv4") is None

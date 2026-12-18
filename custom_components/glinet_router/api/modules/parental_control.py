@@ -16,21 +16,23 @@ class ParentalControlModule(BaseModule):
         return cast("dict[str, Any]", await self._call("parental-control", "get_config"))
 
     async def set_config(self, enable: bool) -> dict[str, Any]:
-        return await self._call(
+        response = await self._call(
             "parental-control",
             "set_config",
             {"enable": enable},
         )
+        return cast("dict[str, Any]", response)
 
     async def get_status(self) -> dict[str, Any]:
         return cast("dict[str, Any]", await self._call("parental-control", "get_status"))
 
     async def get_brief(self, group_id: str) -> dict[str, Any]:
-        return await self._call(
+        response = await self._call(
             "parental-control",
             "get_brief",
             {"group_id": group_id},
         )
+        return cast("dict[str, Any]", response)
 
     async def set_brief(
         self,
@@ -40,7 +42,7 @@ class ParentalControlModule(BaseModule):
         group_id: str,
         manual_stop: bool,
     ) -> dict[str, Any]:
-        return await self._call(
+        response = await self._call(
             "parental-control",
             "set_brief",
             {
@@ -51,6 +53,7 @@ class ParentalControlModule(BaseModule):
                 "manual_stop": manual_stop,
             },
         )
+        return cast("dict[str, Any]", response)
 
     async def set_group(self, id: str, **kwargs: Any) -> dict[str, Any]:
         return cast(

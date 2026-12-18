@@ -108,7 +108,7 @@ async def async_setup_entry(
             key=lambda item: item[0] if isinstance(item[0], int) else int(item[0]),
         ):
             if not isinstance(sim_record, dict):
-                continue
+                continue  # type: ignore[unreachable]
             if not sim_record.get("present"):
                 continue
             sim_type = int(sim_record.get("sim_type") or 0)
@@ -210,7 +210,7 @@ def _make_register_cellular_limit_sensors_callback(
             key=lambda item: item[0] if isinstance(item[0], int) else int(item[0]),
         ):
             if not isinstance(sim_record, dict):
-                continue
+                continue  # type: ignore[unreachable]
             if not sim_record.get("present"):
                 continue
             if not sim_record.get("limit_enabled"):

@@ -52,7 +52,7 @@ rules:
   repair-issues: done
   runtime-data: done
   stale-devices: done
-  strict-typing: todo
+  strict-typing: done
   test-before-configure: done
   test-before-setup: done
   test-coverage: done

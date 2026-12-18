@@ -128,7 +128,7 @@ def _resolve_access_mode(mode: str) -> str:
 
 
 def _normalise_traffic_config(
-    response: dict[str, Any],
+    response: Any,
     *,
     is_firmware_4_9: bool,
 ) -> list[dict[str, Any]]:

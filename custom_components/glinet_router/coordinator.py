@@ -158,7 +158,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._wifi_supported: bool = True
         self._system_status: RouterStatus | None = None
         self._kmwan_status: dict[str, Any] = {}
-        self._cellular_status: dict[str, Any] = {}
+        self._cellular_status: Any = {}
         self._modems: dict[str, dict[str, Any]] = {}
         self._cached_modem_info: dict[str, Any] | None = None
         self._default_modem_bus: str | None = None
@@ -1676,9 +1676,12 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
         if not self.is_firmware_4_9_or_above:
             for modem in modems:
-                cells = await self._invoke_optional_api(
-                    lambda bus=modem["bus"]: self.router_api.modem.get_serving_cells(bus)
-                )
+                bus_id: str = modem["bus"]
+
+                async def _fetch_cells(bus: str = bus_id) -> Any:
+                    return await self.router_api.modem.get_serving_cells(bus)
+
+                cells = await self._invoke_optional_api(_fetch_cells)
                 modem.update(_merge_cells_by_rat(modem, cells))
         self._modems = {_modem_key(modem): modem for modem in modems if modem.get("bus")}
 
@@ -1855,8 +1858,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         modem: dict[str, Any],
         sim_response: dict[str, Any],
     ) -> None:
+        # The router can answer with a non-dict payload despite the annotation.
         if not isinstance(sim_response, dict):
-            return
+            return  # type: ignore[unreachable]
         modem_iccid = str(modem.get("iccid") or "")
         chosen: dict[str, Any] | None = None
         if modem_iccid and modem_iccid in sim_response:
@@ -2074,12 +2078,12 @@ class GLinetHub(DataUpdateCoordinator[None]):
         for chunk in chunks:
             if slot is None:
 
-                async def api_call(c: str = chunk):
+                async def api_call(c: str = chunk) -> Any:
                     return await self.router_api.modem.send_sms(bus, recipient, c)
 
             else:
 
-                async def api_call(c: str = chunk):
+                async def api_call(c: str = chunk) -> Any:
                     return await self.router_api.modem.send_sms(bus, recipient, c, slot=slot)
 
             response = await self._invoke_optional_api(api_call)
@@ -2104,7 +2108,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 translation_key="sms_modem_bus_missing",
             )
 
-        async def api_call():
+        async def api_call() -> Any:
             return await self.router_api.modem.remove_sms(bus, scope, message_id)
 
         await self._invoke_optional_api(api_call)
@@ -2318,7 +2322,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return set(monitors)
 
     @property
-    def cellular_status(self) -> dict[str, Any]:
+    def cellular_status(self) -> Any:
         return self._cellular_status
 
     @property

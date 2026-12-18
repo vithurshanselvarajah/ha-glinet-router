@@ -75,7 +75,7 @@ class GLinetDevice(GLinetEntity, ScannerEntity):
     @override
     def extra_state_attributes(self) -> dict[str, Any]:
         attributes: dict[str, Any] = {"interface_type": str(self._device.interface_type)}
-        if self._device.last_activity:
+        if self._device.last_activity is not None:
             attributes["last_time_reachable"] = self._device.last_activity.isoformat(
                 timespec="seconds"
             )

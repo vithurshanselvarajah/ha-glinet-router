@@ -142,6 +142,11 @@ TIER_RULES = {
         "repair-issues",
         "stale-devices",
     },
+    "platinum": {
+        "async-dependency",
+        "inject-websession",
+        "strict-typing",
+    },
 }
 
 TIER_ORDER = list(TIER_RULES)
