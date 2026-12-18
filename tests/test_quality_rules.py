@@ -511,3 +511,43 @@ def test_options_docs_point_at_the_shared_parameter_table() -> None:
     documented = (DOCS / "Home.md").read_text()
     assert "## Options" in documented
     assert "configure" in documented.lower()
+
+
+def test_manifest_keys_are_sorted_the_way_hassfest_expects() -> None:
+    """Hassfest fails when domain and name are not followed by sorted keys."""
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+    keys = list(manifest)
+    expected = ["domain", "name", *sorted(k for k in keys if k not in ("domain", "name"))]
+    assert keys == expected
+
+
+def test_brand_images_have_the_required_dimensions() -> None:
+    """Hassfest enforces icon and logo sizes, and rejects redundant copies."""
+    import struct
+
+    brand = INTEGRATION / "brand"
+    sizes = {}
+    for path in brand.glob("*.png"):
+        data = path.read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{path.name} is not a PNG"
+        width, height = struct.unpack(">II", data[16:24])
+        sizes[path.name] = (width, height)
+
+    for name, (width, height) in sizes.items():
+        base = name.removeprefix("dark_")
+        if base == "icon.png":
+            assert (width, height) == (256, 256), f"{name} is {width}x{height}"
+        elif base == "icon@2x.png":
+            assert (width, height) == (512, 512), f"{name} is {width}x{height}"
+        elif base == "logo.png":
+            assert 128 <= min(width, height) <= 256, f"{name} is {width}x{height}"
+        elif base == "logo@2x.png":
+            assert 256 <= min(width, height) <= 512, f"{name} is {width}x{height}"
+
+    # A dark asset identical to its light counterpart is redundant.
+    for name in sizes:
+        if name.startswith("dark_"):
+            light = name.removeprefix("dark_")
+            assert (brand / name).read_bytes() != (brand / light).read_bytes(), (
+                f"{name} duplicates {light}"
+            )
