@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from .base import BaseModule
 
@@ -13,7 +13,7 @@ class BlackWhiteListModule(BaseModule):
         super().__init__(client)
 
     async def get_config(self) -> dict[str, Any]:
-        return await self._call("black_white_list", "get_config")
+        return cast("dict[str, Any]", await self._call("black_white_list", "get_config"))
 
     async def set_config(self, mode: str, mac: list[str]) -> dict[str, Any]:
         return await self._call(

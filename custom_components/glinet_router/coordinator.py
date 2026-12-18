@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, cast, override
 
 from aiohttp import ClientError
 from homeassistant.components.device_tracker import (
@@ -212,6 +212,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._token_error = False
         self._unreachable = False
 
+    @override
     async def _async_update_data(self) -> None:
         self._unreachable = False
         try:
@@ -1338,7 +1339,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if api is None or self._dashboard_vpn_client() is None:
             return False
         try:
-            return await api._is_firmware_at_least((4, 9, 0, 0))
+            return cast("bool", await api._is_firmware_at_least((4, 9, 0, 0)))
         except (APIClientError, OSError, ValueError):
             return False
 

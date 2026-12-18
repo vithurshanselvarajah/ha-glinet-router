@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
 from homeassistant.core import HomeAssistant, callback
@@ -15,7 +15,7 @@ from ..models import ClientDeviceInfo
 if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .types import GLinetConfigEntry
+    from ..types import GLinetConfigEntry
 
 DEFAULT_DEVICE_NAME = "Unknown device"
 
@@ -67,10 +67,12 @@ class GLinetDevice(GLinetEntity, ScannerEntity):
         )
 
     @property
+    @override
     def is_connected(self) -> bool:
         return self._device.is_connected
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any]:
         attributes: dict[str, Any] = {"interface_type": str(self._device.interface_type)}
         if self._device.last_activity:
@@ -80,6 +82,7 @@ class GLinetDevice(GLinetEntity, ScannerEntity):
         return attributes
 
     @callback
+    @override
     def _handle_coordinator_update(self) -> None:
         self._device = self._hub.tracked_devices[self._device.mac]
         self._attr_hostname = self._device.name or DEFAULT_DEVICE_NAME

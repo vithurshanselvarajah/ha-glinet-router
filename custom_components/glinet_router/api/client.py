@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
-from typing import Any
+from typing import Any, cast
 
 from aiohttp import ClientResponse, ClientResponseError, ClientSession
 from passlib.hash import md5_crypt, sha256_crypt, sha512_crypt  # type: ignore[import-untyped]
@@ -249,4 +249,4 @@ class GLinetApiClient:
                 payload = self._build_sid_payload(method, params, self.sid)
             else:
                 payload = self._build_sid_payload(method, [params], self.sid)
-        return await self._send_request(payload)
+        return cast("dict[str, Any] | list[Any]", await self._send_request(payload))

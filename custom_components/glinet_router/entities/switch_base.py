@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
@@ -21,6 +21,7 @@ class GLinetSwitchBase(GLinetEntity, SwitchEntity):
         self._hub = hub
 
     @property
+    @override
     def entity_category(self) -> EntityCategory:
         return EntityCategory.CONFIG
 

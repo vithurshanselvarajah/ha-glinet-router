@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast, override
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -45,7 +45,7 @@ from .sensor_descriptions import (
 if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .types import GLinetConfigEntry
+    from ..types import GLinetConfigEntry
 
 
 async def async_setup_entry(
@@ -235,20 +235,29 @@ class GLinetSensorBase(GLinetEntity, SensorEntity):
         self.entity_description = entity_description
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self.hub.device_mac}/system_{self.entity_description.key}"
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.extra_attributes_fn is None:  # type: ignore[attr-defined]
             return None
-        return self.entity_description.extra_attributes_fn(self.hub.router_status)  # type: ignore[attr-defined]
+        return cast(
+            "dict[str, Any] | None",
+            self.entity_description.extra_attributes_fn(self.hub.router_status),  # type: ignore[attr-defined]
+        )
 
 
 class SystemStatusSensor(GLinetSensorBase):
     @property
+    @override
     def native_value(self) -> int | float | None:
-        return self.entity_description.value_fn(self.hub.router_status)  # type: ignore[attr-defined]
+        return cast(
+            "int | float | None",
+            self.entity_description.value_fn(self.hub.router_status),  # type: ignore[attr-defined]
+        )
 
 
 class HubStatusSensor(GLinetEntity, SensorEntity):
@@ -257,20 +266,30 @@ class HubStatusSensor(GLinetEntity, SensorEntity):
         self.entity_description = entity_description
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self.hub.device_mac}/{self.entity_description.key}"
 
     @property
+    @override
     def native_value(self) -> int | float | str | None:
-        return self.entity_description.value_fn(self.hub)  # type: ignore[attr-defined]
+        return cast(
+            "int | float | str | None",
+            self.entity_description.value_fn(self.hub),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.extra_attributes_fn is None:  # type: ignore[attr-defined]
             return None
-        return self.entity_description.extra_attributes_fn(self.hub)  # type: ignore[attr-defined]
+        return cast(
+            "dict[str, Any] | None",
+            self.entity_description.extra_attributes_fn(self.hub),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def available(self) -> bool:
         if not super().available:
             return False
@@ -305,6 +324,7 @@ class CellularTrafficSensor(GLinetEntity, SensorEntity):
         self._attr_translation_placeholders = {"sim": _traffic_sim_label(self._slot)}
 
     @property
+    @override
     def unique_id(self) -> str:
         return (
             f"uid/{self.hub.device_mac}/"
@@ -313,16 +333,25 @@ class CellularTrafficSensor(GLinetEntity, SensorEntity):
         )
 
     @property
+    @override
     def native_value(self) -> int | float | None:
-        return self.entity_description.value_fn(self.hub, self._slot, self._sim_type)  # type: ignore[attr-defined]
+        return cast(
+            "int | float | None",
+            self.entity_description.value_fn(self.hub, self._slot, self._sim_type),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.extra_attributes_fn is None:  # type: ignore[attr-defined]
             return None
-        return self.entity_description.extra_attributes_fn(self.hub, self._slot, self._sim_type)  # type: ignore[attr-defined]
+        return cast(
+            "dict[str, Any] | None",
+            self.entity_description.extra_attributes_fn(self.hub, self._slot, self._sim_type),  # type: ignore[attr-defined]
+        )
 
     @property
+    @override
     def available(self) -> bool:
         if not super().available:
             return False
@@ -342,10 +371,12 @@ class WanStatusSensor(GLinetEntity, SensorEntity):
         self._attr_name = f"{self._interface_label} status"
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self.hub.device_mac}/wan_status_{self._interface_name}"
 
     @property
+    @override
     def native_value(self) -> str:
         interface = _wan_interface_by_name(self.hub, self._interface_name)
         statuses = [
@@ -360,6 +391,7 @@ class WanStatusSensor(GLinetEntity, SensorEntity):
         return "Unknown"
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any]:
         interface = _wan_interface_by_name(self.hub, self._interface_name) or {}
         resolved_interface_name = str(interface.get("interface") or self._interface_name)
@@ -384,6 +416,7 @@ class SystemUptimeSensor(GLinetSensorBase):
     _current_value: datetime | None = None
 
     @property
+    @override
     def native_value(self) -> datetime | None:
         status = self.hub.router_status
         uptime = status.uptime if status else None
@@ -413,13 +446,18 @@ class ClientSensor(GLinetEntity, SensorEntity):
         )
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/client/{self._device.mac}/{self.entity_description.key}"
 
     @property
+    @override
     def native_value(self) -> int | str | None:
         self._device = self._hub.tracked_devices.get(self._device.mac, self._device)
-        return self.entity_description.value_fn(self._device)  # type: ignore[attr-defined]
+        return cast(
+            "int | str | None",
+            self.entity_description.value_fn(self._device),  # type: ignore[attr-defined]
+        )
 
 
 class RepeaterChannelSensor(GLinetEntity, SensorEntity):
@@ -434,10 +472,12 @@ class RepeaterChannelSensor(GLinetEntity, SensorEntity):
         self._attr_options = ["2_4ghz", "5ghz"]
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self._hub.device_mac}/repeater_channel"
 
     @property
+    @override
     def native_value(self) -> str | None:
         if not self._hub.repeater_status:
             return None
@@ -447,6 +487,7 @@ class RepeaterChannelSensor(GLinetEntity, SensorEntity):
         return channel_to_band(channel)
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if not self._hub.repeater_status:
             return None
@@ -454,6 +495,7 @@ class RepeaterChannelSensor(GLinetEntity, SensorEntity):
         return {"channel": channel, "band": channel_to_band(channel)}
 
     @property
+    @override
     def available(self) -> bool:
         return super().available and _repeater_link_sensor_available(self._hub)
 

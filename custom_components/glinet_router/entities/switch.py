@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .types import GLinetConfigEntry
+    from ..types import GLinetConfigEntry
 
 
 def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:

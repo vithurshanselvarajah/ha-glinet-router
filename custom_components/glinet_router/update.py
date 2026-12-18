@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.update import (
     UpdateDeviceClass,
@@ -49,18 +49,22 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
         self._hub = hub
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self._hub.device_mac}/firmware"
 
     @property
+    @override
     def title(self) -> str:
         return "Firmware"
 
     @property
+    @override
     def installed_version(self) -> str | None:
         return self._hub.firmware_version or None
 
     @property
+    @override
     def latest_version(self) -> str | None:
         info = self._hub.upgrade_info
         latest = info.get("version_new") or info.get("new_version")
@@ -68,6 +72,7 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
             return str(latest)
         return self.installed_version
 
+    @override
     async def async_release_notes(self) -> str | None:
         model = getattr(self._hub, "_model", "") or ""
         model = str(model).lower()
@@ -76,14 +81,17 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
         return f"https://dl.gl-inet.com/router/{model}/stable"
 
     @property
+    @override
     def release_summary(self) -> str | None:
         return None
 
     @property
+    @override
     def auto_update(self) -> bool:
         return bool(self._hub.upgrade_config.get("upgrade_enable"))
 
     @property
+    @override
     def supported_features(self) -> UpdateEntityFeature:
         features = UpdateEntityFeature.RELEASE_NOTES
         if self._firmware_install_payload() is not None:
@@ -91,11 +99,13 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
         return features
 
     @property
+    @override
     def in_progress(self) -> bool:
         status = self._hub.upgrade_status.get("status")
         return status in {1, 6}
 
     @property
+    @override
     def update_percentage(self) -> int | None:
         percent = self._hub.upgrade_status.get("percent")
         if percent is None:
@@ -121,6 +131,7 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
             return None
         return payload
 
+    @override
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         keep_package = bool(kwargs.get("keep_package", True))
         await self._hub.upgrade_firmware(backup, keep_package)

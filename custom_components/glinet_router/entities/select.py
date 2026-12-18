@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import callback
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .types import GLinetConfigEntry
+    from ..types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,10 +82,12 @@ class WifiNetworkSelect(GLinetEntity, SelectEntity):
         self._selected_ssid: str | None = None
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self._hub.device_mac}/wifi_network"
 
     @property
+    @override
     def options(self) -> list[str]:
         options_list: list[str] = [NONE_SELECTED]
         seen: set[str] = set()
@@ -117,6 +119,7 @@ class WifiNetworkSelect(GLinetEntity, SelectEntity):
         return options_list
 
     @property
+    @override
     def current_option(self) -> str | None:
         status = self._hub.repeater_status
         if status and status.ssid:
@@ -124,6 +127,7 @@ class WifiNetworkSelect(GLinetEntity, SelectEntity):
         return self._selected_ssid or NONE_SELECTED
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         scanned = self._hub.scanned_networks
         saved = self._hub.saved_networks
@@ -159,6 +163,7 @@ class WifiNetworkSelect(GLinetEntity, SelectEntity):
                 return network
         return None
 
+    @override
     async def async_select_option(self, option: str) -> None:
         if self._is_header(option):
             self._selected_ssid = None
@@ -192,14 +197,17 @@ class RepeaterBandSelect(GLinetEntity, SelectEntity):
         self._hub = hub
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/{self._hub.device_mac}/repeater_band"
 
     @property
+    @override
     def current_option(self) -> str | None:
         band = self._hub.repeater_band
         return API_TO_BAND.get(band, BAND_AUTO)
 
+    @override
     async def async_select_option(self, option: str) -> None:
         api_value = BAND_TO_API.get(option)
         await self._hub.set_repeater_band(api_value)
@@ -221,18 +229,22 @@ class GLinetClientParentalGroupSelect(GLinetEntity, SelectEntity):
         )
 
     @property
+    @override
     def unique_id(self) -> str:
         return f"uid/client/{self._device.mac}/parental_control_group"
 
     @property
+    @override
     def options(self) -> list[str]:
         return ["None", *[group.name for group in self._hub.parental_groups.values()]]
 
     @property
+    @override
     def current_option(self) -> str | None:
         group = self._hub.parental_group_for_device(self._device.mac)
         return group.name if group else "None"
 
+    @override
     async def async_select_option(self, option: str) -> None:
         group = None if option == "None" else option
         await self._hub.assign_device_to_parental_group(self._device.mac, group)
