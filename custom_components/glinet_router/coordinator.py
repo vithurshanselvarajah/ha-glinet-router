@@ -1134,10 +1134,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if device_mac in self._devices:
                 continue
 
-            existing_device = dev_reg.async_get_device_by_connection(
-                (CONNECTION_NETWORK_MAC, format_mac(device_mac)),
-                self._entry.entry_id,
+            # Look the device up across every integration, not just this entry.
+            # A device Home Assistant already knows (a smart plug, a camera hub)
+            # should get router entities even when "Discover unknown devices" is
+            # off; that option is about strangers, not about known hardware.
+            existing_devices = dev_reg.async_get_devices(
+                connections={(CONNECTION_NETWORK_MAC, format_mac(device_mac))}
             )
+            existing_device = existing_devices[0] if existing_devices else None
 
             if not existing_device:
                 if not self._unknown_device_allowed(device_mac):

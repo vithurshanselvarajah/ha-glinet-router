@@ -87,7 +87,7 @@ async def test_fetch_connected_devices_marks_existing_devices_away_on_empty_clie
     import homeassistant.helpers.device_registry as dr
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
 
     hub = _hub_with_devices()
@@ -1848,7 +1848,7 @@ async def test_fetch_connected_devices_respects_add_all_devices_option(monkeypat
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1884,7 +1884,7 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1938,7 +1938,7 @@ async def test_online_client_count_uses_raw_router_payload_when_discovery_disabl
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1987,7 +1987,7 @@ async def test_online_client_count_handles_string_online_field(monkeypatch) -> N
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -2028,7 +2028,7 @@ async def test_online_client_count_uses_raw_total_even_with_stale_tracked_device
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -2089,7 +2089,7 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
 
     # Device does NOT exist in HA — orphan entities should be cleaned up
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
 
     hub.refresh_session_token = _noop
@@ -2484,3 +2484,95 @@ def test_create_api_client_defaults_verify_ssl_to_false(monkeypatch) -> None:
     hub._create_api_client()
 
     assert captured["verify_ssl"] is False
+
+
+async def test_known_devices_from_other_integrations_get_entities() -> None:
+    """A device Home Assistant already knows must not be treated as a stranger.
+
+    "Discover unknown devices" governs devices Home Assistant has never seen.
+    A smart plug or camera hub registered by another integration is already
+    known, so the router should attach to it without that option.
+    """
+    from unittest.mock import MagicMock, patch
+
+    from homeassistant.helpers import device_registry as dr
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub.hass = MagicMock()
+    hub._entry = SimpleNamespace(entry_id="our-entry")
+    hub._options = {"add_all_devices": False}
+    hub._settings = {"add_all_devices": False}
+    hub._devices = {}
+    hub._all_connected_clients = {}
+    hub._all_clients_raw = []
+    hub._api = SimpleNamespace(
+        clients=SimpleNamespace(get_online=AsyncMock(), get_list=AsyncMock())
+    )
+    hub._factory_mac = "AA:BB:CC:DD:EE:FF"
+    hub._settings.setdefault("cleanup_devices", 0)
+
+    known_device = SimpleNamespace(id="dev-1", config_entry_id="someone-else")
+    hub._invoke_api = AsyncMock(
+        side_effect=[
+            {"aa:bb:cc:dd:ee:ff": {"mac": "aa:bb:cc:dd:ee:ff", "online": True}},
+            {"clients": []},
+        ]
+    )
+
+    registry = MagicMock()
+    registry.async_get_devices.return_value = [known_device]
+
+    with (
+        patch.object(dr, "async_get", return_value=registry),
+        patch("custom_components.glinet_router.coordinator.async_dispatcher_send"),
+    ):
+        await hub.fetch_connected_devices()
+
+    assert "aa:bb:cc:dd:ee:ff" in hub._devices
+    assert hub._devices["aa:bb:cc:dd:ee:ff"].is_known is True
+    # The lookup must not be narrowed to this config entry, or devices owned by
+    # other integrations would be treated as strangers.
+    _, kwargs = registry.async_get_devices.call_args
+    assert kwargs.get("config_entry_id") is None, (
+        "the lookup must not be narrowed to this config entry, or devices "
+        "owned by other integrations would be treated as strangers"
+    )
+    assert kwargs["connections"], "the lookup must be by MAC connection"
+
+
+async def test_unknown_devices_stay_hidden_when_discovery_is_off() -> None:
+    from unittest.mock import MagicMock, patch
+
+    from homeassistant.helpers import device_registry as dr
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub.hass = MagicMock()
+    hub._entry = SimpleNamespace(entry_id="our-entry")
+    hub._options = {"add_all_devices": False}
+    hub._settings = {"add_all_devices": False}
+    hub._devices = {}
+    hub._all_connected_clients = {}
+    hub._all_clients_raw = []
+    hub._api = SimpleNamespace(
+        clients=SimpleNamespace(get_online=AsyncMock(), get_list=AsyncMock())
+    )
+    hub._factory_mac = "AA:BB:CC:DD:EE:FF"
+    hub._settings.setdefault("cleanup_devices", 0)
+
+    hub._invoke_api = AsyncMock(
+        side_effect=[
+            {"aa:bb:cc:dd:ee:ff": {"mac": "aa:bb:cc:dd:ee:ff", "online": True}},
+            {"clients": []},
+        ]
+    )
+
+    registry = MagicMock()
+    registry.async_get_devices.return_value = []
+
+    with (
+        patch.object(dr, "async_get", return_value=registry),
+        patch("custom_components.glinet_router.coordinator.async_dispatcher_send"),
+    ):
+        await hub.fetch_connected_devices()
+
+    assert hub._devices == {}, "a stranger must still be ignored"
