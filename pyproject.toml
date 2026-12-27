@@ -32,6 +32,10 @@ test = [
     "types-passlib>=1.7.7.20260211",
     # Enforces the strict-typing quality-scale rule in CI.
     "mypy>=2.5.0",
+    # home-assistant-bluetooth leaves habluetooth unpinned, so a fresh install
+    # resolves a version without recover_adapter, which the HA test plugin
+    # patches. Pin what HA's own bluetooth component pins.
+    "habluetooth==7.1.2",
 ]
 
 [tool.ruff]
