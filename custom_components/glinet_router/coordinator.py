@@ -167,6 +167,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._traffic_sim_data: dict[int, dict[str, Any]] = {}
         self._traffic_config_save_to_flash: bool | None = None
         self._entity_cleanup_rules: list[EntityCleanupRule] = []
+        self._cellular_rats_seen: set[str] = set()
+        self._cellular_rats_missing: dict[str, int] = {}
+        self._removed_cellular_rat_keys: set[str] = set()
         self._wireguard_clients: dict[int, WireGuardClient] = {}
         self._wireguard_connections: list[WireGuardClient] | None = None
         self._vpn_tunnels: dict[int, VpnTunnel] = {}
@@ -1731,6 +1734,17 @@ class GLinetHub(DataUpdateCoordinator[None]):
             self._slot_configs = configs
 
     @property
+    def cellular_rats_seen(self) -> set[str]:
+        """Radios the modem has served since the integration loaded."""
+        return self._cellular_rats_seen
+
+    def consume_removed_cellular_rat_keys(self) -> set[str]:
+        """Return and clear the per-RAT sensors the cleanup rules removed."""
+        removed: set[str] = getattr(self, "_removed_cellular_rat_keys", None) or set()
+        self._removed_cellular_rat_keys = set()
+        return removed
+
+    @property
     def installed_sim_slots(self) -> list[int]:
         """Return the SIM slot numbers the modem physically has."""
         for config in self._slot_configs.values():
@@ -1818,6 +1832,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     entry.entity_id,
                     rule.description,
                 )
+                prefix = f"uid/{getattr(self, '_factory_mac', '')}/"
+                if entry.unique_id.startswith(prefix):
+                    removed_key = entry.unique_id[len(prefix) :]
+                    if removed_key in CELLULAR_RAT_SENSOR_KEYS:
+                        removed_keys = getattr(self, "_removed_cellular_rat_keys", None)
+                        if removed_keys is None:
+                            removed_keys = self._removed_cellular_rat_keys = set()
+                        removed_keys.add(removed_key)
                 entity_registry.async_remove(entry.entity_id)
 
     async def _async_refresh_cellular_rat_sensors(self) -> None:
@@ -1836,6 +1858,21 @@ class GLinetHub(DataUpdateCoordinator[None]):
         prefix = f"uid/{getattr(self, '_factory_mac', '')}/"
         rat_keys = CELLULAR_RAT_SENSOR_KEYS
         present = _present_cellular_rats(self._cellular_status)
+        seen = getattr(self, "_cellular_rats_seen", None)
+        missing: dict[str, int] = getattr(self, "_cellular_rats_missing", {})
+        self._cellular_rats_seen = seen = set() if seen is None else seen
+        self._cellular_rats_missing = missing
+        if present:
+            seen |= present
+        # A serving radio can vanish for a single poll while the modem
+        # re-registers on the network. Removing its entities on that first miss
+        # used to be permanent, so wait for a sustained absence instead.
+        for rat in set(rat_keys.values()):
+            if not present or rat in present:
+                missing.pop(rat, None)
+            else:
+                missing[rat] = missing.get(rat, 0) + 1
+        vanished = {rat for rat, misses in missing.items() if misses >= 3}
 
         def _matches(entry: RegistryEntry) -> bool:
             if not entry.unique_id.startswith(prefix):
@@ -1846,7 +1883,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             rat = rat_keys[entry.unique_id[len(prefix) :]]
             if not present:
                 return True
-            return rat in present
+            return rat not in vanished
 
         self._entity_cleanup_rules = [
             rule for rule in rules if rule.description != "cellular radio not in use"

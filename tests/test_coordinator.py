@@ -1611,6 +1611,8 @@ def _rat_hub(rats: list[str]) -> GLinetHub:
     hub._factory_mac = "00:11:22:33:44:55"
     hub._entity_cleanup_rules = []
     hub._cellular_status = {"modems": [modem]}
+    hub._cellular_rats_seen = set()
+    hub._cellular_rats_missing = {}
     hub.hass = MagicMock()
     return hub
 
@@ -1642,7 +1644,8 @@ async def test_async_cleanup_removes_entities_for_radios_not_in_use(monkeypatch)
         er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
     )
 
-    hub._refresh_cellular_rat_cleanup_rule()
+    for _ in range(3):
+        hub._refresh_cellular_rat_cleanup_rule()
     await hub._async_cleanup_orphaned_sensor_entities()
 
     removed = {call.args[0] for call in mock_er.async_remove.call_args_list}
@@ -1679,6 +1682,63 @@ async def test_async_cleanup_keeps_entities_when_cell_state_is_unknown(monkeypat
     await hub._async_cleanup_orphaned_sensor_entities()
 
     mock_er.async_remove.assert_not_called()
+
+
+async def test_cleanup_tolerates_a_single_poll_without_the_nr_cell(monkeypatch) -> None:
+    """A radio that misses one poll must not lose its entities.
+
+    The modem reports NR5G-NSA, drops it for one refresh while re-registering,
+    then reports it again. Removing the 5G sensors on that first miss left the
+    entities permanently gone because nothing re-adds a removed registry entry.
+    """
+    hub = _rat_hub(["lte", "nr"])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+    mock_er.async_remove.assert_not_called()
+
+    hub._cellular_status = _rat_hub(["lte"])._cellular_status
+    hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+    mock_er.async_remove.assert_not_called()
+
+
+async def test_cleanup_removes_a_radio_that_stays_absent(monkeypatch) -> None:
+    hub = _rat_hub(["lte", "nr"])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    hub._cellular_status = _rat_hub(["lte"])._cellular_status
+    for _ in range(3):
+        hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+
+    removed = {call.args[0] for call in mock_er.async_remove.call_args_list}
+    assert removed == {"sensor.glinet_cellular_band_nr", "sensor.glinet_cellular_rsrp_nr"}
+
+
+async def test_rat_sensors_seen_tracks_every_served_radio() -> None:
+    hub = _rat_hub(["lte", "nr"])
+    hub._refresh_cellular_rat_cleanup_rule()
+
+    assert hub.cellular_rats_seen == {"lte", "nr"}
+
+    hub._cellular_status = _rat_hub(["lte"])._cellular_status
+    hub._refresh_cellular_rat_cleanup_rule()
+
+    assert hub.cellular_rats_seen == {"lte", "nr"}
 
 
 async def test_fetch_cellular_status_dispatches_cellular_status_event(monkeypatch) -> None:

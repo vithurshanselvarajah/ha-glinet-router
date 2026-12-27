@@ -175,6 +175,9 @@ def _make_register_cellular_rat_sensors_callback(
     def _register() -> None:
         if not hub.feature_enabled(FEATURE_CELLULAR):
             return
+        # A sensor the cleanup rule removed has to be forgettable again, or this
+        # set keeps blocking it forever even once the router reports the radio.
+        registered.difference_update(hub.consume_removed_cellular_rat_keys())
         new_entities: list[SensorEntity] = []
         for description in HUB_SENSORS:
             if description.key in registered:

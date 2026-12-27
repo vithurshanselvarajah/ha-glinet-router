@@ -1000,6 +1000,7 @@ def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
         device_mac="00:11:22:33:44:55",
         device_info={},
         hass=object(),
+        consume_removed_cellular_rat_keys=lambda: removed_keys,
         last_update_success=True,
         is_firmware_4_9_or_above=False,
         wan_status_monitors=None,
@@ -1017,6 +1018,7 @@ def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
     )
     registered: set[str] = set()
     added: list[str] = []
+    removed_keys: set[str] = set()
 
     callback = sensor_module._make_register_cellular_rat_sensors_callback(
         hub, lambda entities: added.extend(e.unique_id for e in entities), registered
@@ -1029,6 +1031,58 @@ def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
     added.clear()
     callback()
     assert added == []
+
+
+def test_register_cellular_rat_sensors_restores_a_removed_radio() -> None:
+    """A radio that comes back must get its sensors re-added.
+
+    The cleanup rule removes per-RAT sensors when a radio stops serving. If the
+    modem serves that radio again the sensors have to return, otherwise a single
+    dropout hides 5G until the integration is reloaded.
+    """
+    from custom_components.glinet_router.entities import sensor as sensor_module
+
+    def _hub(rats: set[str], removed: set[str]) -> types.SimpleNamespace:
+        cells = {
+            "lte": {"type": "servingcell", "mode": "LTE FDD", "band": 3},
+            "nr": {"type": "servingcell", "mode": "NR5G-NSA", "band": 78},
+        }
+        modem = {"bus": "2-1", "cell_info": {}, "cell_info_lte": {}, "cell_info_nr": {}}
+        for rat in rats:
+            modem[f"cell_info_{rat}"] = cells[rat]
+            modem["cell_info"] = cells[rat]
+        return types.SimpleNamespace(
+            feature_enabled=lambda feature: True,
+            device_mac="00:11:22:33:44:55",
+            device_info={},
+            hass=object(),
+            consume_removed_cellular_rat_keys=lambda: set(removed),
+            last_update_success=True,
+            is_firmware_4_9_or_above=False,
+            wan_status_monitors=None,
+            kmwan_status={"interfaces": []},
+            cellular_status={"modems": [modem]},
+        )
+
+    registered: set[str] = set()
+    added: list[str] = []
+    hub = _hub({"lte"}, set())
+    callback = sensor_module._make_register_cellular_rat_sensors_callback(
+        hub, lambda entities: added.extend(e.unique_id for e in entities), registered
+    )
+    callback()
+    assert not any(uid.endswith("/cellular_band_nr") for uid in added)
+    assert "cellular_band_nr" not in registered
+
+    added.clear()
+    hub = _hub({"lte", "nr"}, {"cellular_band_nr", "cellular_rsrp_nr"})
+    callback = sensor_module._make_register_cellular_rat_sensors_callback(
+        hub, lambda entities: added.extend(e.unique_id for e in entities), registered
+    )
+    callback()
+
+    assert any(uid.endswith("/cellular_band_nr") for uid in added)
+    assert any(uid.endswith("/cellular_rsrp_nr") for uid in added)
 
 
 def test_cellular_traffic_data_limit_sensors_require_limit_enabled() -> None:
