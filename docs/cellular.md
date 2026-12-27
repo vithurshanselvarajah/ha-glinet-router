@@ -59,6 +59,24 @@ To enable this feature, check the **Cellular** option under **Enabled Features**
 
 > **Upgrading from 1.6.x**: the aggregate `Cellular band`, `Cellular RSRP`, `Cellular RSRQ` and `Cellular SINR` entities are replaced by the per-RAT sensors, and the aggregate `Cellular cell ID` is replaced by a single `Serving cell ID`. The old entities are removed from the entity registry on the first reload; re-create any dashboard cards or automations that referenced them.
 
+### Dual-SIM switching
+
+Routers with two physical SIM slots expose an **Active SIM** select entity
+(`select.<router>_active_sim`) offering `SIM 1` and `SIM 2`.
+
+- It appears only when the modem reports more than one slot, and only while the
+  **Cellular** feature is enabled. A single-SIM router never sees it.
+- Detection reads `modem/slot_config`, whose response contains `sim1`/`sim2`
+  objects for the slots that physically exist.
+- Changing the option sends `modem/set_slot_config` with `current_sim` and
+  `enable_switch: false`. Only those two fields are sent, so the router's
+  failover settings (`main_sim`, `failover_interval`, scheduled switching) are
+  left untouched.
+
+> Older notes referred to a `modem/set_sim_switch` method. It does not exist on
+> firmware 4.8 and answers `-32601 Method not found`; `slot_config` is the
+> supported name.
+
 ### Per-RAT sensor split
 
 A modem reports one serving cell per radio access technology. The sensors above

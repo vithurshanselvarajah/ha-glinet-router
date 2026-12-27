@@ -316,6 +316,9 @@
       },
       "parental_control_group": {
         "name": "Parental control group"
+      },
+      "sim_slot": {
+        "name": "Active SIM"
       }
     },
     "switch": {
@@ -689,6 +692,9 @@
     },
     "router_info_unavailable": {
       "message": "Unable to retrieve router information during setup."
+    },
+    "sim_slot_unavailable": {
+      "message": "SIM {slot} is not available on this router."
     }
   },
   "issues": {

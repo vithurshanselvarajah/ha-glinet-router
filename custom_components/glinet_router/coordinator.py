@@ -163,6 +163,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._cached_modem_info: dict[str, Any] | None = None
         self._default_modem_bus: str | None = None
         self._default_modem_slot: int | str | None = None
+        self._slot_configs: dict[str, dict[str, Any]] = {}
         self._traffic_sim_data: dict[int, dict[str, Any]] = {}
         self._traffic_config_save_to_flash: bool | None = None
         self._entity_cleanup_rules: list[EntityCleanupRule] = []
@@ -1692,6 +1693,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self.is_firmware_4_9_or_above and self._modems:
             await self._apply_49_sim_config_to_modems(self._modems)
 
+        await self._async_fetch_slot_configs()
+
         default_modem = _select_sms_modem(self._modems)
         self._default_modem_bus = str(default_modem.get("bus")) if default_modem else None
         self._default_modem_slot = default_modem.get("slot") if default_modem else None
@@ -1703,6 +1706,76 @@ class GLinetHub(DataUpdateCoordinator[None]):
         await self._async_refresh_cellular_rat_sensors()
 
         await self.fetch_traffic_config()
+
+    async def _async_fetch_slot_configs(self) -> None:
+        """Read the dual-SIM slot configuration for every modem bus.
+
+        ``slot_config`` reports ``sim1``/``sim2`` objects only for the slots the
+        modem actually has, so it is the reliable way to tell a dual-SIM router
+        from a single-SIM one.
+        """
+        configs: dict[str, dict[str, Any]] = {}
+        for bus in list(self._modems):
+            bus_id: str = bus
+
+            async def _fetch(bus: str = bus_id) -> Any:
+                return await self.router_api.modem.get_slot_config(bus)
+
+            response = await self._invoke_optional_api(_fetch)
+            if isinstance(response, dict) and response:
+                configs[bus_id] = response
+
+        # Cache only when the capability is actually known; a firmware that does
+        # not implement slot_config returns None and must not clear the state.
+        if configs:
+            self._slot_configs = configs
+
+    @property
+    def installed_sim_slots(self) -> list[int]:
+        """Return the SIM slot numbers the modem physically has."""
+        for config in self._slot_configs.values():
+            slots = []
+            if isinstance(config.get("sim1"), dict):
+                slots.append(1)
+            if isinstance(config.get("sim2"), dict):
+                slots.append(2)
+            if slots:
+                return slots
+        return []
+
+    @property
+    def supports_sim_switch(self) -> bool:
+        """True only when more than one SIM slot is present."""
+        return len(self.installed_sim_slots) > 1
+
+    @property
+    def current_sim_slot(self) -> int | None:
+        """Return the active SIM slot, if the firmware reports one."""
+        for config in self._slot_configs.values():
+            value = str(config.get("current_sim") or "").strip()
+            if value.isdigit():
+                return int(value)
+        return None
+
+    async def async_select_sim_slot(self, slot: int) -> None:
+        """Switch the active SIM slot."""
+        if slot not in self.installed_sim_slots:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sim_slot_unavailable",
+                translation_placeholders={"slot": str(slot)},
+            )
+        bus = self._default_modem_bus or next(iter(self._slot_configs), None)
+        if bus is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_modem_missing",
+            )
+        await self._invoke_api(
+            lambda: self.router_api.modem.set_current_sim(bus, str(slot)),
+            action="switch SIM slot",
+        )
+        await self._async_fetch_slot_configs()
 
     async def fetch_traffic_config(self) -> None:
         bus = self._traffic_config_bus()

@@ -131,6 +131,10 @@ async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
     ]
 
     async def invoke_optional_api(_: Any) -> dict[str, Any]:
+        # Slot-config reads happen once the modem list is known; answer them
+        # without consuming the scripted responses.
+        if not responses:
+            return {}
         return responses.pop(0)
 
     hub._invoke_optional_api = invoke_optional_api
@@ -169,6 +173,10 @@ async def test_fetch_cellular_status_extracts_apn() -> None:
     ]
 
     async def invoke_optional_api(_: Any) -> dict[str, Any]:
+        # Slot-config reads happen once the modem list is known; answer them
+        # without consuming the scripted responses.
+        if not responses:
+            return {}
         return responses.pop(0)
 
     hub._invoke_optional_api = invoke_optional_api

@@ -9,7 +9,7 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
 
-from ..const import FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
+from ..const import FEATURE_CELLULAR, FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
 from ..coordinator import GLinetHub
 from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo, ScannedNetwork
@@ -43,6 +43,9 @@ async def async_setup_entry(
     entities: list[SelectEntity] = []
     if hub.feature_enabled(FEATURE_REPEATER):
         entities.extend([WifiNetworkSelect(hub), RepeaterBandSelect(hub)])
+
+    if hub.feature_enabled(FEATURE_CELLULAR) and hub.supports_sim_switch:
+        entities.append(GLinetSimSlotSelect(hub))
 
     async_add_entities(entities, True)
 
@@ -211,6 +214,45 @@ class RepeaterBandSelect(GLinetEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         api_value = BAND_TO_API.get(option)
         await self._hub.set_repeater_band(api_value)
+        self.async_write_ha_state()
+
+
+SIM_SLOT_OPTIONS = ["SIM 1", "SIM 2"]
+
+
+class GLinetSimSlotSelect(GLinetEntity, SelectEntity):
+    """Pick the active SIM slot on a dual-SIM modem."""
+
+    _attr_translation_key = "sim_slot"
+    _attr_icon = "mdi:sim-alert"
+
+    def __init__(self, hub: GLinetHub) -> None:
+        super().__init__(hub)
+        self._hub = hub
+
+    @property
+    @override
+    def unique_id(self) -> str:
+        return f"uid/{self._hub.device_mac}/sim_slot"
+
+    @property
+    @override
+    def options(self) -> list[str]:
+        return [SIM_SLOT_OPTIONS[slot - 1] for slot in self._hub.installed_sim_slots]
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        slot = self._hub.current_sim_slot
+        if slot is None or slot > len(SIM_SLOT_OPTIONS):
+            return None
+        label = SIM_SLOT_OPTIONS[slot - 1]
+        return label if label in self.options else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        slot = SIM_SLOT_OPTIONS.index(option) + 1
+        await self._hub.async_select_sim_slot(slot)
         self.async_write_ha_state()
 
 

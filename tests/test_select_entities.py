@@ -250,3 +250,69 @@ async def test_parental_group_select_unique_id() -> None:
     device = ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")
     select = GLinetClientParentalGroupSelect(_hub(), device)
     assert select.unique_id == "uid/client/aa:bb:cc:dd:ee:ff/parental_control_group"
+
+
+def _dual_sim_hub(**overrides) -> MagicMock:
+    """Hub stub exposing the real slot-config properties."""
+    from custom_components.glinet_router.coordinator import GLinetHub
+
+    hub = _hub(**overrides)
+    hub._slot_configs = {
+        "0001:01:00.0": {
+            "current_sim": "1",
+            "sim1": {"iccid": "a"},
+            "sim2": {"iccid": "b"},
+        }
+    }
+    hub.installed_sim_slots = GLinetHub.installed_sim_slots.fget(hub)
+    hub.current_sim_slot = GLinetHub.current_sim_slot.fget(hub)
+    hub.async_select_sim_slot = AsyncMock()
+    return hub
+
+
+def test_sim_select_exposes_only_installed_slots() -> None:
+    from custom_components.glinet_router.entities.select import GLinetSimSlotSelect
+
+    hub = _dual_sim_hub()
+    hub._slot_configs["0001:01:00.0"]["current_sim"] = "2"
+    hub.current_sim_slot = 2
+    entity = GLinetSimSlotSelect(hub)
+
+    assert entity.options == ["SIM 1", "SIM 2"]
+    assert entity.current_option == "SIM 2"
+    assert entity.unique_id == "uid/00:11:22:33:44:55/sim_slot"
+
+
+def test_sim_select_hidden_when_only_one_slot_is_present() -> None:
+    from custom_components.glinet_router.coordinator import GLinetHub
+
+    hub = MagicMock()
+    hub._slot_configs = {"bus": {"current_sim": "1", "sim1": {"iccid": "a"}}}
+
+    assert GLinetHub.installed_sim_slots.fget(hub) == [1]
+    assert GLinetHub.supports_sim_switch.fget(hub) is False
+
+
+def test_sim_switch_is_offered_only_for_dual_sim() -> None:
+    from custom_components.glinet_router.coordinator import GLinetHub
+
+    def hub_with(configs):
+        h = MagicMock()
+        h._slot_configs = configs
+        # supports_sim_switch consults installed_sim_slots, so bind the real one.
+        h.installed_sim_slots = GLinetHub.installed_sim_slots.fget(h)
+        return h
+
+    assert GLinetHub.supports_sim_switch.fget(hub_with({"bus": {"sim1": {}, "sim2": {}}})) is True
+    assert GLinetHub.supports_sim_switch.fget(hub_with({"bus": {"sim1": {}}})) is False
+    assert GLinetHub.supports_sim_switch.fget(hub_with({})) is False
+
+
+async def test_selecting_a_sim_slot_calls_the_hub() -> None:
+    from custom_components.glinet_router.entities.select import GLinetSimSlotSelect
+
+    hub = _dual_sim_hub()
+    entity = GLinetSimSlotSelect(hub)
+    entity.async_write_ha_state = lambda: None
+    await entity.async_select_option("SIM 2")
+    hub.async_select_sim_slot.assert_awaited_once_with(2)

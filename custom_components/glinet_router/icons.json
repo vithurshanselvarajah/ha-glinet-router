@@ -154,6 +154,11 @@
       "wg_server_users": {
         "default": "mdi:account-group"
       }
+    },
+    "select": {
+      "sim_slot": {
+        "default": "mdi:sim-alert"
+      }
     }
   }
 }

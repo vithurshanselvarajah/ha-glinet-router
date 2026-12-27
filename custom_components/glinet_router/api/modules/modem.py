@@ -52,6 +52,28 @@ class ModemModule(BaseModule):
         response = await self._call("modem", "get_sim_config", {"bus": bus})
         return dict(response)
 
+    async def get_slot_config(self, bus: str) -> dict[str, Any]:
+        """Return the dual-SIM slot configuration.
+
+        Firmware 4.8 exposes this as ``slot_config``; the ``sim_switch`` name
+        seen in older notes does not exist and answers ``Method not found``.
+        """
+        response = await self._call("modem", "get_slot_config", {"bus": bus})
+        return dict(response)
+
+    async def set_current_sim(self, bus: str, current_sim: str) -> dict[str, Any]:
+        """Switch the active SIM slot.
+
+        Only ``current_sim`` is sent: the other slot-config fields are failover
+        settings that we must not overwrite just to change the active card.
+        """
+        response = await self._call(
+            "modem",
+            "set_slot_config",
+            {"bus": bus, "current_sim": str(current_sim), "enable_switch": False},
+        )
+        return dict(response)
+
     async def get_traffic_config(self, bus: str) -> dict[str, Any]:
         response = await self._call("modem", "get_traffic_config", {"bus": bus})
         return dict(response)

@@ -67,6 +67,7 @@ def make_hub(firmware="4.7.19", cells=None):
             get_serving_cells=AsyncMock(
                 return_value=deepcopy([LTE_CELL] if cells is None else cells)
             ),
+            get_slot_config=AsyncMock(return_value={}),
         )
     )
     hub.fetch_traffic_config = AsyncMock()
@@ -95,6 +96,7 @@ async def test_captured_cells_reach_both_RATs_through_legacy_rpc():
             {"result": {"modems": [{"bus": "2-1", "vendor": "quectel"}]}},
             {"result": {"modems": [{"bus": "2-1", "network_type": "LTE"}]}},
             {"result": {"cells": [NEIGHBOUR, LTE_CELL, NR_CELL]}},
+            {"result": {"current_sim": "1", "sim1": {"iccid": "a"}}},
         ]
     )
     client = GLinetApiClient("http://router/rpc", session, sid="sid-1")
@@ -106,14 +108,19 @@ async def test_captured_cells_reach_both_RATs_through_legacy_rpc():
 
     assert values(hub)["cellular_band_lte"] == "3"
     assert values(hub)["cellular_band_nr"] == "78"
-    assert session.requests[-1]["json"]["params"] == [
+    cells_calls = [
+        r["json"]["params"] for r in session.requests if r["json"]["params"][2] == "get_cells_info"
+    ]
+    assert cells_calls == [["sid-1", "modem", "get_cells_info", {"bus": "2-1"}]]
+    # One read per bus for the cells, plus one slot-config read; both serving
+    # entries come from the same response.
+    assert session.requests[-2]["json"]["params"] == [
         "sid-1",
         "modem",
         "get_cells_info",
         {"bus": "2-1"},
     ]
-    # One read per bus; both serving entries come from the same response.
-    assert len(session.requests) == 3
+    assert len(session.requests) == 4
 
 
 async def test_lte_only_reports_a_single_band_and_no_nr_entities():
