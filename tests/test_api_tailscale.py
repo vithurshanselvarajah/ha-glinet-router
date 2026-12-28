@@ -163,3 +163,37 @@ async def test_get_connection_handles_string_and_unknown_statuses() -> None:
     module = _module({"status": "3"}, {"status": 99})
     assert await module.get_connection() is TailscaleConnection.CONNECTED
     assert await module.get_connection() is TailscaleConnection.DISCONNECTED
+
+
+async def test_connect_follows_the_empty_payload_retry_path() -> None:
+    # depth > 0 exercises the settle sleep before re-checking the status
+    module = _module({}, {}, {}, {}, {}, {}, {"status": 3})
+    module._call.side_effect = [
+        {},
+        {"ok": 1},
+        {},
+        {"ok": 1},
+        {},
+        {"ok": 1},
+        {"status": 3},
+    ]
+    assert await module.connect() is True
+
+
+async def test_status_value_parses_bool_and_rejects_garbage() -> None:
+    module = _module({"status": True}, {"status": "not-a-number"}, {"status": 2.5})
+    assert await module.get_connection() is TailscaleConnection.LOGIN_REQUIRED
+    assert await module.get_connection() is TailscaleConnection.DISCONNECTED
+    # A float status is neither an int nor a str, so it reads as disconnected.
+    assert await module.get_connection() is TailscaleConnection.DISCONNECTED
+
+
+async def test_disconnect_waits_for_connecting_then_stops() -> None:
+    module = _module({"status": 4}, {"status": 4}, {"ok": 1}, {"status": 0})
+    module._call.side_effect = [
+        {"status": 4},
+        {"status": 4},
+        {"ok": 1},
+        {"status": 0},
+    ]
+    assert await module.disconnect() is True

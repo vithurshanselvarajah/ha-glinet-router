@@ -218,3 +218,14 @@ async def test_custom_call_top_level_methods() -> None:
 
     with pytest.raises(ValueError):
         await client.custom_call("challenge", [1])
+
+
+async def test_a_module_call_requires_authentication() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.glinet_router.api.exceptions import AuthenticationError
+    from custom_components.glinet_router.api.modules.base import BaseModule
+
+    module = BaseModule(SimpleNamespace(sid=None, _build_sid_payload=lambda *a: {}))
+    with pytest.raises(AuthenticationError):
+        await module._call("system", "get_info")
