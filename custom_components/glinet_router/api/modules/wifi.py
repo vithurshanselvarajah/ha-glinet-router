@@ -15,7 +15,7 @@ class WifiModule(BaseModule):
         response = await self._call("wifi", "set_config", config)
         return dict(response)
 
-    async def get_interfaces(self, redact_keys: bool = True) -> dict[str, WifiInterfaceInfo]:
+    async def get_interfaces(self) -> dict[str, WifiInterfaceInfo]:
         wifi_config = await self.get_config()
         result: dict[str, WifiInterfaceInfo] = {}
         for device in wifi_config.get("res", []):

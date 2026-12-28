@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import AsyncMock
 
 from custom_components.glinet_router.api.client import GLinetApiClient
 from custom_components.glinet_router.api.const import FIRMWARE_4_9
@@ -626,3 +627,17 @@ async def test_get_traffic_config_calls_endpoint_with_discovered_bus() -> None:
         "get_traffic_config",
         {"bus": "0001"},
     ]
+
+
+async def test_modem_49_reraises_authentication_errors() -> None:
+    import pytest
+
+    from custom_components.glinet_router.api.exceptions import TokenError
+
+    session = FakeSession([{"error": {"code": -1, "message": "expired"}}])
+    client = GLinetApiClient("http://router/rpc", session, sid="sid-1")
+    module = client.modem
+    module._call = AsyncMock(side_effect=TokenError("expired"))
+
+    with pytest.raises(TokenError):
+        await module._dispatch_sms_list_49("1-1")

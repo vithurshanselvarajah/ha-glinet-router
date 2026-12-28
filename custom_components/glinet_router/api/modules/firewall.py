@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+from ..utils import as_list, list_or_res
 from .base import BaseModule
 
 if TYPE_CHECKING:
@@ -26,7 +27,7 @@ class FirewallModule(BaseModule):
 
     async def get_acl_rule_list(self) -> list[Any]:
         response = await self._call("firewall", "get_acl_rule_list")
-        return list(response)
+        return list_or_res(response)
 
     async def add_acl_rule(self, rule_params: dict[str, Any]) -> dict[str, Any]:
         return cast("dict[str, Any]", await self._call("firewall", "add_acl_rule", rule_params))
@@ -45,7 +46,7 @@ class FirewallModule(BaseModule):
 
     async def set_dmz(self, enabled: bool, dest_ip: str | None = None) -> dict[str, Any]:
         params: dict[str, Any] = {"enabled": enabled}
-        if dest_ip:
+        if dest_ip is not None:
             params["dest_ip"] = dest_ip
         return cast("dict[str, Any]", await self._call("firewall", "set_dmz", params))
 
@@ -76,8 +77,8 @@ class FirewallModule(BaseModule):
 
     async def order_acl_rule(self, id_list: list[str]) -> list[Any]:
         response = await self._call("firewall", "order_acl_rule", {"id_list": id_list})
-        return list(response)
+        return as_list(response)
 
     async def order_port_forward(self, id_list: list[str]) -> list[Any]:
         response = await self._call("firewall", "order_port_forward", {"id_list": id_list})
-        return list(response)
+        return as_list(response)

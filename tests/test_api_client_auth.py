@@ -216,6 +216,5 @@ async def test_custom_call_top_level_methods() -> None:
     assert payload["method"] == "challenge"
     assert "sid" not in payload["params"]
 
-    await client.custom_call("challenge", [1])
-    payload = client._send_request.await_args.args[0]
-    assert payload["params"] == {}
+    with pytest.raises(ValueError):
+        await client.custom_call("challenge", [1])

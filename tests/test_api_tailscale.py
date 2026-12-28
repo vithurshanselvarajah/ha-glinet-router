@@ -139,3 +139,27 @@ async def test_disconnect_gives_up_after_ten_attempts() -> None:
     module._call = AsyncMock(return_value={})
     with pytest.raises(ConnectionError):
         await module.disconnect(depth=11)
+
+
+async def test_connect_enables_the_service_when_disconnected() -> None:
+    module = _module({"status": 0}, {}, {"status": 3})
+    assert await module.connect() is True
+    module._call.assert_any_await("tailscale", "set_config", {"enabled": True})
+
+
+async def test_connect_enables_the_service_on_an_empty_payload() -> None:
+    module = _module([], {}, {"status": 3})
+    assert await module.connect() is True
+    module._call.assert_any_await("tailscale", "set_config", {"enabled": True})
+
+
+async def test_disconnect_returns_immediately_when_already_disconnected() -> None:
+    module = _module({"status": 0})
+    assert await module.disconnect() is True
+    module._call.assert_awaited_once_with("tailscale", "get_status")
+
+
+async def test_get_connection_handles_string_and_unknown_statuses() -> None:
+    module = _module({"status": "3"}, {"status": 99})
+    assert await module.get_connection() is TailscaleConnection.CONNECTED
+    assert await module.get_connection() is TailscaleConnection.DISCONNECTED

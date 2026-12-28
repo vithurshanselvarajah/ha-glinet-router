@@ -5,9 +5,15 @@ from typing import Any
 from aiohttp import ClientError
 
 from ..const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR, FIRMWARE_4_9, LONG_TIMEOUT
-from ..exceptions import APIClientError, NonZeroResponse
+from ..exceptions import APIClientError, AuthenticationError, NonZeroResponse
 from ..models import ModemInfo
 from .base import BaseModule
+
+
+def _reraise_auth_error(err: NonZeroResponse) -> None:
+    """Let session failures surface so the coordinator can reauthenticate."""
+    if isinstance(err, AuthenticationError):
+        raise err
 
 
 def _cell_rat(cell: dict[str, Any]) -> str | None:
@@ -181,7 +187,8 @@ class ModemModule(BaseModule):
         try:
             signals_response = await self._call("modem", "get_signals", {"time": 10})
             signals = _latest_signals_by_slot(dict(signals_response).get("signals", []))
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             signals = {}
 
         network_statuses, network_infos = await self._fetch_networks_49()
@@ -216,11 +223,13 @@ class ModemModule(BaseModule):
     ]:
         try:
             network_status_response = await self._call("modem", "get_network_status", {})
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             network_status_response = {}
         try:
             network_info_response = await self._call("modem", "get_network_info", {})
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             network_info_response = {}
 
         return (
@@ -250,7 +259,8 @@ class ModemModule(BaseModule):
             try:
                 network_status_response = await self._call("modem", "get_network_status", params)
                 network_info_response = await self._call("modem", "get_network_info", params)
-            except NonZeroResponse:
+            except NonZeroResponse as err:
+                _reraise_auth_error(err)
                 return None
             network_status = _first_dict(dict(network_status_response).get("networks"))
             network_info = _first_dict(dict(network_info_response).get("networks"))
@@ -316,7 +326,8 @@ class ModemModule(BaseModule):
     async def _dispatch_sms_list_49(self, bus: str) -> Any:
         try:
             return await self._call("modem", "get_sms_list", {"bus": bus})
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             return None
 
 
