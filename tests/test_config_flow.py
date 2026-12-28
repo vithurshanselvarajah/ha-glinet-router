@@ -235,7 +235,7 @@ from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
 
 from custom_components.glinet_router.api import APIClientError, NonZeroResponse  # noqa: E402
-from custom_components.glinet_router.config_flow import (  # noqa: E402  # noqa: E402
+from custom_components.glinet_router.config_flow import (  # noqa: E402
     DEFAULT_WAN_INTERFACES,
     CannotConnect,
     InvalidAuth,

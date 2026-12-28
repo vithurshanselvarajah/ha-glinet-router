@@ -554,113 +554,19 @@ class TrafficSim:
 
     @property
     def days_until_reset(self) -> int | None:
-        if not self.limit_enabled or not self.reset_period:
-            return None
-        try:
-            now = dt_util.utcnow().replace(tzinfo=None)
-            anchor_day = int(self.day) if self.day is not None else 1
-            anchor_hour = int(self.hour) if self.hour is not None else 0
-            anchor_month = int(self.month) if self.month is not None else now.month
+        # One implementation lives in coordinator_helpers; delegate so the two
+        # cannot drift apart.
+        from .coordinator_helpers import _compute_days_until_reset
 
-            if self.reset_period == "day":
-                next_reset = now.replace(hour=anchor_hour, minute=0, second=0, microsecond=0)
-                if next_reset <= now:
-                    next_reset = next_reset + timedelta(days=1)
-                return (next_reset - now).days
-            if self.reset_period == "week":
-                iso_day = max(1, min(7, anchor_day))
-                days_ahead = (iso_day - now.isoweekday()) % 7
-                next_reset = now.replace(hour=anchor_hour, minute=0, second=0, microsecond=0)
-                next_reset = next_reset + timedelta(days=days_ahead)
-                if next_reset <= now:
-                    next_reset = next_reset + timedelta(days=7)
-                return (next_reset - now).days
-            if self.reset_period in {"month", "season", "year"}:
-                return _days_until_monthly_reset(
-                    now, anchor_day, anchor_hour, anchor_month, self.reset_period
-                )
-        except (TypeError, ValueError):
-            return None
-        return None
-
-
-def _days_until_monthly_reset(
-    now: datetime,
-    anchor_day: int,
-    anchor_hour: int,
-    anchor_month: int,
-    period: str,
-) -> int | None:
-    from calendar import monthrange
-
-    safe_anchor_day = max(1, min(28, anchor_day))
-    safe_anchor_hour = max(0, min(23, anchor_hour))
-
-    if period == "year":
-        try:
-            candidate = now.replace(
-                month=max(1, min(12, anchor_month)),
-                day=safe_anchor_day,
-                hour=safe_anchor_hour,
-                minute=0,
-                second=0,
-                microsecond=0,
-            )
-        except ValueError:
-            return None
-        if candidate <= now:
-            try:
-                candidate = candidate.replace(year=now.year + 1)
-            except ValueError:
-                return None
-        return (candidate - now).days
-
-    if period == "season":
-        try:
-            current_quarter = (now.month - 1) // 3
-            candidate_month = current_quarter * 3 + max(1, min(3, anchor_month))
-        except (TypeError, ValueError):
-            return None
-        try:
-            candidate = now.replace(
-                month=candidate_month,
-                day=safe_anchor_day,
-                hour=safe_anchor_hour,
-                minute=0,
-                second=0,
-                microsecond=0,
-            )
-        except ValueError:
-            return None
-        if candidate <= now:
-            candidate = candidate + timedelta(days=92)
-        return (candidate - now).days
-
-    days_in_month = monthrange(now.year, now.month)[1]
-    candidate_day = min(safe_anchor_day, days_in_month)
-    try:
-        candidate = now.replace(
-            day=candidate_day,
-            hour=safe_anchor_hour,
-            minute=0,
-            second=0,
-            microsecond=0,
+        return _compute_days_until_reset(
+            {
+                "limit_enabled": self.limit_enabled,
+                "reset_period": self.reset_period,
+                "day": self.day,
+                "hour": self.hour,
+                "month": self.month,
+            }
         )
-    except ValueError:
-        return None
-    if candidate <= now:
-        next_month = now.month + 1
-        next_year = now.year
-        if next_month > 12:
-            next_month = 1
-            next_year += 1
-        next_days = monthrange(next_year, next_month)[1]
-        candidate = candidate.replace(
-            year=next_year,
-            month=next_month,
-            day=min(safe_anchor_day, next_days),
-        )
-    return (candidate - now).days
 
 
 class ClientDeviceInfo:

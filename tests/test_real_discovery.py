@@ -46,12 +46,6 @@ async def _capture_discovery(hass: HomeAssistant, ip, hostname, mac):
     return [(handler, context.get("source")) for handler, context, _ in captured]
 
 
-async def _inject(hass: HomeAssistant, ip, hostname, mac):
-    watcher = DHCPWatcher(hass, hass.data[DATA_DHCP])
-    watcher.async_process_client(ip, hostname, mac, force=True)
-    await hass.async_block_till_done()
-
-
 async def test_router_is_discovered_over_dhcp(
     hass: HomeAssistant, enable_custom_integrations, monkeypatch
 ) -> None:

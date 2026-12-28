@@ -303,20 +303,24 @@ def test_days_until_reset_season_handles_edge_anchor() -> None:
         "month": 13,
     }
     days = _compute_days_until_reset(record)
-    assert days is None or days >= 0
+    # Out-of-range anchors are clamped, so this must stay a real day count.
+    assert days is not None
+    assert 0 <= days <= 92
 
 
-def test_days_until_reset_returns_none_on_overflow() -> None:
+def test_days_until_reset_year_anchor_is_reachable() -> None:
+    anchor = utcnow().replace(tzinfo=None)
     record = {
         "limit_enabled": True,
         "reset_period": "year",
-        "day": 1,
-        "hour": 0,
-        "month": 1,
+        "day": anchor.day,
+        "hour": anchor.hour,
+        "month": anchor.month,
     }
-    with pytest.MonkeyPatch.context():
-        pass
-    assert _compute_days_until_reset(record) is not None
+    days = _compute_days_until_reset(record)
+    # A full year ahead at the anchors just used, never None.
+    assert days is not None
+    assert 0 <= days <= 366
 
 
 def test_normalise_traffic_config_49_non_list_traffic() -> None:

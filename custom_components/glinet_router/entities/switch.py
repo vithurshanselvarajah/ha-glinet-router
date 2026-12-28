@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.components.switch import SwitchEntity
@@ -52,6 +53,8 @@ if TYPE_CHECKING:
 
     from ..types import GLinetConfigEntry
 
+_LOGGER = logging.getLogger(__name__)
+
 
 def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:
     wg_enabled = hub.feature_enabled(FEATURE_WG_CLIENT)
@@ -67,6 +70,43 @@ def _candidate_tunnels_for_features(hub: GLinetHub) -> list[VpnTunnel]:
         elif tunnel.tunnel_type == VpnTunnelType.UNKNOWN and (wg_enabled or ovpn_enabled):
             result.append(tunnel)
     return result
+
+
+async def async_reconcile_vpn_tunnels(
+    hub: GLinetHub,
+    vpn_tunnel_switches: dict[int, VpnTunnelSwitch],
+    async_add_entities: AddEntitiesCallback,
+    current_ids: set[int] | None = None,
+) -> None:
+    """Add switches for new dashboard tunnels and drop the ones that vanished."""
+    if current_ids is None:
+        current_ids = {t.tunnel_id for t in _candidate_tunnels_for_features(hub)}
+
+    existing_ids = set(vpn_tunnel_switches.keys())
+
+    new_tunnels = [
+        tunnel
+        for tunnel in _candidate_tunnels_for_features(hub)
+        if tunnel.tunnel_id not in existing_ids and tunnel.tunnel_id in current_ids
+    ]
+    if new_tunnels:
+        new_entities = [VpnTunnelSwitch(hub, tunnel) for tunnel in new_tunnels]
+        for entity in new_entities:
+            vpn_tunnel_switches[entity._tunnel_id] = entity
+        async_add_entities(new_entities, True)
+
+    stale_ids = existing_ids - current_ids
+    if not stale_ids:
+        return
+    registry = async_get_entity_registry(hub.hass)
+    for stale_id in list(stale_ids):
+        entity_to_remove = vpn_tunnel_switches.pop(stale_id, None)
+        if entity_to_remove is None:
+            continue
+        _LOGGER.debug("Removing VPN tunnel switch for tunnel %s", stale_id)
+        await entity_to_remove.async_remove(force_remove=True)
+        if entity_to_remove.entity_id:
+            registry.async_remove(entity_to_remove.entity_id)
 
 
 async def async_setup_entry(
@@ -125,37 +165,14 @@ async def async_setup_entry(
     @callback
     def _reconcile_vpn_tunnels(current_ids: set[int] | None = None) -> None:
         hass = hub.hass
-        hass.async_create_task(_async_reconcile_vpn_tunnels(current_ids))
-
-    async def _async_reconcile_vpn_tunnels(
-        current_ids: set[int] | None = None,
-    ) -> None:
-        if current_ids is None:
-            current_ids = {t.tunnel_id for t in _candidate_tunnels_for_features(hub)}
-
-        existing_ids = set(vpn_tunnel_switches.keys())
-
-        new_tunnels = [
-            tunnel
-            for tunnel in _candidate_tunnels_for_features(hub)
-            if tunnel.tunnel_id not in existing_ids and tunnel.tunnel_id in current_ids
-        ]
-        if new_tunnels:
-            new_entities = [VpnTunnelSwitch(hub, tunnel) for tunnel in new_tunnels]
-            for entity in new_entities:
-                vpn_tunnel_switches[entity._tunnel_id] = entity
-            async_add_entities(new_entities, True)
-
-        stale_ids = existing_ids - current_ids
-        if stale_ids:
-            registry = async_get_entity_registry(hub.hass)
-            for stale_id in list(stale_ids):
-                entity_to_remove: VpnTunnelSwitch | None = vpn_tunnel_switches.pop(stale_id, None)
-                if entity_to_remove is None:
-                    continue
-                await entity_to_remove.async_remove(force_remove=True)
-                if entity_to_remove.entity_id:
-                    registry.async_remove(entity_to_remove.entity_id)
+        hass.async_create_task(
+            async_reconcile_vpn_tunnels(
+                hub,
+                vpn_tunnel_switches,
+                async_add_entities,
+                current_ids=current_ids,
+            )
+        )
 
     entry.async_on_unload(
         async_dispatcher_connect(

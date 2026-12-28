@@ -1041,6 +1041,9 @@ async def test_reachable_router_does_not_raise() -> None:
 
     await hub._async_update_data()
 
+    assert hub._unreachable is False
+    assert hub._connect_error is False
+
 
 async def test_lost_connection_is_logged_before_raising() -> None:
     hub = _orchestration_hub()

@@ -1942,41 +1942,42 @@ async def test_register_periodic_cleanup_registers_interval_tracker(monkeypatch)
 
 
 async def test_periodic_cleanup_callback_swallows_transport_errors(monkeypatch) -> None:
+    import custom_components.glinet_router.coordinator as hub_module
+
     hub = GLinetHub.__new__(GLinetHub)
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
 
+    calls: list[str] = []
+
     async def _boom() -> None:
+        calls.append("attempted")
         raise TimeoutError("router unreachable")
 
     hub._async_cleanup_orphaned_sensor_entities = _boom
 
+    # Must not raise: a transient router failure just defers the cleanup.
     await hub._periodic_cleanup_callback(datetime.now())
 
+    assert calls == ["attempted"]
+    assert hub_module._LOGGER is not None
 
-async def test_async_cleanup_orphaned_sensor_entities_runs_with_no_rules() -> None:
+
+async def test_async_cleanup_with_no_rules_never_touches_the_registry(monkeypatch) -> None:
+    import homeassistant.helpers.entity_registry as er
+
     hub = GLinetHub.__new__(GLinetHub)
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._factory_mac = "00:11:22:33:44:55"
     hub._traffic_sim_data = {}
     hub._entity_cleanup_rules = []
-    hub._entity_cleanup_rules = []
     hub.hass = MagicMock()
 
-    mock_er = MagicMock()
-    mock_er.async_remove = MagicMock()
-    import homeassistant.helpers.entity_registry as er
+    mock_registry = MagicMock()
+    monkeypatch.setattr(er, "async_get", MagicMock(return_value=mock_registry))
 
-    monkeypatch_holder = {}
-
-    def _fake_async_get(hass):
-        return mock_er
-
-    async def _noop(*_args, **_kwargs):
-        return None
-
-    monkeypatch_holder["er"] = er
-    # Call without monkeypatching — the rule list is empty so nothing should be removed
     await hub._async_cleanup_orphaned_sensor_entities()
+
+    mock_registry.async_remove.assert_not_called()
 
 
 async def test_fetch_connected_devices_respects_add_all_devices_option(monkeypatch) -> None:

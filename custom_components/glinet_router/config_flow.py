@@ -289,13 +289,17 @@ async def process_user_input(
     if raise_on_invalid_auth and not valid_auth:
         raise InvalidAuth
 
+    # Only persist a password that actually authenticated. Discovery reaches here
+    # with the default placeholder password, which must never be stored as if it
+    # were the real credential.
+    password = data.get(CONF_PASSWORD) or ""
     return {
         CONF_TITLE: f"{INTEGRATION_NAME} {hub.router_model.upper()}",
         CONF_MAC: hub.router_mac,
         "data": {
             CONF_USERNAME: DEFAULT_USERNAME,
             CONF_HOST: data[CONF_HOST],
-            CONF_PASSWORD: data.get(CONF_PASSWORD, DEFAULT_PASSWORD) if valid_auth else "",
+            CONF_PASSWORD: password if valid_auth else "",
             CONF_VERIFY_SSL: verify_ssl_choice,
         },
         "options": {

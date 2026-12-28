@@ -725,21 +725,25 @@ def test_compute_days_until_reset_unknown_period_returns_none() -> None:
 
 def test_compute_days_until_reset_month_anchor_in_future() -> None:
     from datetime import datetime
+    from unittest.mock import patch
 
     from custom_components.glinet_router.coordinator_helpers import _compute_days_until_reset
 
-    now = datetime.now()
-    target_day = 5 if now.day < 5 else 20
-    record = {
-        "limit_enabled": True,
-        "reset_period": "month",
-        "day": target_day,
-        "hour": 0,
-        "month": now.month,
-    }
-    result = _compute_days_until_reset(record)
-    assert isinstance(result, int)
-    assert 0 <= result <= 31
+    # Pin "now" so the expected day count is exact, not a loose range.
+    frozen = datetime(2026, 3, 10, 0, 0, 0)
+    with patch("custom_components.glinet_router.coordinator_helpers.utcnow", return_value=frozen):
+        record = {
+            "limit_enabled": True,
+            "reset_period": "month",
+            "day": 20,
+            "hour": 0,
+            "month": 3,
+        }
+        assert _compute_days_until_reset(record) == 10
+
+        # 2026-03-05 already passed, so the anchor rolls to 2026-04-05: 26 days.
+        record["day"] = 5
+        assert _compute_days_until_reset(record) == 26
 
 
 def test_cellular_traffic_sensor_value_fns_return_per_slot_values() -> None:
@@ -852,90 +856,66 @@ def test_cellular_traffic_sensor_unavailable_when_sim_missing() -> None:
     assert sensor.native_value is None
 
 
-async def test_register_cellular_limit_sensors_creates_when_limit_enabled() -> None:
-    from custom_components.glinet_router.entities.sensor import (
-        CellularTrafficSensor,
-    )
+def test_register_cellular_limit_sensors_creates_only_when_limit_enabled() -> None:
+    """Drive the real callback: a limit-enabled SIM yields the two limit sensors."""
+    from unittest.mock import MagicMock, patch
 
-    added: list = []
+    import homeassistant.helpers.entity_registry as er_module
 
-    async def _add(entities, _update=True):
+    from custom_components.glinet_router.entities import sensor as sensor_module
+
+    registry_store: dict[str, MagicMock] = {}
+
+    def _async_get(_hass):
+        return None
+
+    def _async_entries(_registry, _eid):
+        return list(registry_store.values())
+
+    hub = MagicMock()
+    hub.feature_enabled.return_value = True
+    hub.device_mac = "00:11:22:33:44:55"
+    hub.hass = MagicMock()
+    hub._entry.entry_id = "test_entry"
+    hub.traffic_sim_data = {
+        1: {
+            "slot": 1,
+            "sim_type": 0,
+            "present": True,
+            "limit_enabled": True,
+            "traffic_total": 100,
+        },
+    }
+
+    added: list[str] = []
+
+    def _capture(entities):
         for entity in entities:
             added.append(entity.unique_id)
 
-    hub = types.SimpleNamespace(
-        device_mac="00:11:22:33:44:55",
-        device_info={},
-        hass=object(),
-        last_update_success=True,
-        traffic_sim_data={
-            1: {
-                "slot": 1,
-                "sim_type": 0,
-                "traffic_total": 100,
-                "limit_enabled": True,
-                "threshold": 1000,
-                "unit": "MB",
-                "reset_period": "month",
-                "day": 1,
-                "hour": 0,
-                "month": 0,
-                "present": True,
-                "days_until_reset": 5,
-            },
-        },
-    )
+    callback = sensor_module._make_register_cellular_limit_sensors_callback(hub, _capture)
 
-    def _feature_enabled(name):
-        return name == "cellular"
-
-    hub.feature_enabled = _feature_enabled
-
-    from custom_components.glinet_router.entities.sensor import (
-        _build_cellular_traffic_descriptions,
-    )
-
-    cellular_tracked: set = set()
-
-    def _register_cellular_limit_sensors():
-        if not hub.feature_enabled("cellular"):
-            return
-        new_entities = []
-        for slot, sim_record in sorted(
-            (hub.traffic_sim_data or {}).items(),
-            key=lambda item: item[0] if isinstance(item[0], int) else int(item[0]),
-        ):
-            if not isinstance(sim_record, dict):
-                continue
-            if not sim_record.get("present"):
-                continue
-            if not sim_record.get("limit_enabled"):
-                continue
-            sim_type = int(sim_record.get("sim_type") or 0)
-            for description in _build_cellular_traffic_descriptions(slot, sim_type):
-                if not description.requires_limit:
-                    continue
-                candidate = CellularTrafficSensor(hub=hub, entity_description=description)
-                if candidate.unique_id in cellular_tracked:
-                    continue
-                cellular_tracked.add(candidate.unique_id)
-                new_entities.append(candidate)
-        if new_entities:
-            import asyncio
-
-            asyncio.get_event_loop().create_task(_add(new_entities))
-
-    _register_cellular_limit_sensors()
-
-    import asyncio
-
-    await asyncio.sleep(0.01)
+    with (
+        patch.object(er_module, "async_get", _async_get),
+        patch.object(er_module, "async_entries_for_config_entry", _async_entries),
+    ):
+        callback()
 
     assert any("data_limit" in uid for uid in added)
     assert any("days_until_reset" in uid for uid in added)
 
+    # A SIM without a limit must not create either sensor.
+    added.clear()
+    hub.traffic_sim_data[1]["limit_enabled"] = False
+    with (
+        patch.object(er_module, "async_get", _async_get),
+        patch.object(er_module, "async_entries_for_config_entry", _async_entries),
+    ):
+        callback()
+    assert added == []
 
-async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None:
+
+async def test_register_cellular_limit_sensors_recreates_after_cleanup(monkeypatch) -> None:
     from unittest.mock import MagicMock
 
     import homeassistant.helpers.entity_registry as er_module
@@ -957,10 +937,9 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
     def _async_entries(_registry, _eid):
         return list(registry_store.values())
 
-    original_get = er_module.async_get
-    original_entries = er_module.async_entries_for_config_entry
-    er_module.async_get = _async_get
-    er_module.async_entries_for_config_entry = _async_entries
+    # monkeypatch restores these even if an assertion fails midway.
+    monkeypatch.setattr(er_module, "async_get", _async_get)
+    monkeypatch.setattr(er_module, "async_entries_for_config_entry", _async_entries)
 
     hub = MagicMock()
     hub.feature_enabled.return_value = True
@@ -1001,9 +980,6 @@ async def test_register_cellular_limit_sensors_recreates_after_cleanup() -> None
     callback()
     assert any("data_limit" in uid for uid in added)
     assert any("days_until_reset" in uid for uid in added)
-
-    er_module.async_get = original_get
-    er_module.async_entries_for_config_entry = original_entries
 
 
 def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
