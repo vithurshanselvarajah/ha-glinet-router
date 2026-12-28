@@ -83,9 +83,9 @@ def test_device_tracker_names_itself_after_the_device() -> None:
         last_activity=None,
     )
     with patch.object(
-        dr_module, "async_get", lambda _hass: MagicMock(
-            async_get_devices=MagicMock(return_value=[])
-        )
+        dr_module,
+        "async_get",
+        lambda _hass: MagicMock(async_get_devices=MagicMock(return_value=[])),
     ):
         tracker = GLinetDevice(hub, device)
 
