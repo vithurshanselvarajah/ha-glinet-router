@@ -9,7 +9,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.glinet_router.const import DOMAIN
 from custom_components.glinet_router.update import (
     GLinetFirmwareUpdateEntity,
-    _short_release_summary,
     async_setup_entry,
 )
 
@@ -52,18 +51,13 @@ async def test_installed_version_none_without_firmware() -> None:
     assert GLinetFirmwareUpdateEntity(_hub(firmware_version="")).installed_version is None
 
 
-async def test_release_notes_url() -> None:
+async def test_release_url_points_at_the_download_page() -> None:
     entity = GLinetFirmwareUpdateEntity(_hub())
-    assert await entity.async_release_notes() == "https://dl.gl-inet.com/router/mr200/stable"
+    assert entity.release_url == "https://dl.gl-inet.com/router/mr200/stable"
 
 
-async def test_release_notes_none_without_model() -> None:
-    entity = GLinetFirmwareUpdateEntity(_hub(_model=""))
-    assert await entity.async_release_notes() is None
-
-
-async def test_release_summary_is_none() -> None:
-    assert GLinetFirmwareUpdateEntity(_hub()).release_summary is None
+async def test_release_url_none_without_model() -> None:
+    assert GLinetFirmwareUpdateEntity(_hub(_model="")).release_url is None
 
 
 async def test_auto_update_reflects_config() -> None:
@@ -77,6 +71,7 @@ async def test_supported_features_include_install_with_payload() -> None:
 
     assert features & UpdateEntityFeature.INSTALL
     assert features & UpdateEntityFeature.RELEASE_NOTES
+    assert features & UpdateEntityFeature.PROGRESS
 
 
 async def test_supported_features_exclude_install_without_payload() -> None:
@@ -106,13 +101,6 @@ async def test_install_passes_keep_package() -> None:
     await entity.async_install(None, True, keep_package=False)
 
     hub.upgrade_firmware.assert_awaited_once_with(True, False)
-
-
-async def test_release_summary_helper() -> None:
-    assert _short_release_summary(None) is None
-    assert _short_release_summary("  \n\n ") is None
-    assert _short_release_summary("\nFirst line\nSecond") == "First line"
-    assert len(_short_release_summary("x" * 400)) == 255
 
 
 async def test_update_platform_setup(hass: HomeAssistant) -> None:

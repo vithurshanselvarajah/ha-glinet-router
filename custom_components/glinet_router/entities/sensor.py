@@ -53,10 +53,11 @@ async def async_setup_entry(
 ) -> None:
     hub = entry.runtime_data
     tracked: set[str] = set()
+    # Register every system description and let `available` decide: filtering at
+    # setup time would hide a sensor that the router starts reporting later.
     entities: list[SensorEntity] = [
         SystemStatusSensor(hub=hub, entity_description=description)
         for description in SYSTEM_SENSORS
-        if description.value_fn(hub.router_status) is not None
     ]
     registered: set[str] = {
         description.key for description in HUB_SENSORS if _sensor_is_enabled(hub, description)
@@ -254,6 +255,12 @@ class GLinetSensorBase(GLinetEntity, SensorEntity):
 
 
 class SystemStatusSensor(GLinetSensorBase):
+    @property
+    @override
+    def available(self) -> bool:
+        # The description exists from setup; the value may only appear later.
+        return self.native_value is not None
+
     @property
     @override
     def native_value(self) -> int | float | None:

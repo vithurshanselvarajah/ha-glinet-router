@@ -161,7 +161,9 @@ async def test_repeater_band_select_writes_band() -> None:
     await select.async_select_option(BAND_5GHZ)
 
     hub.set_repeater_band.assert_awaited_once_with("5g")
-    select.async_write_ha_state.assert_called_once()
+    # The hub refreshes the config as part of the setter, so the entity must not
+    # publish a state that can disagree with the coordinator.
+    select.async_write_ha_state.assert_not_called()
 
 
 async def test_parental_group_select_lists_groups() -> None:

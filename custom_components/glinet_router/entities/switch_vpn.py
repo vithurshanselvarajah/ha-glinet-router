@@ -54,7 +54,8 @@ class WireGuardSwitch(GLinetSwitchBase):
     @property
     @override
     def unique_id(self) -> str:
-        return f"uid/{self._hub.device_mac}/{self._client.name}/wireguard_client"
+        # The label is user-editable, so identity must come from the router ids.
+        return f"uid/{self._hub.device_mac}/wg_client_{self._client.peer_id}"
 
     @property
     @override

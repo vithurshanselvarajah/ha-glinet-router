@@ -4,9 +4,7 @@ from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import DeviceInfo
 
 from ..coordinator import GLinetHub
 from ..entity import GLinetEntity
@@ -60,11 +58,6 @@ class GLinetDevice(GLinetEntity, ScannerEntity):
         self._attr_hostname = device.name or DEFAULT_DEVICE_NAME
         self._attr_ip_address = device.ip_address
         self._attr_mac_address = device.mac
-        self._attr_device_info = DeviceInfo(  # type: ignore[assignment]
-            connections={(CONNECTION_NETWORK_MAC, format_mac(device.mac))},
-            name=device.name or device.mac,
-            via_device_id=hub.router_device_id,  # type: ignore[typeddict-item]
-        )
 
     @property
     @override

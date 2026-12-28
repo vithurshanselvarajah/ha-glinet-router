@@ -692,6 +692,9 @@
     },
     "sim_slot_unavailable": {
       "message": "SIM {slot} is not available on this router."
+    },
+    "dmz_requires_destination": {
+      "message": "Turning on the DMZ needs a destination IP. Use the Set DMZ action to choose the destination first."
     }
   },
   "issues": {

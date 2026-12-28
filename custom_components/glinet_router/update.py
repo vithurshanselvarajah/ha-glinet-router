@@ -30,16 +30,6 @@ async def async_setup_entry(
     async_add_entities([GLinetFirmwareUpdateEntity(hub)], True)
 
 
-def _short_release_summary(release_notes: str | None) -> str | None:
-    if not release_notes:
-        return None
-    lines = [line.strip() for line in release_notes.splitlines() if line.strip()]
-    if not lines:
-        return None
-    summary = lines[0]
-    return summary[:255]
-
-
 class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_icon = "mdi:package-up"
@@ -72,18 +62,13 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
             return str(latest)
         return self.installed_version
 
+    @property
     @override
-    async def async_release_notes(self) -> str | None:
-        model = getattr(self._hub, "_model", "") or ""
-        model = str(model).lower()
+    def release_url(self) -> str | None:
+        model = str(getattr(self._hub, "_model", "") or "").lower()
         if not model:
             return None
         return f"https://dl.gl-inet.com/router/{model}/stable"
-
-    @property
-    @override
-    def release_summary(self) -> str | None:
-        return None
 
     @property
     @override
@@ -93,7 +78,7 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
     @property
     @override
     def supported_features(self) -> UpdateEntityFeature:
-        features = UpdateEntityFeature.RELEASE_NOTES
+        features = UpdateEntityFeature.RELEASE_NOTES | UpdateEntityFeature.PROGRESS
         if self._firmware_install_payload() is not None:
             features |= UpdateEntityFeature.INSTALL
         return features

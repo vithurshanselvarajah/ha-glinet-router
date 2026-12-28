@@ -91,13 +91,21 @@ def test_wireguard_switch_identity_tracks_client() -> None:
     hub = _hub()
     switch = WireGuardSwitch(hub, client)
 
-    assert switch.unique_id == "uid/00:11:22:33:44:55/phone/wireguard_client"
+    assert switch.unique_id == "uid/00:11:22:33:44:55/wg_client_7"
     assert switch.name == "WG Client phone"
     assert switch.is_on is False
 
     connected = WireGuardClient(name="phone", connected=True, group_id=1, peer_id=7)
     hub.vpn_clients = {7: connected}
     assert switch.is_on is True
+
+
+def test_wireguard_switch_identity_survives_a_rename() -> None:
+    hub = _hub()
+    before = WireGuardSwitch(hub, WireGuardClient(name="phone", connected=False, peer_id=7))
+    after = WireGuardSwitch(hub, WireGuardClient(name="Pixel", connected=False, peer_id=7))
+
+    assert before.unique_id == after.unique_id == "uid/00:11:22:33:44:55/wg_client_7"
 
 
 async def test_wireguard_switch_starts_and_stops() -> None:

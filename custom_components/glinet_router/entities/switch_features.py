@@ -126,13 +126,17 @@ class AdGuardEnabledSwitch(GLinetSwitchBase):
 
     @override
     async def async_turn_on(self, **_: Any) -> None:
-        await self._hub.set_adguard_enabled(True)
-        await self._hub.async_request_refresh()
+        await self._safe_set(
+            lambda: self._hub.set_adguard_enabled(True),
+            "Unable to enable AdGuard Home",
+        )
 
     @override
     async def async_turn_off(self, **_: Any) -> None:
-        await self._hub.set_adguard_enabled(False)
-        await self._hub.async_request_refresh()
+        await self._safe_set(
+            lambda: self._hub.set_adguard_enabled(False),
+            "Unable to disable AdGuard Home",
+        )
 
 
 class AdGuardDnsEnabledSwitch(GLinetSwitchBase):
@@ -159,10 +163,14 @@ class AdGuardDnsEnabledSwitch(GLinetSwitchBase):
 
     @override
     async def async_turn_on(self, **_: Any) -> None:
-        await self._hub.set_adguard_dns_enabled(True)
-        await self._hub.async_request_refresh()
+        await self._safe_set(
+            lambda: self._hub.set_adguard_dns_enabled(True),
+            "Unable to enable AdGuard DNS",
+        )
 
     @override
     async def async_turn_off(self, **_: Any) -> None:
-        await self._hub.set_adguard_dns_enabled(False)
-        await self._hub.async_request_refresh()
+        await self._safe_set(
+            lambda: self._hub.set_adguard_dns_enabled(False),
+            "Unable to disable AdGuard DNS",
+        )

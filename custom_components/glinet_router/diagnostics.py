@@ -13,6 +13,10 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
+from .const import (
+    CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
+    CONF_UNKNOWN_DEVICES_FILTER_SELECT,
+)
 from .types import GLinetConfigEntry
 
 TO_REDACT = {
@@ -36,7 +40,34 @@ TO_REDACT = {
     "body",
     "apn",
     "network_id",
+    "pci",
+    "tac",
+    "cell_id",
 }
+
+# Option keys hold lists of MACs rather than a single value, so redact them to a count.
+_MAC_LIST_OPTIONS = (
+    CONF_UNKNOWN_DEVICES_FILTER_SELECT,
+    CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
+)
+
+
+def _redact_entry(entry: GLinetConfigEntry) -> dict[str, Any]:
+    data = entry.as_dict()
+    options = data.get("options")
+    if isinstance(options, dict):
+        for key in _MAC_LIST_OPTIONS:
+            value = options.get(key)
+            if not value:
+                continue
+            if isinstance(value, str):
+                count = len([part for part in value.splitlines() if part.strip()])
+            elif isinstance(value, (list, tuple, set)):
+                count = len(value)
+            else:
+                count = 1
+            options[key] = f"<{count} MACs redacted>"
+    return async_redact_data(data, TO_REDACT)
 
 
 async def async_get_config_entry_diagnostics(
@@ -45,7 +76,7 @@ async def async_get_config_entry_diagnostics(
     hub = entry.runtime_data
 
     diag_data = {
-        "entry": async_redact_data(entry.as_dict(), TO_REDACT),
+        "entry": _redact_entry(entry),
         "hub_state": {
             "hub_name": hub.hub_name,
             "device_mac": hub.device_mac,

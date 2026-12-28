@@ -214,7 +214,6 @@ class RepeaterBandSelect(GLinetEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         api_value = BAND_TO_API.get(option)
         await self._hub.set_repeater_band(api_value)
-        self.async_write_ha_state()
 
 
 SIM_SLOT_OPTIONS = ["SIM 1", "SIM 2"]

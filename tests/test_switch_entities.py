@@ -183,7 +183,7 @@ async def test_adguard_switches_unknown_without_status() -> None:
     assert AdGuardDnsEnabledSwitch(hub).is_on is None
 
 
-async def test_dmz_switch_reads_config_and_warns_on_enable() -> None:
+async def test_dmz_switch_reads_config_and_enables_with_a_destination() -> None:
     hub = _hub()
     switch = GLinetDMZSwitch(hub)
 
@@ -192,10 +192,22 @@ async def test_dmz_switch_reads_config_and_warns_on_enable() -> None:
     assert switch.extra_state_attributes == {"destination_ip": "10.0.0.2"}
 
     await switch.async_turn_on()
-    hub.set_dmz_config.assert_not_called()
+    hub.set_dmz_config.assert_awaited_with(True)
 
     await switch.async_turn_off()
     hub.set_dmz_config.assert_awaited_with(False)
+
+
+async def test_dmz_switch_refuses_to_enable_without_a_destination() -> None:
+    hub = _hub()
+    hub._dmz_config = {"enabled": False, "dest_ip": None}
+    switch = GLinetDMZSwitch(hub)
+
+    with pytest.raises(HomeAssistantError) as err:
+        await switch.async_turn_on()
+
+    assert err.value.translation_key == "dmz_requires_destination"
+    hub.set_dmz_config.assert_not_called()
 
 
 async def test_wan_access_switch_toggles_its_protocol() -> None:

@@ -81,7 +81,9 @@ def test_device_tracker_names_itself_after_the_device() -> None:
 
     assert tracker._attr_unique_id == "aa:bb:cc:dd:ee:ff"
     assert tracker._attr_hostname == "Phone"
-    assert tracker._attr_device_info["name"] == "Phone"
+    # Home Assistant's ScannerEntity.device_info is final and always None: the
+    # tracker must not try to create its own device entry.
+    assert tracker.device_info is None
 
 
 TIER_RULES = {

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import logging
 from typing import Any, cast, override
 
+from homeassistant.exceptions import HomeAssistantError
+
+from ..const import DOMAIN
 from ..coordinator import GLinetHub
 from .switch_base import GLinetSwitchBase
-
-_LOGGER = logging.getLogger(__name__)
 
 
 class GLinetDMZSwitch(GLinetSwitchBase):
@@ -34,8 +34,15 @@ class GLinetDMZSwitch(GLinetSwitchBase):
 
     @override
     async def async_turn_on(self, **_: Any) -> None:
-        _LOGGER.warning(
-            "DMZ cannot be enabled without a destination IP. Use the service to configure."
+        if self._hub._dmz_config.get("dest_ip"):
+            await self._safe_set(
+                lambda: self._hub.set_dmz_config(True),
+                "Unable to enable firewall DMZ",
+            )
+            return
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="dmz_requires_destination",
         )
 
     @override
