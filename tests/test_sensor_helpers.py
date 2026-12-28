@@ -185,6 +185,7 @@ def test_cellular_ip_sensors_are_enabled() -> None:
 
     hub = types.SimpleNamespace(
         wan_status_monitors=None,
+        feature_enabled=lambda _: True,
         kmwan_status={
             "interfaces": [
                 {"interface": "wan"},
@@ -197,6 +198,15 @@ def test_cellular_ip_sensors_are_enabled() -> None:
 
     hub = types.SimpleNamespace(
         wan_status_monitors=None,
+        feature_enabled=lambda _: False,
+        kmwan_status={"interfaces": [{"interface": "modem_0001"}]},
+    )
+    assert _sensor_is_enabled(hub, desc_v4) is False
+    assert _sensor_is_enabled(hub, desc_v6) is False
+
+    hub = types.SimpleNamespace(
+        wan_status_monitors=None,
+        feature_enabled=lambda _: True,
         kmwan_status={
             "interfaces": [
                 {"interface": "wan"},
@@ -208,13 +218,17 @@ def test_cellular_ip_sensors_are_enabled() -> None:
     assert _sensor_is_enabled(hub, desc_v6) is False
 
     hub = types.SimpleNamespace(
-        wan_status_monitors={"modem_0001:ipv4", "wan:ipv4"}, kmwan_status={}
+        wan_status_monitors={"modem_0001:ipv4", "wan:ipv4"},
+        feature_enabled=lambda _: True,
+        kmwan_status={},
     )
     assert _sensor_is_enabled(hub, desc_v4) is True
     assert _sensor_is_enabled(hub, desc_v6) is False
 
     hub = types.SimpleNamespace(
-        wan_status_monitors={"modem_0001:ipv6", "wwan:ipv4"}, kmwan_status={}
+        wan_status_monitors={"modem_0001:ipv6", "wwan:ipv4"},
+        feature_enabled=lambda _: True,
+        kmwan_status={},
     )
     assert _sensor_is_enabled(hub, desc_v4) is False
     assert _sensor_is_enabled(hub, desc_v6) is True

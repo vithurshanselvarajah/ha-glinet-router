@@ -145,7 +145,7 @@ class DeviceInterfaceType(StrEnum):
     UNKNOWN = "Unknown"
     DONGLE = "Dongle"
     BYPASS_ROUTE = "Bypass Route"
-    UNKNOWN2 = "Unknown"
+    UNKNOWN_LEGACY = "Unknown (legacy)"
     MLO = "MLO"
     MLO_GUEST = "MLO Guest"
     WIFI_6 = "6GHz"
@@ -691,9 +691,9 @@ class ClientDeviceInfo:
             self._ip_address = dev_info.get("ip")
             self._last_activity = now
             self._connected = bool(_coerce_online(dev_info.get("online")))
-            type_index = int(dev_info.get("type", 5))
+            type_index = get_first_int(dev_info, ("type",))
             interface_types = list(DeviceInterfaceType)
-            if 0 <= type_index < len(interface_types):
+            if type_index is not None and 0 <= type_index < len(interface_types):
                 self._interface_type = interface_types[type_index]
             else:
                 self._interface_type = DeviceInterfaceType.UNKNOWN

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import types
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -229,21 +230,14 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
     }
 
     sim_calls: list[str] = []
-    info_calls: list[Any] = []
-    status_calls: list[Any] = []
 
     async def invoke_optional_api(callable_: Any) -> Any:
-        callable_()
-        if callable_ is hub._api.modem.get_info:
-            info_calls.append(callable_)
-            return info_response
-        if callable_ is hub._api.modem.get_status:
-            status_calls.append(callable_)
-            return status_response
-        if callable_.__defaults__ and callable_.__defaults__[0] == "0001:01:00.0":
-            sim_calls.append(str(callable_.__defaults__[0]))
-            return sim_config_response
-        return None
+        result = callable_()
+        return await result if inspect.isawaitable(result) else result
+
+    async def get_slot_config(bus: str) -> Any:
+        sim_calls.append(bus)
+        return {"sim1": {"bus": bus}, "current_sim": "1"}
 
     hub._invoke_optional_api = invoke_optional_api
     hub._api = types.SimpleNamespace(
@@ -251,6 +245,7 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
             get_info=lambda: info_response,
             get_status=lambda: status_response,
             get_sim_config=lambda bus: sim_config_response,
+            get_slot_config=get_slot_config,
             get_traffic_config=lambda bus: {},
         )
     )
@@ -2644,3 +2639,30 @@ async def test_unknown_devices_stay_hidden_when_discovery_is_off() -> None:
         await hub.fetch_connected_devices()
 
     assert hub._devices == {}, "a stranger must still be ignored"
+
+
+async def test_fetch_slot_configs_queries_the_bus_not_the_cache_key() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._slot_configs = {}
+    hub._modems = {
+        "0001:01:00.0:slot:1": {"bus": "0001:01:00.0", "slot": "1"},
+        "0001:01:00.0:slot:2": {"bus": "0001:01:00.0", "slot": "2"},
+    }
+    queried: list[str] = []
+
+    class Modem:
+        async def get_slot_config(self, bus: str) -> dict[str, Any]:
+            queried.append(bus)
+            return {"sim1": {}, "sim2": {}, "current_sim": "1"}
+
+    async def invoke_optional_api(callable_: Any) -> Any:
+        return await callable_()
+
+    hub._api = types.SimpleNamespace(modem=Modem())
+    hub._invoke_optional_api = invoke_optional_api
+
+    await hub._async_fetch_slot_configs()
+
+    assert queried == ["0001:01:00.0", "0001:01:00.0"]
+    assert set(hub._slot_configs) == {"0001:01:00.0"}
+    assert hub.supports_sim_switch is True

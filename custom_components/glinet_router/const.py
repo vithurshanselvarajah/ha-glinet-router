@@ -89,7 +89,6 @@ SUPERSEDED_CELLULAR_SENSOR_KEYS = frozenset(
         "cellular_cell_id_lte",
         "cellular_cell_id_nr",
         "cellular_band",
-        "cellular_cell_id",
         "cellular_rsrp",
         "cellular_rsrq",
         "cellular_sinr",

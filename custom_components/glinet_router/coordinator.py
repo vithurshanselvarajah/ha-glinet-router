@@ -670,6 +670,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self.parallel_requests:
             results = await asyncio.gather(*tasks, return_exceptions=True)
             for result in results:
+                if isinstance(result, ConfigEntryAuthFailed):
+                    raise result
                 if isinstance(result, Exception):
                     _LOGGER.debug(
                         "Parallel fetch raised: %s",
@@ -1204,6 +1206,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if self._token_error or self._connect_error:
                 await self.refresh_session_token()
             response = await self.router_api.wifi.get_interfaces()
+        except ConfigEntryAuthFailed:
+            raise
         except (TokenError, AuthenticationError):
             if not self._connect_error:
                 _LOGGER.info(
@@ -1718,11 +1722,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
         from a single-SIM one.
         """
         configs: dict[str, dict[str, Any]] = {}
-        for bus in list(self._modems):
-            bus_id: str = bus
+        for modem in self._modems.values():
+            bus = modem.get("bus")
+            if not bus:
+                continue
+            bus_id = str(bus)
 
-            async def _fetch(bus: str = bus_id) -> Any:
-                return await self.router_api.modem.get_slot_config(bus)
+            async def _fetch(target_bus: str = bus_id) -> Any:
+                return await self.router_api.modem.get_slot_config(target_bus)
 
             response = await self._invoke_optional_api(_fetch)
             if isinstance(response, dict) and response:
@@ -2263,12 +2270,16 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     @property
     def device_info(self) -> DeviceInfo:
+        connections = {(CONNECTION_NETWORK_MAC, format_mac(self.device_mac))}
+        try:
+            connections.add((CONNECTION_NETWORK_MAC, compute_mac_offset(self.device_mac, 1)))
+        except ValueError:
+            # The late-init MAC lookup has not completed (or failed); skip the
+            # derived address rather than raising from a plain property.
+            pass
         return DeviceInfo(
             identifiers={(DOMAIN, self.router_id)},
-            connections={
-                (CONNECTION_NETWORK_MAC, format_mac(self.device_mac)),
-                (CONNECTION_NETWORK_MAC, compute_mac_offset(self.device_mac, 1)),
-            },
+            connections=connections,
             name=self.hub_name,
             model=self.router_model or "GL.iNet Router",
             model_id=self._model if self._model != "UNKNOWN" else None,

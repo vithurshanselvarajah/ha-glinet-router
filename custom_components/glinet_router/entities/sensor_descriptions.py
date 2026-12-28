@@ -737,12 +737,11 @@ FEATURE_SENSOR_MAP: dict[str, str] = {
     "cellular_network": FEATURE_CELLULAR,
     "cellular_mode": FEATURE_CELLULAR,
     "cellular_band_lte": FEATURE_CELLULAR,
-    "cellular_cell_id_lte": FEATURE_CELLULAR,
+    "cellular_cell_id": FEATURE_CELLULAR,
     "cellular_rsrp_lte": FEATURE_CELLULAR,
     "cellular_rsrq_lte": FEATURE_CELLULAR,
     "cellular_sinr_lte": FEATURE_CELLULAR,
     "cellular_band_nr": FEATURE_CELLULAR,
-    "cellular_cell_id_nr": FEATURE_CELLULAR,
     "cellular_rsrp_nr": FEATURE_CELLULAR,
     "cellular_rsrq_nr": FEATURE_CELLULAR,
     "cellular_sinr_nr": FEATURE_CELLULAR,
@@ -993,6 +992,8 @@ def _serving_rat_present(hub: GLinetHub, rat: str) -> bool:
 
 def _sensor_is_enabled(hub: GLinetHub, description: HubSensorEntityDescription) -> bool:
     if description.key in {"cellular_ipv4", "cellular_ipv6"}:
+        if not hub.feature_enabled(FEATURE_CELLULAR):
+            return False
         monitors = hub.wan_status_monitors
         protocol = "ipv4" if description.key == "cellular_ipv4" else "ipv6"
         if monitors is None:

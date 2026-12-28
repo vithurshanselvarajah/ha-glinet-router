@@ -349,3 +349,18 @@ def test_scanned_network_from_advanced_response() -> None:
 
     assert network.dfs is True
     assert network.device == "radio1"
+
+
+def test_apply_update_never_raises_on_a_malformed_type() -> None:
+    for raw in ("wifi", None, 99, "1"):
+        device = ClientDeviceInfo("AA:BB:CC:DD:EE:FF")
+        device.apply_update({"type": raw})
+        assert isinstance(device.interface_type, DeviceInterfaceType)
+
+
+def test_interface_types_keep_the_router_index_order() -> None:
+    ordered = list(DeviceInterfaceType)
+    assert ordered[5] is DeviceInterfaceType.UNKNOWN
+    assert ordered[8] is DeviceInterfaceType.UNKNOWN_LEGACY
+    assert ordered[12] is DeviceInterfaceType.WIFI_6_GUEST
+    assert DeviceInterfaceType.UNKNOWN not in {ordered[8], ordered[12]}
