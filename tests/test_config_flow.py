@@ -3,20 +3,31 @@ from __future__ import annotations
 import types
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE, SOURCE_USER
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.glinet_router.api import APIClientError, NonZeroResponse
 from custom_components.glinet_router.config_flow import (
     CONF_ENABLED_FEATURES,
     DEFAULT_ENABLED_FEATURES,
+    DEFAULT_WAN_INTERFACES,
     FEATURE_OPTIONS,
+    CannotConnect,
+    InvalidAuth,
     SetupHub,
     _wan_monitor_options,
     process_user_input,
 )
 from custom_components.glinet_router.const import (
     CONF_PARALLEL_REQUESTS,
+    CONF_VERIFY_SSL,
     CONF_WAN_STATUS_MONITORS,
     DEFAULT_PARALLEL_REQUESTS,
     DEFAULT_USERNAME,
+    DOMAIN,
     FEATURE_KMWAN,
     FEATURE_MWAN3,
     FEATURE_REPEATER,
@@ -227,23 +238,6 @@ async def test_process_user_input_defaults_parallel_requests(monkeypatch) -> Non
 
     assert result["options"][CONF_PARALLEL_REQUESTS] is DEFAULT_PARALLEL_REQUESTS
 
-
-from unittest.mock import AsyncMock, MagicMock, patch  # noqa: E402
-
-import pytest  # noqa: E402
-from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE, SOURCE_USER  # noqa: E402
-from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
-
-from custom_components.glinet_router.api import APIClientError, NonZeroResponse  # noqa: E402
-from custom_components.glinet_router.config_flow import (  # noqa: E402
-    DEFAULT_WAN_INTERFACES,
-    CannotConnect,
-    InvalidAuth,
-)
-from custom_components.glinet_router.const import (  # noqa: E402
-    CONF_VERIFY_SSL,
-    DOMAIN,
-)
 
 CONNECTION_DATA = {
     "username": DEFAULT_USERNAME,
