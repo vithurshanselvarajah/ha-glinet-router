@@ -908,6 +908,27 @@ async def test_playground_reports_failure() -> None:
     ) == {"error": "API invocation failed"}
 
 
+async def test_send_sms_accepts_the_documented_mac_field() -> None:
+    hub = _fake_hub()
+    hass, _ = _invoke_hass([FEATURE_SMS], hub)
+
+    await hass.services.handlers[SERVICE_SEND_SMS](
+        SimpleNamespace(
+            data={"mac": "00:11:22:33:44:55", "recipient": "123", "text": "hi"}
+        )
+    )
+    hub.send_sms.assert_awaited_once_with("123", "hi")
+
+
+def test_send_sms_registration_schema_accepts_mac() -> None:
+    hass, _ = _invoke_hass([FEATURE_SMS])
+    kwargs = next(k for s, k in hass.services.registrations if s == SERVICE_SEND_SMS)
+    schema = kwargs["schema"]
+
+    validated = schema({"mac": "00:11:22:33:44:55", "recipient": "1", "text": "t"})
+    assert validated["mac"] == "00:11:22:33:44:55"
+
+
 async def test_sms_handlers_call_hub() -> None:
 
     hub = _fake_hub()

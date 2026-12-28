@@ -490,6 +490,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             async_send_sms,
             probatio.Schema(
                 {
+                    probatio.Optional(CONF_MAC): cv.string,
                     probatio.Required(ATTR_RECIPIENT): cv.string,
                     probatio.Required(ATTR_TEXT): cv.string,
                 }

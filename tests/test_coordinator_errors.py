@@ -1095,6 +1095,31 @@ async def test_a_failed_action_raises_home_assistant_error() -> None:
         await hub._invoke_api(boom, action="reboot")
 
 
+@pytest.mark.parametrize(
+    ("raised", "expected_key"),
+    [
+        (TimeoutError(), "action_no_response"),
+        (TokenError("code -1"), "action_credentials_rejected"),
+        (NonZeroResponse("code -32001"), "action_router_error"),
+        (ValueError("odd payload"), "action_failed"),
+    ],
+)
+async def test_action_failures_carry_a_translatable_error(
+    raised: Exception, expected_key: str
+) -> None:
+    hub = _orchestration_hub()
+
+    async def boom():
+        raise raised
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hub._invoke_api(boom, action="reboot")
+
+    assert err.value.translation_key == expected_key
+    assert err.value.translation_placeholders["action"] == "reboot"
+    assert err.value.translation_placeholders["host"] == hub._host
+
+
 async def test_an_unreachable_action_raises_home_assistant_error() -> None:
     hub = _orchestration_hub()
 

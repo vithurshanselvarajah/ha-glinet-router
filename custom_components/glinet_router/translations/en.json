@@ -568,9 +568,6 @@
       "fields": {
         "rule_id": {
           "name": "Rule ID"
-        },
-        "remove_all": {
-          "name": "Remove all"
         }
       }
     },

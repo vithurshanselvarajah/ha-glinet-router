@@ -187,6 +187,70 @@ def test_every_service_field_is_documented() -> None:
     assert undocumented == []
 
 
+def _runtime_service_requirements() -> dict[str, tuple[set[str], set[str]]]:
+    """Return {service: (required fields, optional fields)} from services.py."""
+    const_source = (INTEGRATION / "const.py").read_text()
+    names = dict(re.findall(r'^(SERVICE_[A-Z0-9_]+) = "([a-z_0-9]+)"', const_source, re.M))
+    attrs = dict(re.findall(r'^(ATTR_[A-Z0-9_]+) = "([a-z_0-9]+)"', const_source, re.M))
+    attrs["CONF_MAC"] = "mac"
+
+    source = (INTEGRATION / "services.py").read_text()
+    tree = ast.parse(source)
+    requirements: dict[str, tuple[set[str], set[str]]] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Name) and func.id == "_ServiceSpec"):
+            continue
+        if len(node.args) < 3:
+            continue
+        service = node.args[0]
+        schema = node.args[2]
+        if not (isinstance(service, ast.Name) and service.id in names):
+            continue
+        required: set[str] = set()
+        optional: set[str] = set()
+        for call in ast.walk(schema):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+                continue
+            if call.func.attr not in {"Required", "Optional"} or not call.args:
+                continue
+            arg = call.args[0]
+            if not isinstance(arg, ast.Name):
+                continue
+            field = attrs.get(arg.id)
+            if field is None:
+                continue
+            (required if call.func.attr == "Required" else optional).add(field)
+        requirements[names[service.id]] = (required, optional)
+    return requirements
+
+
+def test_services_yaml_matches_the_runtime_schemas() -> None:
+    import yaml
+
+    declared = yaml.safe_load((INTEGRATION / "services.yaml").read_text())
+    requirements = _runtime_service_requirements()
+
+    assert set(declared) == set(requirements)
+
+    problems: list[str] = []
+    for name, (required, optional) in requirements.items():
+        fields = (declared.get(name) or {}).get("fields") or {}
+        for field in sorted(required):
+            if field not in fields:
+                problems.append(f"{name}.{field} missing from services.yaml")
+            elif not fields[field].get("required"):
+                problems.append(f"{name}.{field} should be required: true")
+        for field in sorted(optional - required):
+            if field not in fields:
+                problems.append(f"{name}.{field} missing from services.yaml")
+            elif fields[field].get("required"):
+                problems.append(f"{name}.{field} should not be required")
+    assert problems == []
+
+
 def test_async_setup_services_is_a_callback_taking_only_hass() -> None:
 
     module = ast.parse((INTEGRATION / "services.py").read_text())
