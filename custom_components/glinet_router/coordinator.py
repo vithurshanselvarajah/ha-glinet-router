@@ -301,6 +301,26 @@ class GLinetHub(DataUpdateCoordinator[None]):
             return False
         return unique_id.removeprefix(prefix) in SUPERSEDED_CELLULAR_SENSOR_KEYS
 
+    @staticmethod
+    def _restored_tracker_name(
+        entry: RegistryEntry,
+        device_registry: dr.DeviceRegistry,
+    ) -> str | None:
+        """Return the name to seed a tracker restored from the registry.
+
+        Trackers no longer carry their own name: it lives on the device the
+        tracker is attached to, so ``original_name`` is empty for entries
+        created since. Entries created before that still have one.
+        """
+        if entry.original_name:
+            return entry.original_name
+        if not entry.device_id:
+            return None
+        device = device_registry.async_get(entry.device_id)
+        if device is None:
+            return None
+        return device.name_by_user or device.name
+
     async def async_initialize_hub(self) -> None:
         if not self._late_init_complete:
             await self._async_load_router_info()
@@ -444,7 +464,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if entry.domain == TRACKER_DOMAIN:
                 self._devices[entry.unique_id] = ClientDeviceInfo(
                     entry.unique_id,
-                    entry.original_name,
+                    self._restored_tracker_name(entry, dr.async_get(self.hass)),
                 )
         self._register_periodic_cleanup()
         await self._async_cleanup_orphaned_sensor_entities()

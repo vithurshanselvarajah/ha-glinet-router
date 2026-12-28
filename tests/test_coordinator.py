@@ -2252,6 +2252,68 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
     mock_dr.async_remove_device.assert_not_called()
 
 
+def _tracker_entry(**overrides) -> types.SimpleNamespace:
+    fields = {
+        "entity_id": "device_tracker.known",
+        "unique_id": "aa:bb:cc:dd:ee:ff",
+        "domain": "device_tracker",
+        "original_name": None,
+        "device_id": None,
+    }
+    fields.update(overrides)
+    return types.SimpleNamespace(**fields)
+
+
+def test_restored_tracker_name_prefers_original_name() -> None:
+    """Entries created before the device_info change keep their own name."""
+    device_registry = MagicMock()
+
+    name = GLinetHub._restored_tracker_name(
+        _tracker_entry(original_name="Phone", device_id="dev"), device_registry
+    )
+
+    assert name == "Phone"
+    device_registry.async_get.assert_not_called()
+
+
+def test_restored_tracker_name_falls_back_to_its_device() -> None:
+    """Trackers no longer carry a name, so read it from the attached device."""
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = types.SimpleNamespace(name="Phone", name_by_user=None)
+
+    name = GLinetHub._restored_tracker_name(_tracker_entry(device_id="dev"), device_registry)
+
+    assert name == "Phone"
+    device_registry.async_get.assert_called_once_with("dev")
+
+
+def test_restored_tracker_name_prefers_the_user_device_name() -> None:
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = types.SimpleNamespace(
+        name="Phone", name_by_user="Kitchen Phone"
+    )
+
+    name = GLinetHub._restored_tracker_name(_tracker_entry(device_id="dev"), device_registry)
+
+    assert name == "Kitchen Phone"
+
+
+def test_restored_tracker_name_handles_a_missing_device() -> None:
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = None
+
+    assert (
+        GLinetHub._restored_tracker_name(_tracker_entry(device_id="gone"), device_registry) is None
+    )
+
+
+def test_restored_tracker_name_handles_an_unattached_entry() -> None:
+    device_registry = MagicMock()
+
+    assert GLinetHub._restored_tracker_name(_tracker_entry(), device_registry) is None
+    device_registry.async_get.assert_not_called()
+
+
 async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entries(
     monkeypatch,
 ) -> None:
@@ -2269,6 +2331,7 @@ async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entri
         unique_id="aa:bb:cc:dd:ee:ff",
         domain="device_tracker",
         original_name=None,
+        device_id=None,
     )
     known_sensor = types.SimpleNamespace(
         entity_id="sensor.known_bandwidth",
