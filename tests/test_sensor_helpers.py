@@ -1690,3 +1690,20 @@ def test_count_sensors_are_statistic_worthy_without_a_bespoke_unit() -> None:
             # so introducing one where there was none suppresses the history.
             assert description.native_unit_of_measurement is None, description.key
             assert description.state_class == "measurement", description.key
+
+
+def test_battery_charging_status_accepts_numeric_strings() -> None:
+    from custom_components.glinet_router.entities.sensor_descriptions import (
+        _battery_charging_status,
+    )
+
+    def hub(value):
+        status = types.SimpleNamespace(mcu={"charging_status": value})
+        return types.SimpleNamespace(router_status=status)
+
+    assert _battery_charging_status(hub(1)) == "charging"
+    assert _battery_charging_status(hub(0)) == "not_charging"
+    assert _battery_charging_status(hub("1")) == "charging"
+    assert _battery_charging_status(hub("0")) == "not_charging"
+    assert _battery_charging_status(hub("bad")) is None
+    assert _battery_charging_status(hub(True)) is None

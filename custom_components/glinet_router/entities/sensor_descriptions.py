@@ -62,15 +62,6 @@ def _modem_cell_info(modem: Any) -> dict[str, Any]:
     return cell if isinstance(cell, dict) else {}
 
 
-def _get_cellular_cell_value(hub: GLinetHub, field: str) -> str | None:
-    for modem in hub.cellular_status.get("modems", []):
-        cell = _modem_cell_info(modem)
-        value = cell.get(field)
-        if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
-            return str(value)
-    return None
-
-
 def _cellular_rat_cell(hub: GLinetHub, rat: str) -> dict[str, Any]:
     """Return the serving cell for one radio access technology."""
     key = "cell_info_lte" if rat == CELLULAR_RAT_LTE else "cell_info_nr"
@@ -973,10 +964,15 @@ _BATTERY_CHARGING_LABELS: dict[int, str] = {
 
 def _battery_charging_status(hub: GLinetHub) -> str | None:
     value = _mcu_value(hub, "charging_status")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        try:
+            value = int(value.strip())
+        except ValueError:
+            return None
     if isinstance(value, int):
         return _BATTERY_CHARGING_LABELS.get(value)
-    if value == 0:
-        return "not_charging"
     return None
 
 

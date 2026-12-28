@@ -249,7 +249,11 @@
         "name": "Battery charge"
       },
       "battery_charging_status": {
-        "name": "Battery charging status"
+        "name": "Battery charging status",
+        "state": {
+          "charging": "Charging",
+          "not_charging": "Not charging"
+        }
       },
       "rx_rate": {
         "name": "Download rate"
