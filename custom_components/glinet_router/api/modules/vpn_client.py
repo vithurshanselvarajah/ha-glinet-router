@@ -16,7 +16,7 @@ class VpnClientModule(BaseModule):
     async def get_tunnel(self) -> dict[str, Any]:
         try:
             response = await self._call("vpn-client", "get_tunnel")
-        except (APIClientError, ClientError, TimeoutError, OSError):
+        except APIClientError, ClientError, TimeoutError, OSError:
             # Older firmware has no dashboard tunnels; treat it as "none" so the
             # caller falls back to the per-peer configuration path.
             return {"tunnels": [], "default_tunnels": []}

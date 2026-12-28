@@ -173,7 +173,7 @@ class GLinetApiClient:
     async def is_router_reachable(self, username: str = "root") -> bool:
         try:
             return bool(await self._request_challenge(username))
-        except (APIClientError, ClientError, TimeoutError, OSError):
+        except APIClientError, ClientError, TimeoutError, OSError:
             return False
 
     async def authenticate(self, username: str, password: str) -> None:
@@ -213,9 +213,7 @@ class GLinetApiClient:
             salt = str(challenge["salt"])
             nonce = str(challenge["nonce"])
         except (KeyError, TypeError, ValueError) as err:
-            raise AuthenticationError(
-                "Router challenge response was incomplete"
-            ) from err
+            raise AuthenticationError("Router challenge response was incomplete") from err
         login_hash = await asyncio.to_thread(
             _compute_hash,
             algorithm,

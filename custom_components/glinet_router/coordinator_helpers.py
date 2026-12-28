@@ -142,7 +142,7 @@ def _normalise_traffic_config(
             return 0
         try:
             return int(value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return 0
 
     def _coerce_str(value: Any) -> str | None:
@@ -162,7 +162,7 @@ def _normalise_traffic_config(
                 continue
             try:
                 slot = int(slot_raw)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             sim_type = _coerce_int(entry.get("type"))
             traffic_total = _coerce_int(entry.get("traffic_total"))
@@ -195,7 +195,7 @@ def _normalise_traffic_config(
                     continue
                 try:
                     slot = int(slot_raw)
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     continue
                 record = records.setdefault(
                     slot,
@@ -219,7 +219,7 @@ def _normalise_traffic_config(
                 if threshold is not None:
                     try:
                         record["threshold"] = int(threshold)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["threshold"] = _coerce_str(threshold)
                 record["unit"] = _coerce_str(entry.get("unit"))
                 record["reset_period"] = _coerce_str(entry.get("reset_period"))
@@ -227,19 +227,19 @@ def _normalise_traffic_config(
                 if day is not None:
                     try:
                         record["day"] = int(day)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["day"] = _coerce_str(day)
                 hour = entry.get("hour")
                 if hour is not None:
                     try:
                         record["hour"] = int(hour)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["hour"] = _coerce_str(hour)
                 month = entry.get("month")
                 if month is not None:
                     try:
                         record["month"] = int(month)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["month"] = _coerce_str(month)
     else:
         for slot in (1, 2):
@@ -264,7 +264,7 @@ def _normalise_traffic_config(
                 if threshold is not None:
                     try:
                         record["threshold"] = int(threshold)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["threshold"] = _coerce_str(threshold)
                 record["unit"] = _coerce_str(limit_block.get("unit"))
                 record["reset_period"] = _coerce_str(limit_block.get("reset_period"))
@@ -274,7 +274,7 @@ def _normalise_traffic_config(
                         continue
                     try:
                         record[field] = int(value)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record[field] = _coerce_str(value)
             records[slot] = record
 
@@ -298,7 +298,7 @@ def _compute_days_until_reset(record: dict[str, Any]) -> int | None:
         day = int(record["day"]) if record.get("day") is not None else 1
         hour = int(record["hour"]) if record.get("hour") is not None else 0
         month = int(record["month"]) if record.get("month") is not None else now.month
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
     try:
@@ -378,7 +378,7 @@ def _compute_days_until_reset(record: dict[str, Any]) -> int | None:
                     day=min(safe_anchor_day, next_days),
                 )
             return (candidate - now).days
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         return None
     return None
 

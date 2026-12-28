@@ -697,9 +697,7 @@ async def test_options_flow_persists_changed_connection_data(hass) -> None:
     }
     with (
         _patch_flow(updated),
-        patch.object(
-            hass.config_entries, "async_schedule_reload", MagicMock()
-        ) as schedule_reload,
+        patch.object(hass.config_entries, "async_schedule_reload", MagicMock()) as schedule_reload,
     ):
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {**USER_INPUT, "host": new_host}
@@ -935,9 +933,7 @@ async def test_reconfigure_flow_recovers_from_invalid_auth(hass, mock_setup_entr
     assert result["errors"] == {"base": "invalid_auth"}
 
 
-async def test_reconfigure_flow_recovers_from_an_unexpected_error(
-    hass, mock_setup_entry
-) -> None:
+async def test_reconfigure_flow_recovers_from_an_unexpected_error(hass, mock_setup_entry) -> None:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     entry = MockConfigEntry(

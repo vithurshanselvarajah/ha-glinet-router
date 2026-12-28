@@ -334,12 +334,8 @@ async def test_reconcile_vpn_tunnels_removes_stale_switches(
 
     hub = types.SimpleNamespace(
         vpn_tunnels={
-            1: types.SimpleNamespace(
-                tunnel_id=1, tunnel_type=VpnTunnelType.WIREGUARD, name="t1"
-            ),
-            2: types.SimpleNamespace(
-                tunnel_id=2, tunnel_type=VpnTunnelType.OPENVPN, name="t2"
-            ),
+            1: types.SimpleNamespace(tunnel_id=1, tunnel_type=VpnTunnelType.WIREGUARD, name="t1"),
+            2: types.SimpleNamespace(tunnel_id=2, tunnel_type=VpnTunnelType.OPENVPN, name="t2"),
         },
         feature_enabled=lambda feature: feature in {FEATURE_WG_CLIENT, FEATURE_OVPN_CLIENT},
         hass=types.SimpleNamespace(),
@@ -357,9 +353,7 @@ async def test_reconcile_vpn_tunnels_removes_stale_switches(
     switches = {1: kept, 2: stale}
     add_entities = MagicMock()
 
-    await switch_module.async_reconcile_vpn_tunnels(
-        hub, switches, add_entities, current_ids={1}
-    )
+    await switch_module.async_reconcile_vpn_tunnels(hub, switches, add_entities, current_ids={1})
 
     stale.async_remove.assert_awaited_once_with(force_remove=True)
     kept.async_remove.assert_not_awaited()
@@ -378,9 +372,7 @@ async def test_reconcile_vpn_tunnels_adds_a_new_tunnel(
 
     hub = types.SimpleNamespace(
         vpn_tunnels={
-            3: types.SimpleNamespace(
-                tunnel_id=3, tunnel_type=VpnTunnelType.WIREGUARD, name="t3"
-            )
+            3: types.SimpleNamespace(tunnel_id=3, tunnel_type=VpnTunnelType.WIREGUARD, name="t3")
         },
         feature_enabled=lambda feature: feature == FEATURE_WG_CLIENT,
         hass=types.SimpleNamespace(),

@@ -245,7 +245,7 @@ def _threshold_bytes(record: dict[str, Any]) -> int | None:
         return None
     try:
         return int(threshold) * multiplier
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

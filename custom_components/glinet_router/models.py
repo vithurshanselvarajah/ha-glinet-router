@@ -97,9 +97,7 @@ class FanStatus:
     warn_temperature: int | None = None
 
     @classmethod
-    def from_api_response(
-        cls, status: dict[str, Any], config: dict[str, Any]
-    ) -> FanStatus:
+    def from_api_response(cls, status: dict[str, Any], config: dict[str, Any]) -> FanStatus:
         return cls(
             running=status.get("status", False),
             speed=status.get("speed"),
@@ -184,9 +182,7 @@ class VpnTunnel:
     is_default: bool = False
 
     @classmethod
-    def from_api_response(
-        cls, data: dict[str, Any], *, is_default: bool = False
-    ) -> VpnTunnel:
+    def from_api_response(cls, data: dict[str, Any], *, is_default: bool = False) -> VpnTunnel:
         via = data.get("via") or {}
         raw_type = via.get("type") or data.get("type")
         try:
@@ -306,9 +302,7 @@ class ZeroTierStatus:
     wan_ip: str | None
 
     @classmethod
-    def from_api_response(
-        cls, config: dict[str, Any], status: dict[str, Any]
-    ) -> ZeroTierStatus:
+    def from_api_response(cls, config: dict[str, Any], status: dict[str, Any]) -> ZeroTierStatus:
         return cls(
             enabled=config.get("enable", False),
             network_id=config.get("id"),
@@ -553,7 +547,7 @@ class TrafficSim:
             return None
         try:
             return int(self.threshold) * multiplier
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     @property
@@ -591,9 +585,7 @@ class ClientDeviceInfo:
         self._total_tx: int | None = None
         self._is_known = True
 
-    def apply_update(
-        self, dev_info: dict[str, Any] | None = None, consider_home: int = 0
-    ) -> None:
+    def apply_update(self, dev_info: dict[str, Any] | None = None, consider_home: int = 0) -> None:
         now = dt_util.utcnow()
         if dev_info:
             alias = str(dev_info.get("alias", "")).strip()

@@ -298,7 +298,7 @@ class ModemModule(BaseModule):
         targets = await self._get_modem_49_targets()
         try:
             network_statuses, network_infos = await self._fetch_networks_49()
-        except (APIClientError, ClientError, TimeoutError, OSError):
+        except APIClientError, ClientError, TimeoutError, OSError:
             network_statuses, network_infos = {}, {}
 
         messages: list[dict[str, Any]] = []
@@ -389,7 +389,7 @@ def _latest_signals_by_slot(signals: Any) -> dict[str, dict[str, Any]]:
 def _signal_timestamp(signal: dict[str, Any]) -> int:
     try:
         return int(signal.get("timestamp", 0))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 

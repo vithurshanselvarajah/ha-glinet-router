@@ -99,6 +99,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     from .services import async_setup_services
 
     async_setup_services(hass)
+
     # async_setup only runs for the first entry. A second router can enable a
     # feature the first one did not, so re-apply the specs when entries change.
     @callback

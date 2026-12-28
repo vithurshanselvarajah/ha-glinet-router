@@ -48,7 +48,9 @@ jobs:
             --cov-fail-under=95
 
       - name: Run Ruff
-        run: ruff check custom_components tests
+        run: |
+          ruff check custom_components tests
+          ruff format --check custom_components tests
 
       - name: Run mypy
         run: python -m mypy --config-file mypy.ini custom_components/glinet_router

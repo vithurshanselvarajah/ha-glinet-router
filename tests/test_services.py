@@ -913,9 +913,7 @@ async def test_send_sms_accepts_the_documented_mac_field() -> None:
     hass, _ = _invoke_hass([FEATURE_SMS], hub)
 
     await hass.services.handlers[SERVICE_SEND_SMS](
-        SimpleNamespace(
-            data={"mac": "00:11:22:33:44:55", "recipient": "123", "text": "hi"}
-        )
+        SimpleNamespace(data={"mac": "00:11:22:33:44:55", "recipient": "123", "text": "hi"})
     )
     hub.send_sms.assert_awaited_once_with("123", "hi")
 

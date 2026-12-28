@@ -30,7 +30,6 @@ def res_list(value: Any) -> list[dict[str, Any]]:
     return as_dict_list(as_dict(value).get("res"))
 
 
-
 def list_or_res(value: Any) -> list[dict[str, Any]]:
     """Return a bare list payload or its ``res`` array, as dicts."""
     if isinstance(value, list):

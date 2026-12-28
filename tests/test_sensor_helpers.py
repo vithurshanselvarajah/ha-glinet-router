@@ -61,7 +61,7 @@ def _homeassistant_is_importable() -> bool:
 
     try:
         spec = importlib.util.find_spec("homeassistant")
-    except (ValueError, ImportError):
+    except ValueError, ImportError:
         return False
     if spec is None:
         return False

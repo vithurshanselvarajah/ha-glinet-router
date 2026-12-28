@@ -264,7 +264,7 @@ class SetupHub:
         self.router_model = str(info.model)
         try:
             kmwan_status = await self.router.system.get_kmwan_status()
-        except (APIClientError, ConnectionError, TimeoutError, OSError, ValueError):
+        except APIClientError, ConnectionError, TimeoutError, OSError, ValueError:
             _LOGGER.debug("Unable to fetch WAN interfaces during setup", exc_info=True)
         else:
             interfaces = [
@@ -539,9 +539,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 # A changed host, password or SSL flag only takes effect on reload;
                 # apply_option_updates() compares options, so it would miss this.
                 if connection_changed:
-                    self.hass.config_entries.async_schedule_reload(
-                        self.config_entry.entry_id
-                    )
+                    self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
                 return self.async_create_entry(title="", data=settings)
 
         defaults = {**self.config_entry.data, **self.config_entry.options}

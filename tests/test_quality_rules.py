@@ -245,6 +245,7 @@ def test_ci_enforces_coverage_and_strict_typing() -> None:
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     assert "--cov-fail-under=" in ci
     assert "mypy --config-file mypy.ini" in ci
+    assert "ruff format --check" in ci
 
 
 def test_security_scans_cover_the_development_branch() -> None:
@@ -252,7 +253,7 @@ def test_security_scans_cover_the_development_branch() -> None:
         workflow = (REPO / ".github" / "workflows" / name).read_text()
         # Every PR targets development, so a scan limited to main never runs.
         assert "branches: [ main ]" not in workflow, name
-        assert "branches: [ \"main\" ]" not in workflow, name
+        assert 'branches: [ "main" ]' not in workflow, name
 
 
 def test_services_yaml_matches_the_runtime_schemas() -> None:

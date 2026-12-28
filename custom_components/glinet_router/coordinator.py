@@ -464,7 +464,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
     async def _periodic_cleanup_callback(self, _now: datetime) -> None:
         try:
             await self._async_cleanup_orphaned_sensor_entities()
-        except (APIClientError, ClientError, TimeoutError, OSError):
+        except APIClientError, ClientError, TimeoutError, OSError:
             _LOGGER.debug(
                 "Periodic entity cleanup deferred: hub state unavailable",
                 exc_info=True,
@@ -531,7 +531,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 await self.refresh_session_token()
             except ConfigEntryAuthFailed:
                 raise
-            except (APIClientError, ClientError, TimeoutError, OSError):
+            except APIClientError, ClientError, TimeoutError, OSError:
                 _LOGGER.debug(
                     "Proactive token refresh failed for %s; will retry during API calls",
                     self._host,
@@ -555,7 +555,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             try:
                 if (now - last_upgrade_check).total_seconds() >= 86400:
                     run_upgrade_check = True
-            except (TypeError, AttributeError):
+            except TypeError, AttributeError:
                 run_upgrade_check = True
         if run_upgrade_check:
             tasks.append(self.fetch_upgrade_info())
@@ -782,10 +782,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
     async def _invoke_optional_api(self, api_callable: Callable[[], Awaitable[T]]) -> T | None:
         try:
             return await api_callable()
-        except (TokenError, AuthenticationError):
+        except TokenError, AuthenticationError:
             self._token_error = True
             return None
-        except (APIClientError, OSError, TimeoutError, ValueError, NonZeroResponse):
+        except APIClientError, OSError, TimeoutError, ValueError, NonZeroResponse:
             _LOGGER.debug("Optional GL.iNet router API is unavailable", exc_info=True)
             return None
 
@@ -1207,7 +1207,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             response = await self.router_api.wifi.get_interfaces()
         except ConfigEntryAuthFailed:
             raise
-        except (TokenError, AuthenticationError):
+        except TokenError, AuthenticationError:
             if not self._connect_error:
                 _LOGGER.info(
                     "GL.iNet router %s rejected the token or access was denied; "
@@ -1238,7 +1238,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 )
             self._connect_error = True
             return
-        except (TimeoutError, ClientError, OSError):
+        except TimeoutError, ClientError, OSError:
             if not self._connect_error:
                 _LOGGER.info("GL.iNet router %s did not respond in time", self._host, exc_info=True)
             self._connect_error = True
@@ -1351,7 +1351,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             return False
         try:
             return cast("bool", await api._is_firmware_at_least((4, 9, 0, 0)))
-        except (APIClientError, OSError, ValueError):
+        except APIClientError, OSError, ValueError:
             return False
 
     async def fetch_vpn_tunnels(self) -> None:
@@ -1376,7 +1376,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 continue
             try:
                 tunnel = VpnTunnel.from_api_response(raw, is_default=True)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if tunnel.tunnel_id:
                 tunnels[tunnel.tunnel_id] = tunnel
@@ -1386,7 +1386,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 continue
             try:
                 tunnel = VpnTunnel.from_api_response(raw, is_default=False)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if tunnel.tunnel_id:
                 tunnels[tunnel.tunnel_id] = tunnel
@@ -1424,7 +1424,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
         try:
             async_dispatcher_send(self.hass, self.event_vpn_tunnels_updated, set(tunnels.keys()))
-        except (RuntimeError, ValueError, TypeError, AttributeError, KeyError):
+        except RuntimeError, ValueError, TypeError, AttributeError, KeyError:
             _LOGGER.debug("Failed to dispatch vpn tunnels updated event", exc_info=True)
 
     async def set_vpn_tunnel(self, tunnel_id: int, enabled: bool) -> None:
@@ -1934,7 +1934,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 return True
             try:
                 slot = int(parts[0])
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 return True
             sim_type = parts[1]
             record = sim_data.get(slot)
@@ -2355,7 +2355,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             return None
         try:
             return decode_firmware_version(version)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     @property

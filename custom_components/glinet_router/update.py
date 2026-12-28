@@ -97,7 +97,7 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
             return None
         try:
             return int(float(percent))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     def _firmware_install_payload(self) -> dict[str, Any] | None:
