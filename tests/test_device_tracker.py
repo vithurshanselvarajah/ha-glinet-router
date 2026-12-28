@@ -27,7 +27,7 @@ def _hub(**overrides) -> MagicMock:
 
 def _device(**overrides) -> ClientDeviceInfo:
     device = ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")
-    device.apply_update({"online": True, "ip": "10.0.0.5"})
+    device.apply_update({"online": True, "ip": "10.0.0.5", "name": "Phone"})
     for key, value in overrides.items():
         setattr(device, f"_{key}", value)
     return device
@@ -100,3 +100,48 @@ async def test_tracker_platform_registers_tracked_devices(hass: HomeAssistant) -
 
     created = [entity for call in add.call_args_list for entity in call.args]
     assert created
+
+
+def _patch_devices(monkeypatch, known: list[object]) -> None:
+    import homeassistant.helpers.device_registry as dr_module
+
+    monkeypatch.setattr(
+        dr_module,
+        "async_get",
+        lambda _hass: MagicMock(async_get_devices=MagicMock(return_value=known)),
+    )
+
+
+def test_tracker_device_is_the_tracked_client_not_the_router(monkeypatch) -> None:
+    """The tracker must hang off the client device, not the router.
+
+    GLinetEntity points every entity at the router, which put every client
+    tracker on the router's device page.
+    """
+    _patch_devices(monkeypatch, [])
+
+    tracker = GLinetDevice(_hub(), _device())
+    info = tracker._attr_device_info
+
+    assert ("mac", "aa:bb:cc:dd:ee:ff") in info["connections"]
+    assert info.get("identifiers") is None
+    assert info["via_device_id"] == "dev"
+
+
+def test_tracker_names_a_client_it_has_not_registered_yet(monkeypatch) -> None:
+    _patch_devices(monkeypatch, [])
+
+    info = GLinetDevice(_hub(), _device())._attr_device_info
+
+    assert info["name"] == "Phone"
+
+
+def test_tracker_does_not_rename_a_client_with_a_device_already(
+    monkeypatch,
+) -> None:
+    """An existing device keeps the name its own integration gave it."""
+    _patch_devices(monkeypatch, [MagicMock()])
+
+    info = GLinetDevice(_hub(), _device())._attr_device_info
+
+    assert "name" not in info

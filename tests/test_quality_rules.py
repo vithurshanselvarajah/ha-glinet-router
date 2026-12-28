@@ -62,12 +62,17 @@ def test_every_entity_sets_has_entity_name() -> None:
 
 def test_device_tracker_names_itself_after_the_device() -> None:
     from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+
+    import homeassistant.helpers.device_registry as dr_module
 
     hub = SimpleNamespace(
         device_mac="AA:BB",
         router_device_id="dev-1",
         device_info={},
         async_request_refresh=None,
+        hass=MagicMock(),
+        _entry=SimpleNamespace(entry_id="entry"),
     )
     device = SimpleNamespace(
         mac="aa:bb:cc:dd:ee:ff",
@@ -77,13 +82,20 @@ def test_device_tracker_names_itself_after_the_device() -> None:
         interface_type="wifi",
         last_activity=None,
     )
-    tracker = GLinetDevice(hub, device)
+    with patch.object(
+        dr_module, "async_get", lambda _hass: MagicMock(
+            async_get_devices=MagicMock(return_value=[])
+        )
+    ):
+        tracker = GLinetDevice(hub, device)
 
     assert tracker._attr_unique_id == "aa:bb:cc:dd:ee:ff"
     assert tracker._attr_hostname == "Phone"
-    # Home Assistant's ScannerEntity.device_info is final and always None: the
-    # tracker must not try to create its own device entry.
-    assert tracker.device_info is None
+    # The tracker describes the client it tracks, so its device is keyed on the
+    # client MAC rather than inheriting the router from GLinetEntity. Home
+    # Assistant merges this with a device that address already has.
+    assert tracker._attr_device_info["connections"] == {("mac", "aa:bb:cc:dd:ee:ff")}
+    assert tracker._attr_device_info.get("identifiers") is None
 
 
 TIER_RULES = {
