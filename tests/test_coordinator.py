@@ -25,7 +25,7 @@ from custom_components.glinet_router.models import ClientDeviceInfo, RepeaterSta
 def _hub_with_devices() -> GLinetHub:
     hub = GLinetHub.__new__(GLinetHub)
     hub._options = {"consider_home": 0}
-    hub._settings = {}
+    hub._settings = {"consider_home": 0}
     hub._factory_mac = "00:00:00:00:00:00"
     hub._host = "192.168.8.1"
     hub._devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff")}
@@ -119,6 +119,15 @@ async def test_fetch_tailscale_state_treats_timeout_as_optional() -> None:
 
 async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._sw_version = "4.7.19"
     hub._cached_modem_info = None
     hub._settings = {}
@@ -163,6 +172,15 @@ async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
 
 async def test_fetch_cellular_status_extracts_apn() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._sw_version = "4.7.19"
     hub._cached_modem_info = None
     hub._settings = {}
@@ -195,6 +213,15 @@ async def test_fetch_cellular_status_extracts_apn() -> None:
 
 async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._cached_modem_info = None
     hub._settings = {}
     hub._cellular_status = {}
@@ -260,6 +287,15 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
 
 async def test_fetch_cellular_status_keeps_4_8_apn_source() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._cached_modem_info = None
     hub._settings = {}
     hub._cellular_status = {}
@@ -306,6 +342,53 @@ async def test_fetch_cellular_status_keeps_4_8_apn_source() -> None:
     modem = hub.cellular_status["modems"][0]
     assert sim_calls == []
     assert modem["simcard"]["apn"] == "legacy.apn"
+
+
+async def test_remove_sms_keeps_the_message_when_the_router_does_not_answer() -> None:
+    import pytest
+    from homeassistant.exceptions import HomeAssistantError
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {}
+    hub._default_modem_bus = "1-1"
+    hub._sms_messages = {"m1": types.SimpleNamespace(bus="1-1")}
+
+    class Modem:
+        async def remove_sms(self, bus: str, scope: int, message_id: str) -> dict[str, Any]:
+            return {}
+
+    async def invoke_optional_api(_: Any) -> Any:
+        return None
+
+    hub._api = types.SimpleNamespace(modem=Modem())
+    hub._invoke_optional_api = invoke_optional_api
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hub.remove_sms(10, "m1")
+
+    assert err.value.translation_key == "sms_remove_rejected"
+    assert "m1" in hub._sms_messages
+
+
+async def test_remove_sms_drops_the_message_only_on_success() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {}
+    hub._default_modem_bus = "1-1"
+    hub._sms_messages = {"m1": types.SimpleNamespace(bus="1-1")}
+
+    class Modem:
+        async def remove_sms(self, bus: str, scope: int, message_id: str) -> dict[str, Any]:
+            return {"ok": True}
+
+    async def invoke_optional_api(callable_: Any) -> Any:
+        return await callable_()
+
+    hub._api = types.SimpleNamespace(modem=Modem())
+    hub._invoke_optional_api = invoke_optional_api
+
+    await hub.remove_sms(10, "m1")
+
+    assert "m1" not in hub._sms_messages
 
 
 async def test_send_sms_uses_default_modem_bus() -> None:
@@ -875,7 +958,7 @@ async def test_fetch_all_data_runs_upgrade_info_after_a_day(monkeypatch) -> None
     await hub.fetch_all_data()
 
     assert "upgrade" in called
-    assert called[0:6] == ["system", "kmwan", "upgrade", "clients", "fan", "led"]
+    assert called[0:6] == ["system", "kmwan", "clients", "fan", "led", "wifi"]
 
 
 async def test_scan_wifi_networks_stores_results(monkeypatch) -> None:

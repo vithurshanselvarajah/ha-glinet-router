@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.components.diagnostics import async_redact_data
@@ -60,6 +60,21 @@ def make_hub(firmware="4.7.19", cells=None):
     hub._sw_version = firmware
     hub._settings = {}
     hub._cached_modem_info = None
+    # Fields that GLinetHub.__init__ always sets; the tests build the object with
+    # __new__ so they must mirror them explicitly.
+    hub.hass = MagicMock()
+    hub._entry = SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_status = {}
+    hub._modems = {}
+    hub._default_modem_bus = None
+    hub._default_modem_slot = None
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
     hub._api = SimpleNamespace(
         modem=SimpleNamespace(
             get_info=AsyncMock(return_value={"modems": [{"bus": "2-1"}]}),

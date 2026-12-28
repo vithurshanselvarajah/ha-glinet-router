@@ -528,7 +528,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     continue
                 raise ConfigEntryAuthFailed from exc
 
-    async def fetch_all_data(self, _: datetime | None = None) -> None:
+    async def fetch_all_data(self) -> None:
         if not self.router_api.logged_in:
             try:
                 await self.refresh_session_token()
@@ -561,7 +561,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             except (TypeError, AttributeError):
                 run_upgrade_check = True
         if run_upgrade_check:
-            tasks.insert(2, self.fetch_upgrade_info())
+            tasks.append(self.fetch_upgrade_info())
 
         if self.feature_enabled(FEATURE_WG_CLIENT):
             tasks.append(self.fetch_wireguard_clients())
@@ -690,9 +690,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
         else:
             self._sms_messages = {}
 
-    async def _async_poll_update(self, _: datetime | None = None) -> None:
-        await self.async_refresh()
-
     async def _invoke_api(
         self, api_callable: Callable[[], Awaitable[T]], *, action: str | None = None
     ) -> T | None:
@@ -800,7 +797,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     async def fetch_system_status(self) -> None:
         response = await self._invoke_api(self.router_api.system.get_status)
-        if response:
+        if response is not None:
             self._system_status = response
 
     async def fetch_kmwan_status(self) -> None:
@@ -1055,7 +1052,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
         await self.fetch_parental_control_status()
 
     async def update_parental_signatures(self) -> None:
-        await self._invoke_api(self.router_api.parental_control.update)
+        await self._invoke_api(
+            self.router_api.parental_control.update,
+            action="update parental control signatures",
+        )
 
     async def set_access_control_mode(self, mode: str) -> None:
         macs = self._white_mac if mode == "white" else self._black_mac
@@ -1131,7 +1131,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
         self._all_connected_clients = connected_devices
 
-        consider_home = self._options.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME.total_seconds())
+        consider_home = int(
+            self._settings.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME.total_seconds())
+        )
         for device_mac, device in self._devices.items():
             device.apply_update(connected_devices.get(device_mac), consider_home)
 
@@ -1636,7 +1638,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     async def fetch_led_status(self) -> None:
         response = await self._invoke_optional_api(self.router_api.led.get_config)
-        if response:
+        if response is not None:
             self._led_enabled = response.get("led_enable")
 
     async def set_led_enabled(self, enabled: bool) -> None:
@@ -1822,10 +1824,23 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._traffic_config_save_to_flash = save_to_flash
         self._refresh_cellular_limit_cleanup_rule()
         await self._async_cleanup_orphaned_sensor_entities()
-        async_dispatcher_send(self.hass, self.event_cellular_traffic_config_updated)
+        self._dispatch(self.event_cellular_traffic_config_updated)
+
+    def _dispatch(self, signal: str, *args: Any) -> None:
+        """Send a platform signal, skipping entries that no platform is watching.
+
+        ``hass`` is supplied by Home Assistant to ``DataUpdateCoordinator``; the
+        guard only matters for code paths that run before the platforms attach.
+        """
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return
+        async_dispatcher_send(hass, signal, *args)
 
     async def _async_cleanup_orphaned_sensor_entities(self) -> None:
         rules = getattr(self, "_entity_cleanup_rules", None) or []
+        if not rules:
+            return
         entity_registry = er.async_get(self.hass)
         entries = er.async_entries_for_config_entry(entity_registry, self._entry.entry_id)
         for rule in rules:
@@ -1851,11 +1866,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     async def _async_refresh_cellular_rat_sensors(self) -> None:
         """Re-evaluate per-RAT sensor applicability after a cellular refresh."""
-        if getattr(self, "_entity_cleanup_rules", None) is None:
-            return
         self._refresh_cellular_rat_cleanup_rule()
         await self._async_cleanup_orphaned_sensor_entities()
-        async_dispatcher_send(self.hass, self.event_cellular_status_updated)
+        self._dispatch(self.event_cellular_status_updated)
 
     def _refresh_cellular_rat_cleanup_rule(self) -> None:
         """Remove per-RAT sensors for radios the modem is not using."""
@@ -2012,7 +2025,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
         for key in sim_fields:
             value = chosen.get(key)
-            if value is not None and key not in simcard:
+            if value is not None:
                 simcard[key] = value
         modem["simcard"] = simcard
 
@@ -2232,7 +2245,12 @@ class GLinetHub(DataUpdateCoordinator[None]):
         async def api_call() -> Any:
             return await self.router_api.modem.remove_sms(bus, scope, message_id)
 
-        await self._invoke_optional_api(api_call)
+        response = await self._invoke_optional_api(api_call)
+        if response is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_remove_rejected",
+            )
         if scope == 10 and message_id:
             self._sms_messages.pop(message_id, None)
         else:

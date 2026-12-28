@@ -5,8 +5,11 @@ from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
 from homeassistant.components.device_tracker import CONF_CONSIDER_HOME
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     CONF_ADD_ALL_DEVICES,
@@ -22,6 +25,7 @@ from .const import (
 )
 
 if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
     from .types import GLinetConfigEntry
@@ -95,6 +99,14 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     from .services import async_setup_services
 
     async_setup_services(hass)
+    # async_setup only runs for the first entry. A second router can enable a
+    # feature the first one did not, so re-apply the specs when entries change.
+    @callback
+    def _handle_entry_change(change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        if change in (ConfigEntryChange.ADDED, ConfigEntryChange.REMOVED):
+            async_setup_services(hass)
+
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _handle_entry_change)
     return True
 
 
@@ -130,6 +142,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: GLinetConfigEntry) -> bo
     entry.async_on_unload(entry.add_update_listener(handle_options_update))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: GLinetConfigEntry) -> None:
+    """Drop the repair issue that belonged to this entry."""
+    ir.async_delete_issue(hass, DOMAIN, f"tls_verification_{entry.entry_id}")
 
 
 async def handle_options_update(hass: HomeAssistant, entry: GLinetConfigEntry) -> None:

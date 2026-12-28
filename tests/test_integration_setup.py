@@ -124,3 +124,39 @@ async def test_async_setup_registers_services(hass) -> None:
         assert await async_setup(hass, {"glinet_router": {}})
 
     register.assert_called_once_with(hass)
+
+
+async def test_removing_the_entry_clears_its_tls_repair_issue(hass, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    import custom_components.glinet_router as integration
+
+    delete = MagicMock()
+    monkeypatch.setattr(integration.ir, "async_delete_issue", delete)
+    entry = MagicMock()
+    entry.entry_id = "abc123"
+
+    await integration.async_remove_entry(hass, entry)
+
+    delete.assert_called_once_with(hass, integration.DOMAIN, "tls_verification_abc123")
+
+
+async def test_tls_issue_is_created_only_when_verification_is_on(hass, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    import custom_components.glinet_router as integration
+
+    create = MagicMock()
+    delete = MagicMock()
+    monkeypatch.setattr(integration.ir, "async_create_issue", create)
+    monkeypatch.setattr(integration.ir, "async_delete_issue", delete)
+
+    entry = MagicMock()
+    entry.entry_id = "abc123"
+    entry.data = {"host": "http://192.168.8.1", "verify_ssl": True}
+    integration._async_sync_tls_issue(hass, entry)
+    create.assert_called_once()
+
+    entry.data = {"host": "http://192.168.8.1", "verify_ssl": False}
+    integration._async_sync_tls_issue(hass, entry)
+    delete.assert_called_once_with(hass, integration.DOMAIN, "tls_verification_abc123")

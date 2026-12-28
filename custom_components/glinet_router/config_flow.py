@@ -27,6 +27,7 @@ from .const import (
     CONF_UNKNOWN_DEVICES_FILTER_SELECT,
     CONF_VERIFY_SSL,
     CONF_WAN_STATUS_MONITORS,
+    DEFAULT_ENABLED_FEATURES,
     DEFAULT_PARALLEL_REQUESTS,
     DEFAULT_PASSWORD,
     DEFAULT_UNKNOWN_DEVICES_FILTER_MODE,
@@ -81,21 +82,6 @@ FEATURE_OPTIONS: list[selector.SelectOptionDict] = [
     {"label": "MCU OLED", "value": FEATURE_MCU_OLED},
     {"label": "Parental & Access Control", "value": FEATURE_PARENTAL_CONTROL},
     {"label": "API Playground", "value": FEATURE_PLAYGROUND},
-]
-DEFAULT_ENABLED_FEATURES = [
-    FEATURE_CELLULAR,
-    FEATURE_REPEATER,
-    FEATURE_SMS,
-    FEATURE_TAILSCALE,
-    FEATURE_WG_CLIENT,
-    FEATURE_WG_SERVER,
-    FEATURE_OVPN_CLIENT,
-    FEATURE_OVPN_SERVER,
-    FEATURE_ADGUARD,
-    FEATURE_FIREWALL,
-    FEATURE_MCU_BATTERY,
-    FEATURE_MCU_OLED,
-    FEATURE_PARENTAL_CONTROL,
 ]
 DEFAULT_WAN_INTERFACES = ["wan", "wwan", "tethering", "modem_0001", "secondwan"]
 WAN_STATUS_PROTOCOLS = [("ipv4", "IPv4"), ("ipv6", "IPv6")]
@@ -533,14 +519,22 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
             else:
+                new_data = {**self.config_entry.data, **info["data"]}
+                connection_changed = new_data != dict(self.config_entry.data)
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
-                    data={**self.config_entry.data, **info["data"]},
+                    data=new_data,
                 )
                 # Options hold settings only: connection keys live in data.
                 settings = {
                     key: value for key, value in info["options"].items() if key not in info["data"]
                 }
+                # A changed host, password or SSL flag only takes effect on reload;
+                # apply_option_updates() compares options, so it would miss this.
+                if connection_changed:
+                    self.hass.config_entries.async_schedule_reload(
+                        self.config_entry.entry_id
+                    )
                 return self.async_create_entry(title="", data=settings)
 
         defaults = {**self.config_entry.data, **self.config_entry.options}

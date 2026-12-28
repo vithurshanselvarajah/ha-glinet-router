@@ -191,17 +191,6 @@ def test_upgrade_helpers() -> None:
     assert hub.upgrade_status == {"c": 3}
 
 
-def test_async_poll_update_refreshes() -> None:
-    import asyncio
-
-    hub = _hub()
-    hub.async_refresh = AsyncMock()
-
-    asyncio.run(hub._async_poll_update(None))
-
-    hub.async_refresh.assert_awaited_once()
-
-
 async def test_custom_request_delegates() -> None:
     hub = _hub()
     hub._invoke_api = AsyncMock(return_value={"ok": 1})

@@ -60,11 +60,22 @@ FEATURE_OPTIONS = [
     FEATURE_OVPN_CLIENT,
     FEATURE_OVPN_SERVER,
     FEATURE_ZEROTIER,
+    FEATURE_KMWAN,
+    FEATURE_MWAN3,
+    FEATURE_ADGUARD,
     FEATURE_FIREWALL,
     FEATURE_MCU_BATTERY,
     FEATURE_MCU_OLED,
     FEATURE_PARENTAL_CONTROL,
     FEATURE_PLAYGROUND,
+]
+
+# Features that are useful to most routers and therefore on by default. Anything
+# else in FEATURE_OPTIONS is opt-in.
+OPT_IN_FEATURES = frozenset({FEATURE_ZEROTIER, FEATURE_KMWAN, FEATURE_MWAN3, FEATURE_PLAYGROUND})
+
+DEFAULT_ENABLED_FEATURES = [
+    feature for feature in FEATURE_OPTIONS if feature not in OPT_IN_FEATURES
 ]
 
 # Legacy cellular sensors that were dropped in v1.6.1. Firmware 4.9 stopped

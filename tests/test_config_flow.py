@@ -228,7 +228,7 @@ async def test_process_user_input_defaults_parallel_requests(monkeypatch) -> Non
     assert result["options"][CONF_PARALLEL_REQUESTS] is DEFAULT_PARALLEL_REQUESTS
 
 
-from unittest.mock import AsyncMock, patch  # noqa: E402
+from unittest.mock import AsyncMock, MagicMock, patch  # noqa: E402
 
 import pytest  # noqa: E402
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE, SOURCE_USER  # noqa: E402
@@ -695,12 +695,18 @@ async def test_options_flow_persists_changed_connection_data(hass) -> None:
         "data": {**CONNECTION_DATA, "host": new_host},
         "options": ENTRY_DATA,
     }
-    with _patch_flow(updated):
+    with (
+        _patch_flow(updated),
+        patch.object(
+            hass.config_entries, "async_schedule_reload", MagicMock()
+        ) as schedule_reload,
+    ):
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {**USER_INPUT, "host": new_host}
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    schedule_reload.assert_called_once_with(entry.entry_id)
     assert entry.data["host"] == new_host
 
 

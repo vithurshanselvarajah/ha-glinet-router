@@ -695,6 +695,9 @@
     },
     "dmz_requires_destination": {
       "message": "Turning on the DMZ needs a destination IP. Use the Set DMZ action to choose the destination first."
+    },
+    "sms_remove_rejected": {
+      "message": "The router did not confirm the SMS deletion, so it was kept."
     }
   },
   "issues": {

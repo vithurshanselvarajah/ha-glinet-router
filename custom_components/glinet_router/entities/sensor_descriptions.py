@@ -404,7 +404,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         state_class=SensorStateClass.TOTAL,
-        value_fn=attrgetter("total_traffic_download"),
+        value_fn=lambda hub: _round_bytes(hub.total_traffic_download),
     ),
     HubSensorEntityDescription(
         translation_key="wan_upload_total",
@@ -413,7 +413,7 @@ HUB_SENSORS: tuple[HubSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         state_class=SensorStateClass.TOTAL,
-        value_fn=attrgetter("total_traffic_upload"),
+        value_fn=lambda hub: _round_bytes(hub.total_traffic_upload),
     ),
     HubSensorEntityDescription(
         translation_key="cellular_ipv4",
