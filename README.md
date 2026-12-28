@@ -93,13 +93,10 @@ Every field can be changed afterwards under **Configure** on the integration car
 The main documentation lives in the project [Wiki](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki).
 
 ### For End Users
-* [Feature Matrix](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/features) — What features are supported on each model.
-* [Entity Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/entities) — A list of all sensors, switches, and trackers created by the integration.
-* [Services & Actions](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/services) — How to call services to control the router (e.g. sending SMS or connecting to repeater WiFi).
-* [Automation Templates](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/automations) — Ready-made automations you can import (SMS notifications, etc.).
-- [Feature Matrix](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/features) — A quick overview of what the integration supports.
+- [Feature Matrix](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/features) — What the integration supports and which features are available on each model.
 - [Entity Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/entities) — A list of the sensors, switches, buttons, and trackers created by the integration.
 - [Services & Actions](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/services) — How to call the router services from Home Assistant.
+- [Automation Templates](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/automations) — Ready-made automations you can import (SMS notifications, etc.).
 - [Smart Fan Controls](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/smart-fan) — Fan status, speed, and temperature threshold controls.
 - [Unknown Device Management](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/unknown-devices) — Discovery, cleanup, and allow/blocklist handling for unknown devices.
 
@@ -117,17 +114,17 @@ The main documentation lives in the project [Wiki](https://github.com/vithurshan
 ### Project Layout
 * `custom_components/glinet_router/api`: Bundled GL.iNet API client code.
 * `custom_components/glinet_router/entities`: Home Assistant entity implementations.
-* `custom_components/glinet_router`: Integration bootstrap, config flow, hub, services, and shared models.
+* `custom_components/glinet_router`: Integration bootstrap, config flow, coordinator (the hub), services, and shared models.
 * `docs`: Raw markdown files for the documentation wiki.
 * `ha-automations`: Home Assistant automation templates ready to import.
 * `tests`: Unit tests with mocked API/session behavior.
 
 ### Development Checks
-Run the following commands locally to verify code style and tests:
+Run the following commands locally to verify tests, style, and typing:
 ```powershell
-py -m pytest -q
+py -m pytest -q --cov=custom_components/glinet_router --cov-fail-under=95
 ruff check custom_components tests
-py -m compileall -q custom_components tests
+python -m mypy --config-file mypy.ini custom_components/glinet_router
 ```
 </details>
 

@@ -4,7 +4,7 @@ The integration exposes a native Home Assistant update entity that surfaces the 
 
 | Entity | Source | Notes |
 | --- | --- | --- |
-| **Firmware** | `upgrade/check_firmware_online`, `upgrade/get_config`, `upgrade/upgrade_online` | Native Home Assistant firmware update entity. Shows release notes when available and only exposes install when the router provides the required download metadata. |
+| **Firmware** | `upgrade/check_firmware_online`, `upgrade/get_config`, `upgrade/upgrade_online` | Native Home Assistant firmware update entity. Links to the GL.iNet firmware download page for the model (`release_url`) and only exposes install when the router provides the required download metadata. |
 
 ## Notes
 

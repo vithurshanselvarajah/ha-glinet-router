@@ -1,6 +1,6 @@
 # Supported Devices
 
-The integration works with GL.iNet routers that expose the local JSON-RPC API at `/rpc`. That covers most of the 3.x and 4.x firmware line-up, but not every model and firmware combination has been tested.
+The integration works with GL.iNet routers that expose the local JSON-RPC API at `/rpc`. That covers firmware 3.216 and newer, including the 4.x line-up, but not every model and firmware combination has been tested.
 
 ## Tested
 

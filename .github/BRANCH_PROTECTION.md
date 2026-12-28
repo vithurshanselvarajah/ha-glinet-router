@@ -16,7 +16,7 @@
 | Branch        | Role                            | Direct pushes | PRs allowed from              | Branch ruleset |
 | ------------- | ------------------------------- | ------------- | ----------------------------- | -------------- |
 | `main`        | Release branch                  | ❌ No          | `development` only (releases) | ✅ yes          |
-| `development` | Integration branch (default)    | ✅ Yes (maintainers) | forks, same-repo feature branches | ❌ no (intentionally) |
+| `development` | Integration branch              | ✅ Yes (maintainers) | forks, same-repo feature branches | ❌ no (intentionally) |
 
 > **`development` has no ruleset on purpose.** It's the working
 > branch — Dependabot, wiki-sync, and direct pushes from maintainers
@@ -89,7 +89,7 @@ Recommended rules:
 ### Dependabot on `main`
 
 The release branch should not receive Dependabot PRs.
-[`dependabot.yml`](.github/dependabot.yml) targets `development` only,
+[`dependabot.yml`](dependabot.yml) targets `development` only,
 so this is already handled.
 
 ---
@@ -104,7 +104,7 @@ so this is already handled.
 - Dependabot, the wiki-sync workflow, and the stale-bot all push to
   `development` without friction.
 - The only protection on this branch is **social**: the
-  [`pr-target-check.yml`](../workflows/pr-target-check.yml) bot
+  [`pr-target-check.yml`](workflows/pr-target-check.yml) bot
   (below) still runs against PRs that target `main` from anywhere
   other than `development`.
 
@@ -152,7 +152,7 @@ ever decide to remove the ruleset.
   change to `main` is reviewed, CI-green, and intentionally
   documented.
 - This separation lets the
-  [release workflow](release.yml) keep its simple
+  [release workflow](workflows/release.yml) keep its simple
   `on: push: branches: [main]` trigger without needing per-PR
   approval logic.
 

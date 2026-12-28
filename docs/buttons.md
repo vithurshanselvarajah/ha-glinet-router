@@ -1,6 +1,6 @@
 # Buttons
 
-The integration exposes two core buttons that are always available regardless of optional feature selection.
+The integration always registers two buttons (Reboot and Fan test). Enabling the Repeater feature adds two more (Disconnect repeater and Scan WiFi networks).
 
 | Entity | Source | Notes |
 | --- | --- | --- |

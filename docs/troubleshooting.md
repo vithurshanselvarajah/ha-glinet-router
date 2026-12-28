@@ -46,7 +46,7 @@ Entities are only created for features that are enabled and that the router repo
 1. Open **Configure** on the integration entry and check **Enabled features**. A feature that is not selected creates no entities and registers no services.
 2. Some diagnostics are disabled by default to keep history small. Enable them in the entity settings (**Settings → Devices & services → Entities**, filter by the router, then enable).
 3. Cellular entities follow what the modem reports. A modem with only an LTE serving cell produces only the 4G sensors. A modem that has not registered yet produces none.
-4. Check the [capability matrix](supported-devices) for your model.
+4. Check the [capability matrix](./supported-devices.md) for your model.
 
 ## Actions fail
 
@@ -63,7 +63,7 @@ Since v1.6.9 a failed action raises an error instead of failing silently. The me
 
 Routers ship with self-signed certificates. If **Verify SSL Certificate** is enabled and the certificate is self-signed, every request fails.
 
-Turn **Verify SSL Certificate** off in the integration options, and reload. The integration also raises a repair issue under **Settings → System → Repairs** while verification is enabled, explaining this. See [SSL Verification](ssl-verification).
+Turn **Verify SSL Certificate** off in the integration options, and reload. The integration also raises a repair issue under **Settings → System → Repairs** while verification is enabled, explaining this. See [SSL Verification](./ssl-verification.md).
 
 ## Polling feels slow
 

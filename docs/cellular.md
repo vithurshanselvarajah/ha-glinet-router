@@ -66,7 +66,7 @@ Routers with two physical SIM slots expose an **Active SIM** select entity
 
 - It appears only when the modem reports more than one slot, and only while the
   **Cellular** feature is enabled. A single-SIM router never sees it.
-- Detection reads `modem/slot_config`, whose response contains `sim1`/`sim2`
+- Detection reads `modem/get_slot_config`, whose response contains `sim1`/`sim2`
   objects for the slots that physically exist.
 - Changing the option sends `modem/set_slot_config` with `current_sim` and
   `enable_switch: false`. Only those two fields are sent, so the router's
@@ -125,9 +125,9 @@ A `CellularTrafficSensor` triplet is created for **every SIM slot the router act
 
 | Entity | Description | 4.8 source | 4.9+ source |
 | --- | --- | --- | --- |
-| **`Cellular SIM {slot} traffic total`** | Cumulative bytes consumed by this SIM since the last reset, reported as bytes (`B`). `TOTAL_INCREASING` state class so Home Assistant can compute deltas / dashboard statistics. | `modem/get_traffic_config` → `sim{slot}_traffic_total` | `modem/get_traffic_config` → `traffic[slot].traffic_total` |
-| **`Cellular SIM {slot} days until reset`** | Whole-day countdown to the data limit's next reset. `None` when the limit is disabled or the period is unsupported. | `modem/get_traffic_config` → `sim{slot}_limit.{reset_period,day,hour,month}` | `modem/get_traffic_config` → `limit[slot].{reset_period,day,hour,month}` |
-| **`Cellular SIM {slot} data limit`** | Configured data limit for this SIM, in **bytes**. The router reports the threshold in its own `unit` (`KB`/`MB`/`GB`/`TB`); the integration multiplies by 1024/1024²/1024³/1024⁴ so the value matches the sensor's declared `B` unit and `data_size` device class. `None` when the limit is disabled or the unit is unrecognised. | `modem/get_traffic_config` → `sim{slot}_limit.{threshold,unit,enable}` | `modem/get_traffic_config` → `limit[slot].{threshold,unit,enable}` |
+| **`Cellular SIM {slot} traffic total`** | Cumulative bytes consumed by this SIM since the last reset, reported as bytes (`B`). `TOTAL_INCREASING` state class so Home Assistant can compute deltas / dashboard statistics. | `modem/get_traffic_config` → `sim{slot}_traffic_total` | `modem/get_traffic_config` → `traffic[]`, entry with matching `slot` → `traffic_total` |
+| **`Cellular SIM {slot} days until reset`** | Whole-day countdown to the data limit's next reset. `None` when the limit is disabled or the period is unsupported. | `modem/get_traffic_config` → `sim{slot}_limit.{reset_period,day,hour,month}` | `modem/get_traffic_config` → `limit[]`, entry with matching `slot` → `{reset_period,day,hour,month}` |
+| **`Cellular SIM {slot} data limit`** | Configured data limit for this SIM, in **bytes**. The router reports the threshold in its own `unit` (`KB`/`MB`/`GB`/`TB`); the integration multiplies by 1024/1024²/1024³/1024⁴ so the value matches the sensor's declared `B` unit and `data_size` device class. `None` when the limit is disabled or the unit is unrecognised. | `modem/get_traffic_config` → `sim{slot}_limit.{threshold,unit,enable}` | `modem/get_traffic_config` → `limit[]`, entry with matching `slot` → `{threshold,unit,enable}` |
 
 The `data limit` sensor carries the following diagnostic attributes for automation / template use:
 

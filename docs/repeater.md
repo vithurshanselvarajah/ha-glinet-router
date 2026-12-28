@@ -14,7 +14,7 @@ To enable this feature, check the **Repeater** option under **Enabled Features**
 
 | Entity | Description | API Source |
 | --- | --- | --- |
-| **Repeater state** | Current repeater connection state (e.g., `connected`, `connecting`, `disconnected`, `initializing`, `wan_available`). | `repeater/get_status` |
+| **Repeater state** | Current repeater connection state (e.g., `connected`, `connecting`, `initializing`, `failed`, `wan_available`, `not_used`). | `repeater/get_status` |
 | **Repeater SSID** | SSID of the connected external WiFi network. Available while connecting, connected, or WAN available. | `repeater/get_status` |
 | **Repeater signal** | Signal strength in dBm of the repeater connection. Available while connecting, connected, or WAN available. | `repeater/get_status` |
 | **Repeater channel** | Enum sensor indicating the connected WiFi band. Converts the raw channel number to a band key: `2_4ghz` (channels 1–14) or `5ghz` (channels 36–177). | `repeater/get_status` |
@@ -37,7 +37,7 @@ The **Repeater state** sensor remains available whenever the repeater feature is
 | Entity | Description | API Source |
 | --- | --- | --- |
 | **WiFi network** | Choose a saved or available WiFi SSID for repeater mode. Options are grouped into "Known" and "Available". | `hub.scanned_networks` |
-| **Repeater band** | Controls the locked wireless band (`auto`, `2g`, `5g`) used for repeater scanning and connection. | `repeater/get_config` |
+| **Repeater band** | Controls the locked wireless band (`Auto`, `2.4GHz`, `5GHz`) used for repeater scanning and connection. | `repeater/get_config` |
 
 ### Switches
 

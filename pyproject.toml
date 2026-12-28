@@ -8,7 +8,7 @@ version = "1.7.0"
 description = "Unified GL.iNet Router Home Assistant integration with bundled API client"
 readme = "README.md"
 requires-python = ">=3.14"
-license = "MIT"
+license = "GPL-3.0-or-later"
 authors = [
     { name = "Vithurshan Selvarajah" },
 ]

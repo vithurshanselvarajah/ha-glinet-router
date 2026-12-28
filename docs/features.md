@@ -52,7 +52,7 @@ When adding the GL.iNet integration or modifying it via the **Configure** menu, 
 - **Router URL**: The network address of your router (e.g., `http://192.168.8.1`). HTTPS is supported if configured on the router.
 - **Admin Password**: The password for the `root` account used to access the GL.iNet admin panel.
 - **Faster updates (parallel fetching)**: When enabled, the per-feature API requests are fired concurrently during each coordinator refresh using `asyncio.gather`. This can significantly reduce total refresh time on capable hardware but puts more load on the router — keep it off (the default) for low-powered travel routers. Errors raised by a single fetch are logged and do not abort the rest of the refresh.
-- **Consider Home**: The grace period in seconds before a device is marked as "Away". Prevents devices from flickering when they briefly drop off the network.
+- **Away Delay**: The grace period in seconds before a device is marked as "Away". Prevents devices from flickering when they briefly drop off the network.
 - **Discover unknown devices**: When enabled, adds all newly discovered devices to the Home Assistant device registry rather than only known/tracked ones. Toggling this off automatically cleans up untracked devices.
 - **Auto-cleanup unknown devices (min)**: The inactivity period in minutes after which an untracked device is automatically removed from the registry. Set to `0` to disable.
 - **Unknown Devices Filter Mode**: Select whether the list of unknown devices behaves as a whitelist or blacklist.

@@ -33,9 +33,24 @@ It performs:
 
 - JSON validation for `manifest.json` and `hacs.json`.
 - Python compilation for `custom_components` and `tests`.
-- Pytest.
+- Pytest with a 95% coverage floor (`--cov-fail-under=95`).
 - Ruff linting.
+- `mypy` in strict mode (`mypy.ini`).
 - Version consistency check between `custom_components/glinet_router/manifest.json` and `pyproject.toml`.
+
+## Other workflows
+
+| Workflow | Purpose |
+| --- | --- |
+| `bandit.yml` | Bandit static security scan and `pip-audit` dependency check on every PR. |
+| `codeql.yml` | CodeQL analysis on PRs and pushes to `main`/`development`. |
+| `hassfest.yaml` | Home Assistant's manifest/integration validator. |
+| `validate.yml` | HACS repository validation. |
+| `pr-target-check.yml` | Flags pull requests opened against `main` that are not release PRs. |
+| `wiki-sync.yml` | Mirrors `docs/` to the wiki and opens a PR for wiki edits coming back. |
+| `stale.yml` | Marks and closes stale issues. |
+| `issue-checker.yml` | Closes issues that did not use the bug/feature template. |
+| `qualor.yml` | Uploads coverage to Qualor. |
 
 ## Release
 
@@ -43,7 +58,7 @@ It performs:
 
 Release triggers:
 
-- Stable release: push to `main` with `release:` anywhere in the head commit message.
+- Stable release: push to `main` whose head commit message starts with `release:` followed by a version (for example `release: 1.7.0`).
 - Manual run: trigger workflow dispatch on `main`.
 
 The workflow reads the version from `custom_components/glinet_router/manifest.json`.

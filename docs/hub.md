@@ -1,6 +1,6 @@
 # Runtime State & Poller (Hub)
 
-The `GLinetHub` class inherits from `DataUpdateCoordinator` and manages communication between Home Assistant and the router. It handles the session lifecycle, error handling, and periodic polling (user-configurable, default 30s).
+The `GLinetHub` class inherits from `DataUpdateCoordinator` and manages communication between Home Assistant and the router. It handles the session lifecycle, error handling, and periodic polling (fixed 30 s by default; a `scan_interval` entry option can override it).
 
 This page indexes the Hub reference documentation, split by function category.
 

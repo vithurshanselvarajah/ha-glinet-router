@@ -7,7 +7,7 @@
 - `custom_components/glinet_router/api`: bundled async API client for `/rpc`.
 - `custom_components/glinet_router/api/models.py`: strongly-typed dataclasses for API responses.
 - `custom_components/glinet_router/config_flow.py`: Home Assistant setup and options flow.
-- `custom_components/glinet_router/hub.py`: runtime state holder and poller.
+- `custom_components/glinet_router/coordinator.py`: runtime state holder and poller (`GLinetHub`), with helpers in `coordinator_helpers.py`.
 - `custom_components/glinet_router/entities`: entity implementations.
 - `custom_components/glinet_router/models.py`: local data models shared by the hub and entities.
 - `custom_components/glinet_router/services.py`: Service registration and handlers.
@@ -23,7 +23,7 @@
 
 ## Polling
 
-The integration uses a fixed 30-second polling interval managed by a `DataUpdateCoordinator`. The interval is deliberately not exposed in the config flow, because the value that suits most users is a decision for the integration rather than a per-user setting. Users who need a different cadence override it per integration with Home Assistant's custom polling interval support. Automatic entity updates are driven from that single coordinator cycle so the router sees a predictable request rate.
+The integration polls every 30 seconds by default, managed by a `DataUpdateCoordinator`. The interval is not exposed in the options form, because the value that suits most users is a decision for the integration rather than a per-user setting. An existing `scan_interval` value in the entry options is still honoured, and users who need a different cadence can override it per integration with Home Assistant's custom polling interval support. Automatic entity updates are driven from that single coordinator cycle so the router sees a predictable request rate.
 
 Optional modules (Cellular, SMS, VPNs, WAN policy, AdGuard Home) are handled defensively. If a router does not support an optional API (e.g., no modem present) or if it is disabled in the options flow, the coordinator logs a debug message and skips that data point, ensuring the core integration remains functional.
 
@@ -43,7 +43,7 @@ Per the `runtime-data` quality scale rule, the hub instance is stored on `Config
 
 ## Service Registration
 
-Services are registered in `async_setup_entry` (via `services.async_register_services`) rather than during `async_setup`, so each config entry drives the service registration that owns its router. Services are dynamically added or removed as features are enabled/disabled at the option-flow level, and removal is performed on entry unload.
+Services are registered once in `async_setup` via `services.async_setup_services`, which reads every `glinet_router` config entry and registers or removes each service according to whether any entry has the relevant feature enabled. Adding or removing an entry re-runs that pass, so a second router can enable services the first one did not. The same pass runs on option changes, adding and removing services as features are enabled or disabled.
 
 ## Related Pages
 

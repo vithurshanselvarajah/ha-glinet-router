@@ -12,7 +12,7 @@ To enable this feature, check the **Firewall** option under **Enabled Features**
 
 | Entity | Description | API Source |
 | --- | --- | --- |
-| **Firewall DMZ** | Toggle the DMZ feature. The `destination_ip` attribute shows the currently configured target IP. | `firewall/set_dmz` |
+| **Firewall DMZ** | Toggle the DMZ feature once a destination IP is configured; without one the switch raises an error and you must use the `set_dmz` action. The `destination_ip` attribute shows the current target IP. | `firewall/set_dmz` |
 
 ## Actions (Services)
 

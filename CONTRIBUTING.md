@@ -276,7 +276,7 @@ The short version:
    if the raw API response needs a typed model.
 2. **Hub models:** add a field to `custom_components/glinet_router/models.py`
    if the hub needs to expose a higher-level view.
-3. **Hub:** update `custom_components/glinet_router/hub.py` to fetch,
+3. **Hub:** update `custom_components/glinet_router/coordinator.py` to fetch,
    store, and expose the new data.
 4. **Entity:** add the new entity under `custom_components/glinet_router/entities/`
    (in the right domain file, e.g. `sensor.py`, `switch.py`).
@@ -294,7 +294,7 @@ User-facing documentation lives under `docs/` and is synced to the
 GitHub wiki by the
 [wiki-sync workflow](.github/workflows/wiki-sync.yml). Any change to a
 file under `docs/` will be mirrored to the wiki on merge to
-`development`.
+`main`.
 
 When your change is user-facing, update the relevant page(s) under
 `docs/` in the same PR. If you are introducing a new feature, add a

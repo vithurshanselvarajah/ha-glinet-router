@@ -14,7 +14,7 @@ To enable this feature, check the **Firewall** option under **Enabled Features**
 
 | Entity | Description | API Source |
 | --- | --- | --- |
-| **Firewall rules** | Count of active custom firewall rules. | `firewall/get_rules` |
+| **Firewall rules** | Count of active custom firewall rules. | `firewall/get_rule_list` |
 
 ## Actions (Services)
 

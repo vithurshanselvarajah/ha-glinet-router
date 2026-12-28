@@ -4,9 +4,10 @@ The integration keeps the Home Assistant entity registry in sync with the data
 the router actually exposes. A dedicated **entity cleanup subsystem** runs in
 two situations:
 
-1. **On every integration reload** — the cleanup pass runs once, immediately
-   after the first `fetch_all_data()`. This makes the integration "self-heal"
-   the moment you restart Home Assistant or reload the config entry.
+1. **On every integration reload** — the cleanup pass runs during
+   `async_initialize_hub()`, before the first coordinator refresh. This makes
+   the integration "self-heal" the moment you restart Home Assistant or reload
+   the config entry.
 2. **Every 30 minutes** in the background — a periodic timer registered with
    `entry.async_on_unload` re-runs the same cleanup so the entity registry
    tracks the router's current state without requiring a reload. The timer is

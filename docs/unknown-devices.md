@@ -14,11 +14,11 @@ The integration can help manage devices that appear on the network but are not y
 
 These options are available when adding the integration or changing it later via the Configure menu:
 
-- **Add all devices**: When enabled, newly discovered devices are added to the device registry.
-- **Cleanup devices**: Sets the inactivity period in minutes before untracked devices are removed.
-- **Unknown devices filter mode**: Choose **Blacklist** or **Whitelist**.
-- **Select unknown devices**: Pick discovered devices to include or exclude.
-- **Manual MAC address list**: Add MAC addresses one per line for the filter list.
+- **Discover unknown devices**: When enabled, newly discovered devices are added to the device registry.
+- **Auto-cleanup unknown devices**: Sets the inactivity period in minutes before untracked devices are removed.
+- **Unknown Devices Filter Mode**: Choose **Blacklist** or **Whitelist**.
+- **Select Unknown Devices**: Pick discovered devices to include or exclude.
+- **Unknown Devices Manual MAC Address List**: Add MAC addresses one per line for the filter list.
 
 ## How it works
 

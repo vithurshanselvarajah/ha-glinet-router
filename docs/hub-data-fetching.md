@@ -5,7 +5,7 @@ These methods are called during the coordinator update cycle to pull data from t
 | Function | Purpose |
 | --- | --- |
 | `fetch_system_status` | Updates CPU temperature, load averages, memory, flash statistics, uptime, and MCU battery data. |
-| `fetch_kmwan_status` | Updates per-interface WAN status (Ethernet, Repeater, Cellular, Tethering) via the `edgerouter` API. |
+| `fetch_kmwan_status` | Updates per-interface WAN status (Ethernet, Repeater, Cellular, Tethering) via `kmwan/get_status`. |
 | `fetch_upgrade_info` | Pulls the latest firmware check data from the router, using fields such as `current_version`, `current_compile_time`, and `current_type`, along with release notes, upgrade config, and live upgrade status for the update entity. This refresh is performed once every 24 hours rather than on every polling cycle. |
 | `fetch_connected_devices` | Polls the client list and calculates traffic rates for tracked devices. |
 | `fetch_wifi_interfaces` | Retrieves configuration and status for all WiFi radios (2.4GHz, 5GHz, etc.). |
@@ -30,6 +30,8 @@ These methods are called during the coordinator update cycle to pull data from t
 | `fetch_parental_control_status` | Retrieves parental control config, group status, and filtering mode. |
 | `fetch_access_control_config` | Retrieves the blacklist/whitelist access control configuration. |
 | `fetch_sms_messages` | Retrieves and parses the SMS inbox into internal models. |
+| `fetch_traffic_config` | Reads per-SIM traffic totals and data limits and stores them in `traffic_sim_data`. |
+| `fetch_vpn_tunnels` | Reads the 4.9 `vpn-client` dashboard tunnels, merges the per-peer configuration, and fires `event_vpn_tunnels_updated`. |
 
 ## Related Pages
 

@@ -4,7 +4,7 @@ This integration talks to the router's local JSON-RPC API at `/rpc`. Several lim
 
 ## Firmware
 
-- **Firmware 3.x and 4.x only.** Firmware that does not expose the local JSON-RPC API at `/rpc` cannot be used. The integration detects the API during setup and reports `cannot_connect` when it is missing.
+- **Firmware 3.216+ or 4.x only.** Firmware that does not expose the local JSON-RPC API at `/rpc` cannot be used. The integration detects the API during setup and reports `cannot_connect` when it is missing.
 - **Some features disappear between firmware versions.** GL.iNet has removed and re-added endpoints across releases. When an endpoint is missing, the integration disables the related entities instead of failing setup, so the rest of the router keeps working.
 - **Legacy cellular sensors are firmware dependent.** `Cellular RSSI` and `Cellular network` are only registered on firmware 4.8 and older, because 4.9 stopped reporting the values they read.
 - **The router must allow local admin access.** If the router's web UI is restricted to certain networks, Home Assistant must be on an allowed network.
@@ -18,9 +18,9 @@ This integration talks to the router's local JSON-RPC API at `/rpc`. Several lim
 ## Polling and performance
 
 - **Data is polled, not pushed.** The router has no event stream, so the integration reads every value on each refresh. Entity state can be up to one polling interval stale.
-- **Polling interval is not user configurable.** A single interval is chosen to suit most routers. If you need a different cadence, override it per integration with a Home Assistant automation, or disable entities you do not need.
+- **Polling interval is not user configurable.** A single interval is chosen to suit most routers. If you need a different cadence, set a custom polling interval for the integration in Home Assistant, or disable entities you do not need.
 - **Small routers are slower.** The `Faster updates (parallel fetching)` option shortens each refresh but puts more concurrent load on the router. It is off by default because travel routers handle sequential requests better.
-- **Large client lists cost more.** Discovering all devices (`Discover unknown devices`) creates a device tracker and several sensors per client. On a busy network this is a lot of entities; see [Unknown Device Management](unknown-devices).
+- **Large client lists cost more.** Discovering all devices (`Discover unknown devices`) creates a device tracker and several sensors per client. On a busy network this is a lot of entities; see [Unknown Device Management](./unknown-devices.md).
 
 ## Entities and devices
 

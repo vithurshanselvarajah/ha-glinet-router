@@ -57,7 +57,7 @@ Deletes SMS messages from the router based on a scope or specific ID.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `scope` | integer | Yes | The deletion scope: `10` — Specific single SMS (requires `message_id`). `11` — All SMS. `0` — All unread SMS. `1` — All read SMS. |
+| `scope` | integer | Yes | The deletion scope: `10` — Specific single SMS (requires `message_id`). `11` — All SMS. `0` — All unread SMS. `1` — All read SMS. `2` — All sent SMS. `12` — All received SMS. Defaults to `10`. |
 | `message_id` | string | No | The unique ID of the message to delete. Found in the `Unread messages` sensor attributes. Required if `scope` is `10`. |
 | `mac` | string | No | Target a specific router by MAC address. |
 
