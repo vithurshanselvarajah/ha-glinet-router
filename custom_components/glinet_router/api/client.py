@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import re
-from typing import Any
+from typing import Any, cast
 
-from aiohttp import ClientResponse, ClientResponseError, ClientSession
-from passlib.hash import md5_crypt, sha256_crypt, sha512_crypt  # type: ignore[import-untyped]
+from aiohttp import ClientError, ClientResponse, ClientResponseError, ClientSession
+from passlib.hash import md5_crypt, sha256_crypt, sha512_crypt
 
 from .const import (
     DEFAULT_TIMEOUT,
@@ -46,12 +45,6 @@ from .modules import (
 )
 
 
-def _decode_firmware_version(version: str) -> tuple[int, int, int, int]:
-    numbers: list[int] = [int(value) for value in re.findall(r"\d+", version)]
-    normalized: list[int] = [*numbers, 0, 0, 0, 0][:4]
-    return tuple(normalized)  # type: ignore[return-value]
-
-
 async def _extract_response_data(response: ClientResponse) -> Any:
     try:
         payload = await response.json(content_type=None)
@@ -64,6 +57,9 @@ async def _extract_response_data(response: ClientResponse) -> Any:
     if not 200 <= response.status < 300:
         raise UnsuccessfulRequest(f"Request failed with status {response.status}: {payload}")
 
+    if not isinstance(payload, dict):
+        raise APIClientError(f"Unexpected response from GL.iNet router: {payload}")
+
     if "result" in payload:
         return payload["result"]
 
@@ -71,17 +67,15 @@ async def _extract_response_data(response: ClientResponse) -> Any:
         raise APIClientError(f"Unexpected response from GL.iNet router: {payload}")
 
     error = payload["error"]
-    message = error.get("message", "null")
-    code = error.get("code", 0)
+    message = error.get("message", "null") if isinstance(error, dict) else str(error)
+    code = error.get("code") if isinstance(error, dict) else None
 
     if code == -1:
         raise TokenError(f"Request returned error code -1 ({message})")
     if code == -32000:
         raise AuthenticationError(f"Request returned error code -32000 ({message})")
-    if code < 0:
-        raise NonZeroResponse(f"Request returned error code {code} with message: {message}")
-
-    return payload
+    # Any other "error" payload is a failure, whatever code the router reports.
+    raise NonZeroResponse(f"Request returned error {code} with message: {message}")
 
 
 class GLinetApiClient:
@@ -95,7 +89,7 @@ class GLinetApiClient:
         verify_ssl: bool = False,
     ) -> None:
         self._base_url = base_url.rstrip("/")
-        self._ssl_setting = None if verify_ssl else False
+        self._ssl_setting = True if verify_ssl else False
         self._session = session
         self.sid = sid
         self._logged_in = sid is not None
@@ -158,7 +152,7 @@ class GLinetApiClient:
             self._base_url,
             json=payload,
             timeout=timeout_seconds,  # type: ignore[arg-type]
-            ssl=self._ssl_setting,  # type: ignore[arg-type]
+            ssl=self._ssl_setting,
         ) as response:
             return await _extract_response_data(response)
 
@@ -167,19 +161,19 @@ class GLinetApiClient:
             self._build_payload("challenge", {"username": username}),
             timeout_seconds=LONG_TIMEOUT,
         )
-        return dict(result)
+        return dict(result) if isinstance(result, dict) else {}
 
     async def _fetch_session_id(self, username: str, login_hash: str) -> dict[str, Any]:
         result = await self._send_request(
             self._build_payload("login", {"username": username, "hash": login_hash}),
             timeout_seconds=LONG_TIMEOUT,
         )
-        return dict(result)
+        return dict(result) if isinstance(result, dict) else {}
 
     async def is_router_reachable(self, username: str = "root") -> bool:
         try:
             return bool(await self._request_challenge(username))
-        except APIClientError:
+        except APIClientError, ClientError, TimeoutError, OSError:
             return False
 
     async def authenticate(self, username: str, password: str) -> None:
@@ -191,14 +185,18 @@ class GLinetApiClient:
             login_username: str,
             login_password: str,
         ) -> str:
-            if algorithm == 1:
-                cipher_password = md5_crypt.using(salt=salt).hash(login_password)
-            elif algorithm == 5:
-                cipher_password = sha256_crypt.using(salt=salt, rounds=5000).hash(login_password)
-            elif algorithm == 6:
-                cipher_password = sha512_crypt.using(salt=salt, rounds=5000).hash(login_password)
-            else:
+            hasher: Any = {
+                1: md5_crypt,
+                5: sha256_crypt,
+                6: sha512_crypt,
+            }.get(algorithm)
+            if hasher is None:
                 raise ValueError("Unsupported router cipher algorithm")
+            rounds = None if algorithm == 1 else 5000
+            options: dict[str, Any] = {"salt": salt}
+            if rounds is not None:
+                options["rounds"] = rounds
+            cipher_password = str(hasher.using(**options).hash(login_password))
 
             data = f"{login_username}:{cipher_password}:{nonce}"
             if hash_method == "md5":
@@ -210,12 +208,18 @@ class GLinetApiClient:
             raise ValueError("Unsupported router hash algorithm")
 
         challenge = await self._request_challenge(username)
+        try:
+            algorithm = int(challenge["alg"])
+            salt = str(challenge["salt"])
+            nonce = str(challenge["nonce"])
+        except (KeyError, TypeError, ValueError) as err:
+            raise AuthenticationError("Router challenge response was incomplete") from err
         login_hash = await asyncio.to_thread(
             _compute_hash,
-            challenge["alg"],
-            challenge["salt"],
-            challenge["nonce"],
-            challenge.get("hash-method", "md5"),
+            algorithm,
+            salt,
+            nonce,
+            str(challenge.get("hash-method", "md5")),
             username,
             password,
         )
@@ -243,10 +247,12 @@ class GLinetApiClient:
             else:
                 payload = self._build_sid_payload("call", [params], self.sid)
         elif method in ("challenge", "login"):
-            payload = self._build_payload(method, params if isinstance(params, dict) else {})
+            if not isinstance(params, dict):
+                raise ValueError(f"{method} requires a dict of parameters")
+            payload = self._build_payload(method, params)
         else:
             if isinstance(params, list):
                 payload = self._build_sid_payload(method, params, self.sid)
             else:
                 payload = self._build_sid_payload(method, [params], self.sid)
-        return await self._send_request(payload)
+        return cast("dict[str, Any] | list[Any]", await self._send_request(payload))

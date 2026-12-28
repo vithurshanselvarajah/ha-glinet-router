@@ -42,7 +42,7 @@ This integration gives you a lot of useful router data and controls out of the b
 
 | Module | What it adds | Docs |
 | --- | --- | --- |
-| Cellular | Cellular signal and network sensors, plus modem diagnostics | [Cellular](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/cellular) |
+| Cellular | Per-radio (4G/5G) band, cell ID, RSRP, RSRQ and SINR sensors, cellular mode, APN, WAN IP, per-SIM traffic and data limits | [Cellular](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/cellular) |
 | Repeater | Scan nearby Wi-Fi networks, connect or disconnect, and manage saved networks | [Repeater](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/repeater) |
 | SMS | Send, receive, and delete text messages from the router's SIM card | [SMS](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/sms) |
 | VPNs | WireGuard client/server, OpenVPN client/server, Tailscale, and ZeroTier toggles | [WireGuard Client](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/wireguard-client), [WireGuard Server](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/wireguard-server), [OpenVPN Client](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/openvpn-client), [OpenVPN Server](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/openvpn-server), [Tailscale](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/tailscale), [ZeroTier](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/zerotier) |
@@ -81,8 +81,10 @@ You can turn optional features on or off during setup, or later from the Configu
 1. In Home Assistant, go to Settings > Devices & services.
 2. Click Add Integration in the bottom-right corner.
 3. Search for GL.iNet and select it.
-4. Enter your router URL (default: `http://192.168.8.1`) and admin password.
-5. Choose your setup options, including whether you want device tracking, update frequency, and any optional features enabled.
+4. Enter your **Router Address** (default `http://192.168.8.1`) and **Admin Password** — the same password you use for the router's web UI.
+5. Adjust the optional settings: **Verify SSL Certificate**, **Faster updates (parallel fetching)**, **Away Delay**, **Enabled features**, **Monitored WAN status sensors**, and the unknown-device discovery and filter options. The integration tests the connection before saving.
+
+Every field can be changed afterwards under **Configure** on the integration card. See [Setup parameters](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/Home#setup-parameters) for what each field does.
 
 ---
 
@@ -91,13 +93,10 @@ You can turn optional features on or off during setup, or later from the Configu
 The main documentation lives in the project [Wiki](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki).
 
 ### For End Users
-* [Feature Matrix](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/features) — What features are supported on each model.
-* [Entity Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/entities) — A list of all sensors, switches, and trackers created by the integration.
-* [Services & Actions](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/services) — How to call services to control the router (e.g. sending SMS or connecting to repeater WiFi).
-* [Automation Templates](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/automations) — Ready-made automations you can import (SMS notifications, etc.).
-- [Feature Matrix](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/features) — A quick overview of what the integration supports.
+- [Feature Matrix](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/features) — What the integration supports and which features are available on each model.
 - [Entity Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/entities) — A list of the sensors, switches, buttons, and trackers created by the integration.
 - [Services & Actions](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/services) — How to call the router services from Home Assistant.
+- [Automation Templates](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/automations) — Ready-made automations you can import (SMS notifications, etc.).
 - [Smart Fan Controls](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/smart-fan) — Fan status, speed, and temperature threshold controls.
 - [Unknown Device Management](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/unknown-devices) — Discovery, cleanup, and allow/blocklist handling for unknown devices.
 
@@ -115,17 +114,17 @@ The main documentation lives in the project [Wiki](https://github.com/vithurshan
 ### Project Layout
 * `custom_components/glinet_router/api`: Bundled GL.iNet API client code.
 * `custom_components/glinet_router/entities`: Home Assistant entity implementations.
-* `custom_components/glinet_router`: Integration bootstrap, config flow, hub, services, and shared models.
+* `custom_components/glinet_router`: Integration bootstrap, config flow, coordinator (the hub), services, and shared models.
 * `docs`: Raw markdown files for the documentation wiki.
 * `ha-automations`: Home Assistant automation templates ready to import.
 * `tests`: Unit tests with mocked API/session behavior.
 
 ### Development Checks
-Run the following commands locally to verify code style and tests:
+Run the following commands locally to verify tests, style, and typing:
 ```powershell
-py -m pytest -q
+py -m pytest -q --cov=custom_components/glinet_router --cov-fail-under=95
 ruff check custom_components tests
-py -m compileall -q custom_components tests
+python -m mypy --config-file mypy.ini custom_components/glinet_router
 ```
 </details>
 

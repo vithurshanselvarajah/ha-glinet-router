@@ -16,7 +16,7 @@ To enable this feature, check the **OpenVPN Server** option under **Enabled Feat
 
 | Entity | Description | API Source |
 | --- | --- | --- |
-| **OpenVPN server users** | Count of currently online connected OpenVPN server users. | `ovpn-server/get_status` |
+| **OpenVPN server users** | Count of currently online connected OpenVPN server users. | `ovpn-server/get_user_list` |
 
 ### Switches
 

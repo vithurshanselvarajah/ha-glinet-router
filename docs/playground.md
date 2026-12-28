@@ -36,7 +36,8 @@ The playground automatically handles your session cookie/token (`sid`) behind th
 * **Ubus calls (Slash syntax)**: If your method contains a slash (e.g., `module/method`), it is treated as a ubus call. The integration compiles this into a JSON-RPC `call` request:
   `{"method": "call", "params": [sid, "module", "method", body]}`.
 * **Top-Level Methods**: If your method does not contain a slash (e.g., `challenge` or `login`), it is sent directly as a top-level RPC method:
-  `{"method": "method", "params": body}`.
+  `{"method": "method", "params": body}`. `challenge` and `login` require an object body; the service rejects a list for those two.
+* **Explicit `call`**: A method of `call` is passed through as a JSON-RPC `call`. A list body is used as the parameter array as-is; an object body is wrapped as a single-element array.
 
 ---
 

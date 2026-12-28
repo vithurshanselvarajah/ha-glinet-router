@@ -1,4 +1,4 @@
-alias: SMSNotificiation
+alias: SMS notification
 description: ""
 triggers:
   - seconds: "30"

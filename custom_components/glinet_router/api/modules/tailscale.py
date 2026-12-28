@@ -6,6 +6,25 @@ from ..models import TailscaleConnection
 from .base import BaseModule
 
 
+def _status_value(state: Any) -> int | None:
+    """Return the numeric status from a ``get_status`` payload, if it has one."""
+    if isinstance(state, list):
+        state = state[0] if state else None
+    if not isinstance(state, dict):
+        return None
+    raw = state.get("status", TailscaleConnection.DISCONNECTED.value)
+    if isinstance(raw, bool):
+        return int(raw)
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str):
+        try:
+            return int(raw.strip())
+        except ValueError:
+            return None
+    return None
+
+
 class TailscaleModule(BaseModule):
     async def get_config(self) -> dict[str, Any]:
         response = await self._call("tailscale", "get_config")
@@ -23,9 +42,10 @@ class TailscaleModule(BaseModule):
 
     async def get_connection(self) -> TailscaleConnection:
         state = await self.get_status()
-        if isinstance(state, list) and not state:
+        try:
+            return TailscaleConnection(_status_value(state))
+        except ValueError:
             return TailscaleConnection.DISCONNECTED
-        return TailscaleConnection(dict(state).get("status", 0))
 
     async def is_configured(self) -> bool:
         try:
@@ -36,7 +56,7 @@ class TailscaleModule(BaseModule):
             return True
         try:
             config = await self.get_config()
-            return config is not False
+            return bool(config)
         except APIClientError:
             return False
 
@@ -53,19 +73,19 @@ class TailscaleModule(BaseModule):
         if depth > 10:
             raise ConnectionError("Tailscale attempted to connect 10 times with no success")
         response = await self.get_status()
-        if not response:
+        status = _status_value(response)
+        if status in (None, TailscaleConnection.DISCONNECTED.value):
+            # Nothing enabled yet (or an empty status payload): turn the service on.
             await self.set_config({"enabled": True})
             if depth > 0:
                 await asyncio.sleep(0.3)
             return await self.connect(depth + 1)
-        status = dict(response).get("status", 0)
         if status == TailscaleConnection.CONNECTED.value:
             return True
         if status == TailscaleConnection.CONNECTING.value:
             await asyncio.sleep(3)
             latest = await self.get_status()
-            latest_status = dict(latest).get("status", 0) if isinstance(latest, dict) else 0
-            if latest_status != TailscaleConnection.CONNECTED.value:
+            if _status_value(latest) != TailscaleConnection.CONNECTED.value:
                 raise ConnectionError(
                     "Tailscale did not become connected after reporting connecting"
                 )
@@ -81,9 +101,12 @@ class TailscaleModule(BaseModule):
         if depth > 10:
             raise ConnectionError("Tailscale attempted to disconnect 10 times with no success")
         response = await self.get_status()
-        if not response:
+        status = _status_value(response)
+        if status in (
+            None,
+            TailscaleConnection.DISCONNECTED.value,
+        ):
             return True
-        status = dict(response).get("status", 0)
         if status in {
             TailscaleConnection.CONNECTED.value,
             TailscaleConnection.CONNECTING.value,

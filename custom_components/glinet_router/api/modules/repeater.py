@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..const import LONG_TIMEOUT, SCAN_TIMEOUT
+from ..utils import res_list
 from .base import BaseModule
 
 
@@ -24,7 +25,7 @@ class RepeaterModule(BaseModule):
             "call", ["repeater", "scan", params], self._client.sid
         )
         response = await self._client._send_request(payload, timeout_seconds=SCAN_TIMEOUT)
-        return list(dict(response).get("res", []))
+        return res_list(response)
 
     async def connect(self, params: dict[str, Any]) -> dict[str, Any]:
         payload = self._client._build_sid_payload(
@@ -55,7 +56,7 @@ class RepeaterModule(BaseModule):
 
     async def get_saved_ap_list(self) -> list[dict[str, Any]]:
         response = await self._call("repeater", "get_saved_ap_list")
-        return list(dict(response).get("res", []))
+        return res_list(response)
 
     async def remove_saved_ap(self, ssid: str) -> dict[str, Any]:
         response = await self._call("repeater", "remove_saved_ap", {"ssid": ssid})

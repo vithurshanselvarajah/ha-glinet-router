@@ -7,14 +7,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Test and lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -36,10 +41,19 @@ jobs:
         run: python -m compileall -q custom_components tests
 
       - name: Run tests
-        run: python -m pytest -q
+        run: |
+          python -m pytest -q \
+            --cov=custom_components/glinet_router \
+            --cov-report=term-missing \
+            --cov-fail-under=95
 
       - name: Run Ruff
-        run: ruff check custom_components tests
+        run: |
+          ruff check custom_components tests
+          ruff format --check custom_components tests
+
+      - name: Run mypy
+        run: python -m mypy --config-file mypy.ini custom_components/glinet_router
 
       - name: Validate manifest version
         run: |

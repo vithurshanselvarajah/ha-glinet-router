@@ -6,7 +6,7 @@ This document serves as a guide for anyone looking to contribute to, modify, or 
 
 The integration is cleanly separated into two distinct layers:
 1. **The API Layer (`api/`)**: A standalone, framework-agnostic asynchronous HTTP client built using `aiohttp` for communicating with the GL.iNet JSON-RPC (`/rpc`) interface.
-2. **The Integration Layer (`entities/`, `hub.py`, `services.py`)**: The Home Assistant-specific implementation that translates router data into sensors, trackers, and switches.
+2. **The Integration Layer (`entities/`, `coordinator.py`, `services.py`)**: The Home Assistant-specific implementation that translates router data into sensors, trackers, and switches.
 
 ## The API Layer (`custom_components/glinet_router/api/`)
 
@@ -27,10 +27,10 @@ The integration uses two layers of data models:
 
 ## The Integration Layer
 
-### The Hub (`hub.py`)
+### The Hub (`coordinator.py`)
 The `GLinetHub` is the heart of the integration. It inherits from `DataUpdateCoordinator` and manages:
 - **Session state:** Handing token expiration and renewal.
-- **Polling Loop:** Executing API requests sequentially every scan interval (user-configurable, default 30s) to prevent overwhelming the router's lighttpd server.
+- **Polling Loop:** Executing API requests sequentially every scan interval (30 s by default; the `scan_interval` entry option can override it) to prevent overwhelming the router's lighttpd server.
 - **Caching:** Storing the latest fetched values from the API models so Home Assistant entities can read them instantly without making network calls.
 
 > For more details on the Hub's functions and data fetching logic, see the [Runtime State & Poller Reference](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/hub).
@@ -49,7 +49,7 @@ All entities inherit from `CoordinatorEntity[GLinetHub]`. Entities should **neve
 To add a new sensor for an existing API endpoint:
 1. **API Models:** Update `api/models.py` if the new field isn't captured in the raw API dataclass.
 2. **Hub Models:** Update `models.py` if the new field needs a higher-level model or transformation.
-3. **Hub:** Update `hub.py` to fetch, store, and expose the new data point.
+3. **Hub:** Update `coordinator.py` to fetch, store, and expose the new data point.
 4. **Entities:** Add your sensor to `entities/sensor.py`.
 5. **Diagnostics:** Update `diagnostics.py` to include the new data point in the export.
 6. **Tests:** Update your mock tests in `tests/` to ensure the new sensor state works correctly.
@@ -104,4 +104,5 @@ For the full contribution flow, see
 - [Router API Notes](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/router-api) — Endpoints, authentication, and module inventory.
 - [Modem API Coverage](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/modem-api) — Details on the optional cellular modem API.
 - [CI and Release Workflows](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/ci-release) — How automated testing and releases work.
+- [Quality Scale Status](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/quality-scale-todo) — Rule status and what CI enforces.
 - [`CONTRIBUTING.md`](../CONTRIBUTING.md) — Full contributor guide.

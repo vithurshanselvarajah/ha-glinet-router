@@ -37,7 +37,7 @@ Firmware 4.9 introduces a unified **VPN dashboard**. The integration only sees t
 
 | Entity | Description | API Source |
 | --- | --- | --- |
-| **WG Tunnel &lt;name&gt;** | One switch per dashboard tunnel. Reports the live link state from `vpn-client.get_status` and toggles the tunnel via `vpn-client.set_tunnel`. | `vpn-client` API (`get_tunnel`, `set_tunnel`, `get_status`). |
+| **WG Tunnel &lt;name&gt;** | One switch per dashboard tunnel. Reports the tunnel's configured `enabled` flag and toggles it via `vpn-client.set_tunnel`; the live link state is exposed as the `connected` attribute. | `vpn-client` API (`get_tunnel`, `set_tunnel`, `get_status`). |
 
 > **Backwards compatibility**: 4.8 routers keep the per-profile switches — the dashboard path activates only when the firmware reports version 4.9 or newer. Switching between firmware versions (downgrade or upgrade) may require reloading the integration so the entity registry picks the correct representation.
 

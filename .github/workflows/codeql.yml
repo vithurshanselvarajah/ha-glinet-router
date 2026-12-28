@@ -1,13 +1,17 @@
 name: "CodeQL"
 
 on:
+  push:
+    branches: [ "main", "development" ]
   pull_request:
-    branches: [ "main" ]
+  schedule:
+    - cron: "0 3 * * 1"
 
 jobs:
   analyze:
     name: Analyze
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: read
@@ -20,17 +24,17 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@v7.0.1
 
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@v4.39.5
+      uses: github/codeql-action/init@v4.39.7
       with:
         languages: ${{ matrix.language }}
 
     - name: Autobuild
-      uses: github/codeql-action/autobuild@v4.39.5
+      uses: github/codeql-action/autobuild@v4.39.7
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@v4.39.5
+      uses: github/codeql-action/analyze@v4.39.7
       with:
         category: "/language:${{matrix.language}}"

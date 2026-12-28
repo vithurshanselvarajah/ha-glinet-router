@@ -7,6 +7,8 @@ Action methods perform a write to the router or trigger a router-side behavior. 
 | `reboot` | Triggers a router reboot. |
 | `set_wifi_interface_enabled` | Enables or disables a WiFi interface. |
 | `start_vpn_client` / `stop_vpn_client` | Controls WireGuard client connections. |
+| `set_vpn_tunnel` | Enables or disables a 4.9 `vpn-client` dashboard tunnel by tunnel id. |
+| `async_select_sim_slot` | Switches the active SIM slot on a dual-SIM modem. |
 | `start_wg_server` / `stop_wg_server` | Controls the WireGuard server. |
 | `start_ovpn_client` / `stop_ovpn_client` / `stop_all_ovpns` | Controls OpenVPN client connections. |
 | `start_ovpn_server` / `stop_ovpn_server` | Controls the OpenVPN server. |

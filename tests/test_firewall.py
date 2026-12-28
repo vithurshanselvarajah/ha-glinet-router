@@ -10,8 +10,8 @@ from custom_components.glinet_router.const import (
     CONF_ENABLED_FEATURES,
     FEATURE_FIREWALL,
 )
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.entities.switch import GLinetDMZSwitch, GLinetWANAccessSwitch
-from custom_components.glinet_router.hub import GLinetHub
 from custom_components.glinet_router.models import ClientDeviceInfo
 from tests.test_api_client import FakeSession
 
@@ -162,7 +162,7 @@ async def test_hub_firewall_mutations_call_api_and_refresh() -> None:
         async def set_wan_access(self, config: dict[str, Any]) -> None:
             api_calls.append(("set_wan_access", config))
 
-    async def invoke_api(api_callable: Any) -> Any:
+    async def invoke_api(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     async def fetch_firewall_rules() -> None:
@@ -316,7 +316,7 @@ async def test_fetch_kmwan_status_stores_response() -> None:
 
 
 async def test_cleanup_stale_devices_removes_unknown_device_entities(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     hub = GLinetHub.__new__(GLinetHub)
     mac = "aa:bb:cc:dd:ee:ff"
@@ -332,7 +332,7 @@ async def test_cleanup_stale_devices_removes_unknown_device_entities(monkeypatch
     tracker = SimpleNamespace(entity_id="device_tracker.phone", unique_id=mac)
     sensor = SimpleNamespace(
         entity_id="sensor.phone_download",
-        unique_id=f"glinet_client_sensor/{mac}/download",
+        unique_id=f"uid/client/{mac}/download",
     )
     retained = SimpleNamespace(entity_id="sensor.other", unique_id="other")
     entity_registry = MagicMock()
@@ -370,7 +370,7 @@ async def test_dmz_switch_exposes_state_and_disables_dmz() -> None:
 
     switch = GLinetDMZSwitch(hub)
 
-    assert switch.unique_id == "glinet_switch/00:11:22:33:44:55/firewall_dmz"
+    assert switch.unique_id == "uid/00:11:22:33:44:55/firewall_dmz"
     assert switch.name == "Firewall DMZ"
     assert switch.is_on is True
     assert switch.extra_state_attributes == {"destination_ip": "192.168.8.50"}
@@ -393,7 +393,7 @@ async def test_wan_access_switch_toggles_selected_access_type() -> None:
 
     switch = GLinetWANAccessSwitch(hub, "ping", "WAN Ping", "mdi:access-point-network")
 
-    assert switch.unique_id == "glinet_switch/00:11:22:33:44:55/wan_access_ping"
+    assert switch.unique_id == "uid/00:11:22:33:44:55/wan_access_ping"
     assert switch.name == "WAN Ping"
     assert switch.is_on is False
 

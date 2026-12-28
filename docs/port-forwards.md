@@ -14,7 +14,7 @@ To enable this feature, check the **Firewall** option under **Enabled Features**
 
 | Entity | Description | API Source |
 | --- | --- | --- |
-| **Port forwards** | Count of active port forwarding rules. | `firewall/get_port_forwards` |
+| **Port forwards** | Count of active port forwarding rules. | `firewall/get_port_forward_list` |
 
 ## Actions (Services)
 

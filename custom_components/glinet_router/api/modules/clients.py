@@ -27,8 +27,13 @@ class ClientsModule(BaseModule):
         clients: dict[str, dict[str, Any]] = {}
         all_clients = await self.get_list()
         for client in all_clients.get("clients", []):
+            if not isinstance(client, dict):
+                continue
+            mac = client.get("mac")
+            if not mac:
+                continue
             if _is_online(client.get("online")):
-                clients[str(client["mac"])] = dict(client)
+                clients[str(mac)] = dict(client)
         return clients
 
     async def clear_cache(self) -> dict[str, Any]:

@@ -4,28 +4,29 @@ import asyncio
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, cast, override
 
 from aiohttp import ClientError
-from homeassistant.components.device_tracker import (
+from homeassistant.components.device_tracker.const import (
     CONF_CONSIDER_HOME,
     DEFAULT_CONSIDER_HOME,
 )
-from homeassistant.components.device_tracker import (
-    DOMAIN as TRACKER_DOMAIN,
-)
+from homeassistant.components.device_tracker.const import DOMAIN as TRACKER_DOMAIN
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
     CONF_USERNAME,
 )
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util.dt import utcnow
@@ -43,6 +44,7 @@ from .api.models import RouterStatus
 from .api.utils import decode_firmware_version
 from .const import (
     API_PATH,
+    CELLULAR_RAT_SENSOR_KEYS,
     CONF_ADD_ALL_DEVICES,
     CONF_CLEANUP_DEVICES,
     CONF_ENABLED_FEATURES,
@@ -72,14 +74,17 @@ from .const import (
     FEATURE_WG_SERVER,
     FEATURE_ZEROTIER,
     LEGACY_CELLULAR_SENSOR_KEYS,
+    SUPERSEDED_CELLULAR_SENSOR_KEYS,
 )
-from .hub_helpers import (
+from .coordinator_helpers import (
     _FIRMWARE_INFO_ALIASES,
     EntityCleanupRule,
     _extract_access_macs,
+    _merge_cells_by_rat,
     _merge_modem_lists,
     _modem_key,
     _normalise_traffic_config,
+    _present_cellular_rats,
     _resolve_access_mode,
     _select_sms_modem,
     _sms_status_is_read,
@@ -109,9 +114,10 @@ from .utils import compute_mac_offset, get_first_int, pick_first
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_registry import RegistryEntry
+
+    from .types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 DEFAULT_SCAN_INTERVAL = 30
@@ -119,7 +125,9 @@ T = TypeVar("T")
 
 
 class GLinetHub(DataUpdateCoordinator[None]):
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    config_entry: GLinetConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: GLinetConfigEntry) -> None:
         settings = dict(entry.data) | dict(entry.options)
         scan_seconds = int(settings.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         super().__init__(
@@ -138,6 +146,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._factory_mac = "UNKNOWN"
         self._model = "UNKNOWN"
         self._sw_version = "UNKNOWN"
+        self._serial_number = "UNKNOWN"
 
         self._devices: dict[str, ClientDeviceInfo] = {}
         self._all_connected_clients: dict[str, dict[str, Any]] = {}
@@ -146,14 +155,18 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._wifi_supported: bool = True
         self._system_status: RouterStatus | None = None
         self._kmwan_status: dict[str, Any] = {}
-        self._cellular_status: dict[str, Any] = {}
+        self._cellular_status: Any = {}
         self._modems: dict[str, dict[str, Any]] = {}
         self._cached_modem_info: dict[str, Any] | None = None
         self._default_modem_bus: str | None = None
         self._default_modem_slot: int | str | None = None
+        self._slot_configs: dict[str, dict[str, Any]] = {}
         self._traffic_sim_data: dict[int, dict[str, Any]] = {}
         self._traffic_config_save_to_flash: bool | None = None
         self._entity_cleanup_rules: list[EntityCleanupRule] = []
+        self._cellular_rats_seen: set[str] = set()
+        self._cellular_rats_missing: dict[str, int] = {}
+        self._removed_cellular_rat_keys: set[str] = set()
         self._wireguard_clients: dict[int, WireGuardClient] = {}
         self._wireguard_connections: list[WireGuardClient] | None = None
         self._vpn_tunnels: dict[int, VpnTunnel] = {}
@@ -198,15 +211,28 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._late_init_complete = False
         self._connect_error = False
         self._token_error = False
+        self._unreachable = False
 
+    @override
     async def _async_update_data(self) -> None:
+        self._unreachable = False
         try:
             await self.fetch_all_data()
             await self._async_cleanup_stale_devices()
         except ConfigEntryAuthFailed:
             raise
         except Exception as err:
-            raise UpdateFailed(f"Error communicating with API: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="api_communication_error",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        if self._unreachable:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="router_unreachable",
+                translation_placeholders={"host": self._host},
+            )
 
     @property
     def enabled_features(self) -> set[str]:
@@ -223,19 +249,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
     def _extract_mac_from_entry(entry: RegistryEntry) -> str | None:
         if entry.domain == TRACKER_DOMAIN:
             return entry.unique_id
-        if entry.unique_id.startswith("glinet_client_sensor/"):
-            return entry.unique_id.split("/")[1]
-        if entry.unique_id.startswith(("glinet_switch/", "glinet_select/")):
+        if entry.unique_id.startswith("uid/client/"):
             parts = entry.unique_id.split("/")
-            if len(parts) >= 3 and parts[2] in {
-                "internet_access",
-                "parental_control_group",
-            }:
-                return parts[1]
+            if len(parts) >= 4 and parts[2]:
+                return parts[2]
         return None
 
     def _wan_status_entity_selected(self, unique_id: str) -> bool:
-        prefix = f"glinet_sensor/{self.device_mac}/"
+        prefix = f"uid/{self.device_mac}/"
 
         cellular_ip_map = {
             f"{prefix}cellular_ipv4": "modem_0001:ipv4",
@@ -268,11 +289,17 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
 
     def _is_legacy_cellular_signal_sensor(self, unique_id: str) -> bool:
-        prefix = f"glinet_sensor/{self.device_mac}/"
+        prefix = f"uid/{self.device_mac}/"
         if not unique_id.startswith(prefix):
             return False
         suffix = unique_id.removeprefix(prefix)
         return suffix in LEGACY_CELLULAR_SENSOR_KEYS
+
+    def _is_superseded_cellular_sensor(self, unique_id: str) -> bool:
+        prefix = f"uid/{self.device_mac}/"
+        if not unique_id.startswith(prefix):
+            return False
+        return unique_id.removeprefix(prefix) in SUPERSEDED_CELLULAR_SENSOR_KEYS
 
     async def async_initialize_hub(self) -> None:
         if not self._late_init_complete:
@@ -362,6 +389,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 entity_registry.async_remove(entry.entity_id)
                 removed = True
 
+            if not removed and self._is_superseded_cellular_sensor(entry.unique_id):
+                _LOGGER.debug(
+                    "Removing superseded cellular sensor %s (split per radio access technology)",
+                    entry.unique_id,
+                )
+                entity_registry.async_remove(entry.entity_id)
+                removed = True
+
             if (
                 not removed
                 and self.is_firmware_4_9_or_above
@@ -411,7 +446,6 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     entry.unique_id,
                     entry.original_name,
                 )
-        await self.fetch_all_data()
         self._register_periodic_cleanup()
         await self._async_cleanup_orphaned_sensor_entities()
 
@@ -430,7 +464,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
     async def _periodic_cleanup_callback(self, _now: datetime) -> None:
         try:
             await self._async_cleanup_orphaned_sensor_entities()
-        except (APIClientError, ClientError, TimeoutError, OSError):
+        except APIClientError, ClientError, TimeoutError, OSError:
             _LOGGER.debug(
                 "Periodic entity cleanup deferred: hub state unavailable",
                 exc_info=True,
@@ -452,17 +486,20 @@ class GLinetHub(DataUpdateCoordinator[None]):
             )
             router_info = await self._invoke_api(self._api.system.get_info)
         except (ClientError, TimeoutError, OSError) as exc:
-            _LOGGER.exception("Error connecting to GL.iNet router %s", self._host)
             raise ConfigEntryNotReady from exc
         except AuthenticationError as exc:
             raise ConfigEntryAuthFailed from exc
 
         if not router_info:
-            raise ConfigEntryNotReady("Unable to retrieve router info during setup")
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN,
+                translation_key="router_info_unavailable",
+            )
 
         self._model = str(router_info.model or "UNKNOWN")
         self._sw_version = str(router_info.firmware_version or "UNKNOWN")
         self._factory_mac = str(router_info.mac or "UNKNOWN")
+        self._serial_number = str(router_info.sn or "UNKNOWN")
         self._late_init_complete = True
 
     async def refresh_session_token(self) -> None:
@@ -486,21 +523,15 @@ class GLinetHub(DataUpdateCoordinator[None]):
                         exc,
                     )
                     continue
-                _LOGGER.error(
-                    "GL.iNet router %s failed to renew the token after %d attempts: %s.",
-                    self._host,
-                    attempts,
-                    exc,
-                )
                 raise ConfigEntryAuthFailed from exc
 
-    async def fetch_all_data(self, _: datetime | None = None) -> None:
+    async def fetch_all_data(self) -> None:
         if not self.router_api.logged_in:
             try:
                 await self.refresh_session_token()
             except ConfigEntryAuthFailed:
                 raise
-            except (APIClientError, ClientError, TimeoutError, OSError):
+            except APIClientError, ClientError, TimeoutError, OSError:
                 _LOGGER.debug(
                     "Proactive token refresh failed for %s; will retry during API calls",
                     self._host,
@@ -524,10 +555,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
             try:
                 if (now - last_upgrade_check).total_seconds() >= 86400:
                     run_upgrade_check = True
-            except (TypeError, AttributeError):
+            except TypeError, AttributeError:
                 run_upgrade_check = True
         if run_upgrade_check:
-            tasks.insert(2, self.fetch_upgrade_info())
+            tasks.append(self.fetch_upgrade_info())
 
         if self.feature_enabled(FEATURE_WG_CLIENT):
             tasks.append(self.fetch_wireguard_clients())
@@ -636,6 +667,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self.parallel_requests:
             results = await asyncio.gather(*tasks, return_exceptions=True)
             for result in results:
+                if isinstance(result, ConfigEntryAuthFailed):
+                    raise result
                 if isinstance(result, Exception):
                     _LOGGER.debug(
                         "Parallel fetch raised: %s",
@@ -654,40 +687,87 @@ class GLinetHub(DataUpdateCoordinator[None]):
         else:
             self._sms_messages = {}
 
-    async def _async_poll_update(self, _: datetime | None = None) -> None:
-        await self.async_refresh()
+    async def _invoke_api(
+        self, api_callable: Callable[[], Awaitable[T]], *, action: str | None = None
+    ) -> T | None:
+        """Run a router call, recording connection problems.
 
-    async def _invoke_api(self, api_callable: Callable[[], Awaitable[T]]) -> T | None:
+        Pass ``action`` for anything the user triggered. A failed action is
+        raised so Home Assistant reports it, while polling reads keep returning
+        ``None`` and let the coordinator mark the entities unavailable.
+        """
         try:
             if self._token_error or self._connect_error:
                 await self.refresh_session_token()
             response = await api_callable()
-        except TimeoutError:
+        except (TimeoutError, ClientError, OSError) as err:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s did not respond in time", self._host)
+                _LOGGER.info("GL.iNet router %s did not respond in time", self._host, exc_info=True)
             self._connect_error = True
+            self._unreachable = True
+            if action:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="action_no_response",
+                    translation_placeholders={"host": self._host, "action": action},
+                ) from err
             return None
-        except (TokenError, AuthenticationError):
+        except (TokenError, AuthenticationError) as err:
             if not self._connect_error:
-                _LOGGER.warning(
+                _LOGGER.info(
                     "GL.iNet router %s rejected the token or access was denied; "
                     "a reauthentication will be attempted",
                     self._host,
+                    exc_info=True,
                 )
             self._connect_error = True
             self._token_error = True
+            if action:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="action_credentials_rejected",
+                    translation_placeholders={"host": self._host, "action": action},
+                ) from err
             return None
-        except NonZeroResponse:
+        except NonZeroResponse as err:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned a router error response", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned a router error response",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
+            if action:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="action_router_error",
+                    translation_placeholders={
+                        "host": self._host,
+                        "action": action,
+                        "error": str(err),
+                    },
+                ) from err
             return None
         except ConfigEntryAuthFailed:
             raise
-        except Exception:
+        except Exception as err:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned an unexpected error", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned an unexpected error",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
+            if action:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="action_failed",
+                    translation_placeholders={
+                        "host": self._host,
+                        "action": action,
+                        "error": str(err),
+                    },
+                ) from err
             return None
 
         if self._token_error:
@@ -696,24 +776,25 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self._connect_error:
             self._connect_error = False
             _LOGGER.info("Reconnected to GL.iNet router %s", self._host)
+        self._unreachable = False
         return response
 
     async def _invoke_optional_api(self, api_callable: Callable[[], Awaitable[T]]) -> T | None:
         try:
             return await api_callable()
-        except (TokenError, AuthenticationError):
+        except TokenError, AuthenticationError:
             self._token_error = True
             return None
-        except (APIClientError, OSError, TimeoutError, ValueError, NonZeroResponse):
+        except APIClientError, OSError, TimeoutError, ValueError, NonZeroResponse:
             _LOGGER.debug("Optional GL.iNet router API is unavailable", exc_info=True)
             return None
 
     async def reboot(self, delay: int = 0) -> None:
-        await self._invoke_api(lambda: self.router_api.system.reboot(delay))
+        await self._invoke_api(lambda: self.router_api.system.reboot(delay), action="reboot")
 
     async def fetch_system_status(self) -> None:
         response = await self._invoke_api(self.router_api.system.get_status)
-        if response:
+        if response is not None:
             self._system_status = response
 
     async def fetch_kmwan_status(self) -> None:
@@ -729,11 +810,15 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return response or {}
 
     async def set_mwan3_config(self, config: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.mwan3.set_config(config))
+        await self._invoke_api(
+            lambda: self.router_api.mwan3.set_config(config), action="set mwan3 config"
+        )
         await self.fetch_kmwan_status()
 
     async def set_mwan3_interface(self, interface: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.mwan3.set_interface(interface))
+        await self._invoke_api(
+            lambda: self.router_api.mwan3.set_interface(interface), action="set mwan3 interface"
+        )
         await self.fetch_kmwan_status()
 
     async def get_kmwan_config(self) -> dict[str, Any]:
@@ -745,15 +830,22 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return response or {}
 
     async def set_kmwan_config(self, config: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.kmwan.set_config(config))
+        await self._invoke_api(
+            lambda: self.router_api.kmwan.set_config(config), action="set kmwan config"
+        )
         await self.fetch_kmwan_status()
 
     async def set_kmwan_interface(self, interface: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.kmwan.set_interface(interface))
+        await self._invoke_api(
+            lambda: self.router_api.kmwan.set_interface(interface), action="set kmwan interface"
+        )
         await self.fetch_kmwan_status()
 
     async def set_kmwan_sensitivity(self, sensitivity: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.kmwan.set_sensitivity(sensitivity))
+        await self._invoke_api(
+            lambda: self.router_api.kmwan.set_sensitivity(sensitivity),
+            action="set kmwan sensitivity",
+        )
         await self.fetch_kmwan_status()
 
     async def fetch_upgrade_info(self) -> None:
@@ -780,7 +872,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 params[key] = value
         if "url" not in params or "id" not in params:
             raise ValueError("Firmware download URL is unavailable")
-        await self._invoke_api(lambda: self.router_api.upgrade.upgrade_online(params))
+        await self._invoke_api(
+            lambda: self.router_api.upgrade.upgrade_online(params), action="upgrade firmware"
+        )
         await self.fetch_upgrade_info()
 
     async def fetch_firewall_rules(self) -> None:
@@ -804,12 +898,16 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._zone_list = response or {}
 
     async def add_firewall_rule(self, params: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.firewall.add_rule(params))
+        await self._invoke_api(
+            lambda: self.router_api.firewall.add_rule(params), action="add firewall rule"
+        )
         await self.fetch_firewall_rules()
 
     async def remove_firewall_rule(self, rule_id: str) -> None:
         params = {"id": rule_id}
-        await self._invoke_api(lambda: self.router_api.firewall.remove_rule(params))
+        await self._invoke_api(
+            lambda: self.router_api.firewall.remove_rule(params), action="remove firewall rule"
+        )
         await self.fetch_firewall_rules()
 
     async def get_firewall_rule_summaries(self) -> list[dict[str, str | None]]:
@@ -823,7 +921,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         ]
 
     async def add_port_forward(self, params: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.firewall.add_port_forward(params))
+        await self._invoke_api(
+            lambda: self.router_api.firewall.add_port_forward(params), action="add port forward"
+        )
         await self.fetch_port_forwards()
 
     async def remove_port_forward(
@@ -836,15 +936,22 @@ class GLinetHub(DataUpdateCoordinator[None]):
             params["all"] = True
         elif rule_id:
             params["id"] = rule_id
-        await self._invoke_api(lambda: self.router_api.firewall.remove_port_forward(params))
+        await self._invoke_api(
+            lambda: self.router_api.firewall.remove_port_forward(params),
+            action="remove port forward",
+        )
         await self.fetch_port_forwards()
 
     async def set_dmz_config(self, enabled: bool, dest_ip: str | None = None) -> None:
-        await self._invoke_api(lambda: self.router_api.firewall.set_dmz(enabled, dest_ip))
+        await self._invoke_api(
+            lambda: self.router_api.firewall.set_dmz(enabled, dest_ip), action="set dmz config"
+        )
         await self.fetch_dmz_config()
 
     async def set_wan_access(self, config: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.firewall.set_wan_access(config))
+        await self._invoke_api(
+            lambda: self.router_api.firewall.set_wan_access(config), action="set wan access"
+        )
         await self.fetch_wan_access()
 
     async def get_mcu_battery_config(self) -> dict[str, Any]:
@@ -853,7 +960,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return self._mcu_battery_config
 
     async def set_mcu_battery_config(self, config: dict[str, Any]) -> None:
-        await self._invoke_api(lambda: self.router_api.mcu.set_battery_config(config))
+        await self._invoke_api(
+            lambda: self.router_api.mcu.set_battery_config(config), action="set mcu battery config"
+        )
         await self.get_mcu_battery_config()
 
     async def get_mcu_oled_config(self) -> dict[str, Any]:
@@ -867,7 +976,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if not isinstance(current_display, dict):
             current_display = {}
         config = {"screen_display": current_display | screen_display}
-        await self._invoke_api(lambda: self.router_api.mcu.set_oled_config(config))
+        await self._invoke_api(
+            lambda: self.router_api.mcu.set_oled_config(config), action="set mcu oled config"
+        )
         await self.get_mcu_oled_config()
 
     async def fetch_access_control_config(self) -> None:
@@ -896,7 +1007,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._parental_status = ParentalStatus.from_api_response(config, status, mode)
 
     async def set_parental_control_enabled(self, enabled: bool) -> None:
-        await self._invoke_api(lambda: self.router_api.parental_control.set_config(enabled))
+        await self._invoke_api(
+            lambda: self.router_api.parental_control.set_config(enabled),
+            action="set parental control enabled",
+        )
         await self.fetch_parental_control_status()
 
     async def set_group_enabled(self, group_id: str, enabled: bool) -> None:
@@ -904,7 +1018,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         params = group.with_updates(enable=enabled, enabled=enabled) if group else {}
         params.pop("id", None)
         await self._invoke_api(
-            lambda: self.router_api.parental_control.set_group(group_id, **params)
+            lambda: self.router_api.parental_control.set_group(group_id, **params),
+            action="set group enabled",
         )
         await self.fetch_parental_control_status()
 
@@ -922,20 +1037,29 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 rule_id=rule_id,
                 group_id=group_id,
                 manual_stop=False,
-            )
+            ),
+            action="set temporary override",
         )
         await self.fetch_parental_control_status()
 
     async def set_parental_mode(self, mode: int) -> None:
-        await self._invoke_api(lambda: self.router_api.parental_control.set_mode(mode))
+        await self._invoke_api(
+            lambda: self.router_api.parental_control.set_mode(mode), action="set parental mode"
+        )
         await self.fetch_parental_control_status()
 
     async def update_parental_signatures(self) -> None:
-        await self._invoke_api(self.router_api.parental_control.update)
+        await self._invoke_api(
+            self.router_api.parental_control.update,
+            action="update parental control signatures",
+        )
 
     async def set_access_control_mode(self, mode: str) -> None:
         macs = self._white_mac if mode == "white" else self._black_mac
-        await self._invoke_api(lambda: self.router_api.black_white_list.set_config(mode, macs))
+        await self._invoke_api(
+            lambda: self.router_api.black_white_list.set_config(mode, macs),
+            action="set access control mode",
+        )
         await self.fetch_access_control_config()
 
     async def set_single_device_block(self, mac: str, block: bool) -> None:
@@ -947,7 +1071,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 mode,
                 operate,
                 mac.lower(),
-            )
+            ),
+            action="set single device block",
         )
         await self.fetch_access_control_config()
 
@@ -958,7 +1083,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
         params.pop("id", None)
         await self._invoke_api(
-            lambda: self.router_api.parental_control.set_group(group_id, **params)
+            lambda: self.router_api.parental_control.set_group(group_id, **params),
+            action="set group schedules enabled",
         )
         await self.fetch_parental_control_status()
 
@@ -983,7 +1109,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     lambda group=group, params=params: self.router_api.parental_control.set_group(  # type: ignore[misc]
                         group.id,
                         **params,
-                    )
+                    ),
+                    action="assign device to parental group",
                 )
         await self.fetch_parental_control_status()
 
@@ -1001,7 +1128,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
         self._all_connected_clients = connected_devices
 
-        consider_home = self._options.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME.total_seconds())
+        consider_home = int(
+            self._settings.get(CONF_CONSIDER_HOME, DEFAULT_CONSIDER_HOME.total_seconds())
+        )
         for device_mac, device in self._devices.items():
             device.apply_update(connected_devices.get(device_mac), consider_home)
 
@@ -1010,10 +1139,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if device_mac in self._devices:
                 continue
 
-            existing_device = dev_reg.async_get_device_by_connection(
-                (CONNECTION_NETWORK_MAC, format_mac(device_mac)),
-                self._entry.entry_id,
+            # Look the device up across every integration, not just this entry.
+            # A device Home Assistant already knows (a smart plug, a camera hub)
+            # should get router entities even when "Discover unknown devices" is
+            # off; that option is about strangers, not about known hardware.
+            existing_devices = dev_reg.async_get_devices(
+                connections={(CONNECTION_NETWORK_MAC, format_mac(device_mac))}
             )
+            existing_device = existing_devices[0] if existing_devices else None
 
             if not existing_device:
                 if not self._unknown_device_allowed(device_mac):
@@ -1058,15 +1191,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             device = self._devices.pop(mac)
             entities = er.async_entries_for_config_entry(entity_registry, self._entry.entry_id)
             for entry in entities:
-                if (
-                    entry.unique_id == mac
-                    or entry.unique_id.startswith(f"glinet_client_sensor/{mac}/")
-                    or entry.unique_id
-                    in {
-                        f"glinet_switch/{mac}/internet_access",
-                        f"glinet_select/{mac}/parental_control_group",
-                    }
-                ):
+                if entry.unique_id == mac or entry.unique_id.startswith(f"uid/client/{mac}/"):
                     entity_registry.async_remove(entry.entity_id)
             ha_device = device_registry.async_get_device_by_connection(
                 (CONNECTION_NETWORK_MAC, format_mac(mac)),
@@ -1080,6 +1205,19 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if self._token_error or self._connect_error:
                 await self.refresh_session_token()
             response = await self.router_api.wifi.get_interfaces()
+        except ConfigEntryAuthFailed:
+            raise
+        except TokenError, AuthenticationError:
+            if not self._connect_error:
+                _LOGGER.info(
+                    "GL.iNet router %s rejected the token or access was denied; "
+                    "a reauthentication will be attempted",
+                    self._host,
+                    exc_info=True,
+                )
+            self._connect_error = True
+            self._token_error = True
+            return
         except NonZeroResponse as err:
             message = str(err)
             if "-32601" in message and "Method not found" in message:
@@ -1093,27 +1231,26 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 self._wifi_ifaces = {}
                 return
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned a router error response", self._host)
-            self._connect_error = True
-            return
-        except TimeoutError:
-            if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s did not respond in time", self._host)
-            self._connect_error = True
-            return
-        except (TokenError, AuthenticationError):
-            if not self._connect_error:
-                _LOGGER.warning(
-                    "GL.iNet router %s rejected the token or access was denied; "
-                    "a reauthentication will be attempted",
+                _LOGGER.info(
+                    "GL.iNet router %s returned a router error response",
                     self._host,
+                    exc_info=True,
                 )
             self._connect_error = True
-            self._token_error = True
+            return
+        except TimeoutError, ClientError, OSError:
+            if not self._connect_error:
+                _LOGGER.info("GL.iNet router %s did not respond in time", self._host, exc_info=True)
+            self._connect_error = True
+            self._unreachable = True
             return
         except Exception:
             if not self._connect_error:
-                _LOGGER.exception("GL.iNet router %s returned an unexpected error", self._host)
+                _LOGGER.info(
+                    "GL.iNet router %s returned an unexpected error",
+                    self._host,
+                    exc_info=True,
+                )
             self._connect_error = True
             return
 
@@ -1123,6 +1260,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if self._connect_error:
             self._connect_error = False
             _LOGGER.info("Reconnected to GL.iNet router %s", self._host)
+        self._unreachable = False
 
         if not response:
             return
@@ -1141,7 +1279,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     async def set_wifi_interface_enabled(self, iface_name: str, enabled: bool) -> None:
         await self._invoke_api(
-            lambda: self.router_api.wifi.set_interface_enabled(iface_name, enabled)
+            lambda: self.router_api.wifi.set_interface_enabled(iface_name, enabled),
+            action="set wifi interface enabled",
         )
         await self.fetch_wifi_interfaces()
 
@@ -1185,13 +1324,15 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     async def start_vpn_client(self, group_id: int, peer_id: int) -> None:
         await self._invoke_api(
-            lambda: self.router_api.wg_client.start_wireguard_client(group_id, peer_id)
+            lambda: self.router_api.wg_client.start_wireguard_client(group_id, peer_id),
+            action="start vpn client",
         )
         await self.fetch_wireguard_clients()
 
     async def stop_vpn_client(self, group_id: int, peer_id: int) -> None:
         await self._invoke_api(
-            lambda: self.router_api.wg_client.stop_wireguard_client(group_id, peer_id)
+            lambda: self.router_api.wg_client.stop_wireguard_client(group_id, peer_id),
+            action="stop vpn client",
         )
         await self.fetch_wireguard_clients()
 
@@ -1209,8 +1350,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         if api is None or self._dashboard_vpn_client() is None:
             return False
         try:
-            return await api._is_firmware_at_least((4, 9, 0, 0))
-        except (APIClientError, OSError, ValueError):
+            return cast("bool", await api._is_firmware_at_least((4, 9, 0, 0)))
+        except APIClientError, OSError, ValueError:
             return False
 
     async def fetch_vpn_tunnels(self) -> None:
@@ -1235,7 +1376,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 continue
             try:
                 tunnel = VpnTunnel.from_api_response(raw, is_default=True)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if tunnel.tunnel_id:
                 tunnels[tunnel.tunnel_id] = tunnel
@@ -1245,7 +1386,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 continue
             try:
                 tunnel = VpnTunnel.from_api_response(raw, is_default=False)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if tunnel.tunnel_id:
                 tunnels[tunnel.tunnel_id] = tunnel
@@ -1283,18 +1424,22 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
         try:
             async_dispatcher_send(self.hass, self.event_vpn_tunnels_updated, set(tunnels.keys()))
-        except (RuntimeError, ValueError, TypeError, AttributeError, KeyError):
+        except RuntimeError, ValueError, TypeError, AttributeError, KeyError:
             _LOGGER.debug("Failed to dispatch vpn tunnels updated event", exc_info=True)
 
     async def set_vpn_tunnel(self, tunnel_id: int, enabled: bool) -> None:
         vpn_client = self._dashboard_vpn_client()
         if vpn_client is None:
-            raise RuntimeError("VPN dashboard is not available on this firmware")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="vpn_dashboard_unavailable",
+            )
         await self._invoke_api(
             lambda: vpn_client.set_tunnel(
                 tunnel_id=int(tunnel_id),
                 enabled=bool(enabled),
-            )
+            ),
+            action="set vpn tunnel",
         )
         await self.fetch_vpn_tunnels()
         if self.feature_enabled(FEATURE_WG_CLIENT):
@@ -1311,11 +1456,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._wg_server_peers = response.get("peers") or []
 
     async def start_wg_server(self) -> None:
-        await self._invoke_api(self.router_api.wg_server.start)
+        await self._invoke_api(self.router_api.wg_server.start, action="start wg server")
         await self.fetch_wg_server_status()
 
     async def stop_wg_server(self) -> None:
-        await self._invoke_api(self.router_api.wg_server.stop)
+        await self._invoke_api(self.router_api.wg_server.stop, action="stop wg server")
         await self.fetch_wg_server_status()
 
     async def fetch_ovpn_clients(self) -> None:
@@ -1388,7 +1533,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         tunnel_id = client.tunnel_id if client else None
 
         await self._invoke_api(
-            lambda: self.router_api.ovpn_client.start(group_id, client_id, tunnel_id)
+            lambda: self.router_api.ovpn_client.start(group_id, client_id, tunnel_id),
+            action="start ovpn client",
         )
         await self.fetch_ovpn_clients()
 
@@ -1396,7 +1542,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self, group_id: int, client_id: int, tunnel_id: int | None = None
     ) -> None:
         await self._invoke_api(
-            lambda: self.router_api.ovpn_client.stop(group_id, client_id, tunnel_id)
+            lambda: self.router_api.ovpn_client.stop(group_id, client_id, tunnel_id),
+            action="stop ovpn client",
         )
         await self.fetch_ovpn_clients()
 
@@ -1407,7 +1554,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             await self._invoke_api(
                 lambda conn=conn: self.router_api.ovpn_client.stop(  # type: ignore[misc]
                     conn.group_id, conn.client_id, conn.tunnel_id
-                )
+                ),
+                action="stop all ovpns",
             )
         await self.fetch_ovpn_clients()
 
@@ -1422,11 +1570,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._ovpn_server_users = users_response or []
 
     async def start_ovpn_server(self) -> None:
-        await self._invoke_api(self.router_api.ovpn_server.start)
+        await self._invoke_api(self.router_api.ovpn_server.start, action="start ovpn server")
         await self.fetch_ovpn_server_status()
 
     async def stop_ovpn_server(self) -> None:
-        await self._invoke_api(self.router_api.ovpn_server.stop)
+        await self._invoke_api(self.router_api.ovpn_server.stop, action="stop ovpn server")
         await self.fetch_ovpn_server_status()
 
     async def fetch_tailscale_state(self) -> None:
@@ -1440,11 +1588,11 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._tailscale_connection = details["connection"] == TailscaleConnection.CONNECTED
 
     async def connect_tailscale(self) -> None:
-        await self._invoke_api(self.router_api.tailscale.connect)
+        await self._invoke_api(self.router_api.tailscale.connect, action="connect tailscale")
         await self.fetch_tailscale_state()
 
     async def disconnect_tailscale(self) -> None:
-        await self._invoke_api(self.router_api.tailscale.disconnect)
+        await self._invoke_api(self.router_api.tailscale.disconnect, action="disconnect tailscale")
         await self.fetch_tailscale_state()
 
     @property
@@ -1465,7 +1613,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             await self._invoke_api(
                 lambda: self.router_api.zerotier.set_config(
                     {"enabled": True, "id": status.network_id}
-                )
+                ),
+                action="start zerotier",
             )
             await self.fetch_zerotier_status()
 
@@ -1475,7 +1624,8 @@ class GLinetHub(DataUpdateCoordinator[None]):
             await self._invoke_api(
                 lambda: self.router_api.zerotier.set_config(
                     {"enabled": False, "id": status.network_id}
-                )
+                ),
+                action="stop zerotier",
             )
             await self.fetch_zerotier_status()
 
@@ -1485,11 +1635,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     async def fetch_led_status(self) -> None:
         response = await self._invoke_optional_api(self.router_api.led.get_config)
-        if response:
+        if response is not None:
             self._led_enabled = response.get("led_enable")
 
     async def set_led_enabled(self, enabled: bool) -> None:
-        await self._invoke_api(lambda: self.router_api.led.set_config({"led_enable": enabled}))
+        await self._invoke_api(
+            lambda: self.router_api.led.set_config({"led_enable": enabled}),
+            action="set led enabled",
+        )
         await self.fetch_led_status()
 
     async def fetch_adguard_status(self) -> None:
@@ -1504,13 +1657,19 @@ class GLinetHub(DataUpdateCoordinator[None]):
     async def set_adguard_enabled(self, enabled: bool) -> None:
         current = self._adguard_status
         dns_enabled = current.dns_enabled if current else False
-        await self._invoke_api(lambda: self.router_api.adguard.set_config(enabled, dns_enabled))
+        await self._invoke_api(
+            lambda: self.router_api.adguard.set_config(enabled, dns_enabled),
+            action="set adguard enabled",
+        )
         await self.fetch_adguard_status()
 
     async def set_adguard_dns_enabled(self, dns_enabled: bool) -> None:
         current = self._adguard_status
         enabled = current.enabled if current else False
-        await self._invoke_api(lambda: self.router_api.adguard.set_config(enabled, dns_enabled))
+        await self._invoke_api(
+            lambda: self.router_api.adguard.set_config(enabled, dns_enabled),
+            action="set adguard dns enabled",
+        )
         await self.fetch_adguard_status()
 
     async def fetch_cellular_status(self) -> None:
@@ -1528,13 +1687,19 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
         if not self.is_firmware_4_9_or_above:
             for modem in modems:
-                modem["cell_info"] = await self._invoke_optional_api(
-                    lambda bus=modem["bus"]: self.router_api.modem.get_serving_cell(bus)
-                ) or modem.get("cell_info", {})
+                bus_id: str = modem["bus"]
+
+                async def _fetch_cells(bus: str = bus_id) -> Any:
+                    return await self.router_api.modem.get_serving_cells(bus)
+
+                cells = await self._invoke_optional_api(_fetch_cells)
+                modem.update(_merge_cells_by_rat(modem, cells))
         self._modems = {_modem_key(modem): modem for modem in modems if modem.get("bus")}
 
         if self.is_firmware_4_9_or_above and self._modems:
             await self._apply_49_sim_config_to_modems(self._modems)
+
+        await self._async_fetch_slot_configs()
 
         default_modem = _select_sms_modem(self._modems)
         self._default_modem_bus = str(default_modem.get("bus")) if default_modem else None
@@ -1544,8 +1709,93 @@ class GLinetHub(DataUpdateCoordinator[None]):
             "default_bus": self._default_modem_bus,
             "default_slot": self._default_modem_slot,
         }
+        await self._async_refresh_cellular_rat_sensors()
 
         await self.fetch_traffic_config()
+
+    async def _async_fetch_slot_configs(self) -> None:
+        """Read the dual-SIM slot configuration for every modem bus.
+
+        ``slot_config`` reports ``sim1``/``sim2`` objects only for the slots the
+        modem actually has, so it is the reliable way to tell a dual-SIM router
+        from a single-SIM one.
+        """
+        configs: dict[str, dict[str, Any]] = {}
+        for modem in self._modems.values():
+            bus = modem.get("bus")
+            if not bus:
+                continue
+            bus_id = str(bus)
+
+            async def _fetch(target_bus: str = bus_id) -> Any:
+                return await self.router_api.modem.get_slot_config(target_bus)
+
+            response = await self._invoke_optional_api(_fetch)
+            if isinstance(response, dict) and response:
+                configs[bus_id] = response
+
+        # Cache only when the capability is actually known; a firmware that does
+        # not implement slot_config returns None and must not clear the state.
+        if configs:
+            self._slot_configs = configs
+
+    @property
+    def cellular_rats_seen(self) -> set[str]:
+        """Radios the modem has served since the integration loaded."""
+        return self._cellular_rats_seen
+
+    def consume_removed_cellular_rat_keys(self) -> set[str]:
+        """Return and clear the per-RAT sensors the cleanup rules removed."""
+        removed: set[str] = getattr(self, "_removed_cellular_rat_keys", None) or set()
+        self._removed_cellular_rat_keys = set()
+        return removed
+
+    @property
+    def installed_sim_slots(self) -> list[int]:
+        """Return the SIM slot numbers the modem physically has."""
+        for config in self._slot_configs.values():
+            slots = []
+            if isinstance(config.get("sim1"), dict):
+                slots.append(1)
+            if isinstance(config.get("sim2"), dict):
+                slots.append(2)
+            if slots:
+                return slots
+        return []
+
+    @property
+    def supports_sim_switch(self) -> bool:
+        """True only when more than one SIM slot is present."""
+        return len(self.installed_sim_slots) > 1
+
+    @property
+    def current_sim_slot(self) -> int | None:
+        """Return the active SIM slot, if the firmware reports one."""
+        for config in self._slot_configs.values():
+            value = str(config.get("current_sim") or "").strip()
+            if value.isdigit():
+                return int(value)
+        return None
+
+    async def async_select_sim_slot(self, slot: int) -> None:
+        """Switch the active SIM slot."""
+        if slot not in self.installed_sim_slots:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sim_slot_unavailable",
+                translation_placeholders={"slot": str(slot)},
+            )
+        bus = self._default_modem_bus or next(iter(self._slot_configs), None)
+        if bus is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_modem_missing",
+            )
+        await self._invoke_api(
+            lambda: self.router_api.modem.set_current_sim(bus, str(slot)),
+            action="switch SIM slot",
+        )
+        await self._async_fetch_slot_configs()
 
     async def fetch_traffic_config(self) -> None:
         bus = self._traffic_config_bus()
@@ -1571,10 +1821,23 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._traffic_config_save_to_flash = save_to_flash
         self._refresh_cellular_limit_cleanup_rule()
         await self._async_cleanup_orphaned_sensor_entities()
-        async_dispatcher_send(self.hass, self.event_cellular_traffic_config_updated)
+        self._dispatch(self.event_cellular_traffic_config_updated)
+
+    def _dispatch(self, signal: str, *args: Any) -> None:
+        """Send a platform signal, skipping entries that no platform is watching.
+
+        ``hass`` is supplied by Home Assistant to ``DataUpdateCoordinator``; the
+        guard only matters for code paths that run before the platforms attach.
+        """
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return
+        async_dispatcher_send(hass, signal, *args)
 
     async def _async_cleanup_orphaned_sensor_entities(self) -> None:
         rules = getattr(self, "_entity_cleanup_rules", None) or []
+        if not rules:
+            return
         entity_registry = er.async_get(self.hass)
         entries = er.async_entries_for_config_entry(entity_registry, self._entry.entry_id)
         for rule in rules:
@@ -1588,10 +1851,70 @@ class GLinetHub(DataUpdateCoordinator[None]):
                     entry.entity_id,
                     rule.description,
                 )
+                prefix = f"uid/{getattr(self, '_factory_mac', '')}/"
+                if entry.unique_id.startswith(prefix):
+                    removed_key = entry.unique_id[len(prefix) :]
+                    if removed_key in CELLULAR_RAT_SENSOR_KEYS:
+                        removed_keys = getattr(self, "_removed_cellular_rat_keys", None)
+                        if removed_keys is None:
+                            removed_keys = self._removed_cellular_rat_keys = set()
+                        removed_keys.add(removed_key)
                 entity_registry.async_remove(entry.entity_id)
 
+    async def _async_refresh_cellular_rat_sensors(self) -> None:
+        """Re-evaluate per-RAT sensor applicability after a cellular refresh."""
+        self._refresh_cellular_rat_cleanup_rule()
+        await self._async_cleanup_orphaned_sensor_entities()
+        self._dispatch(self.event_cellular_status_updated)
+
+    def _refresh_cellular_rat_cleanup_rule(self) -> None:
+        """Remove per-RAT sensors for radios the modem is not using."""
+        rules = getattr(self, "_entity_cleanup_rules", None)
+        if rules is None or not self.feature_enabled(FEATURE_CELLULAR):
+            return
+        prefix = f"uid/{getattr(self, '_factory_mac', '')}/"
+        rat_keys = CELLULAR_RAT_SENSOR_KEYS
+        present = _present_cellular_rats(self._cellular_status)
+        seen = getattr(self, "_cellular_rats_seen", None)
+        missing: dict[str, int] = getattr(self, "_cellular_rats_missing", {})
+        self._cellular_rats_seen = seen = set() if seen is None else seen
+        self._cellular_rats_missing = missing
+        if present:
+            seen |= present
+        # A serving radio can vanish for a single poll while the modem
+        # re-registers on the network. Removing its entities on that first miss
+        # used to be permanent, so wait for a sustained absence instead.
+        for rat in set(rat_keys.values()):
+            if not present or rat in present:
+                missing.pop(rat, None)
+            else:
+                missing[rat] = missing.get(rat, 0) + 1
+        vanished = {rat for rat, misses in missing.items() if misses >= 3}
+
+        def _matches(entry: RegistryEntry) -> bool:
+            if not entry.unique_id.startswith(prefix):
+                return False
+            return entry.unique_id[len(prefix) :] in rat_keys
+
+        def _should_keep(entry: RegistryEntry) -> bool:
+            rat = rat_keys[entry.unique_id[len(prefix) :]]
+            if not present:
+                return True
+            return rat not in vanished
+
+        self._entity_cleanup_rules = [
+            rule for rule in rules if rule.description != "cellular radio not in use"
+        ]
+        self._entity_cleanup_rules.append(
+            EntityCleanupRule(
+                description="cellular radio not in use",
+                matches=_matches,
+                should_keep=_should_keep,
+            )
+        )
+
     def _refresh_cellular_limit_cleanup_rule(self) -> None:
-        prefix = f"glinet_sensor/{self._factory_mac}/cellular_traffic_sim_"
+        prefix = f"uid/{self._factory_mac}/cellular_traffic_sim_"
         limit_keys = {"data_limit", "days_until_reset"}
         sim_data = self._traffic_sim_data
 
@@ -1611,7 +1934,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 return True
             try:
                 slot = int(parts[0])
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 return True
             sim_type = parts[1]
             record = sim_data.get(slot)
@@ -1666,8 +1989,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         modem: dict[str, Any],
         sim_response: dict[str, Any],
     ) -> None:
+        # The router can answer with a non-dict payload despite the annotation.
         if not isinstance(sim_response, dict):
-            return
+            return  # type: ignore[unreachable]
         modem_iccid = str(modem.get("iccid") or "")
         chosen: dict[str, Any] | None = None
         if modem_iccid and modem_iccid in sim_response:
@@ -1698,7 +2022,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         )
         for key in sim_fields:
             value = chosen.get(key)
-            if value is not None and key not in simcard:
+            if value is not None:
                 simcard[key] = value
         modem["simcard"] = simcard
 
@@ -1715,24 +2039,35 @@ class GLinetHub(DataUpdateCoordinator[None]):
             self._repeater_config = response
 
     async def set_repeater_auto_switch(self, enabled: bool) -> None:
-        await self._invoke_api(lambda: self.router_api.repeater.set_config({"auto": enabled}))
+        await self._invoke_api(
+            lambda: self.router_api.repeater.set_config({"auto": enabled}),
+            action="set repeater auto switch",
+        )
         await self.fetch_repeater_config()
 
     async def set_repeater_smart_reconnect(self, enabled: bool) -> None:
         await self._invoke_api(
-            lambda: self.router_api.repeater.set_config({"smart_reconnect": enabled})
+            lambda: self.router_api.repeater.set_config({"smart_reconnect": enabled}),
+            action="set repeater smart reconnect",
         )
         await self.fetch_repeater_config()
 
     async def set_repeater_bare_mode(self, enabled: bool) -> None:
         if enabled:
-            await self._invoke_api(self.router_api.repeater.enter_bare_mode)
+            await self._invoke_api(
+                self.router_api.repeater.enter_bare_mode, action="set repeater bare mode"
+            )
         else:
-            await self._invoke_api(self.router_api.repeater.exit_bare_mode)
+            await self._invoke_api(
+                self.router_api.repeater.exit_bare_mode, action="set repeater bare mode"
+            )
         await self.fetch_repeater_status()
 
     async def set_repeater_band(self, band: str | None) -> None:
-        await self._invoke_api(lambda: self.router_api.repeater.set_config({"lock_band": band}))
+        await self._invoke_api(
+            lambda: self.router_api.repeater.set_config({"lock_band": band}),
+            action="set repeater band",
+        )
         await self.fetch_repeater_config()
 
     async def fetch_fan_status(self) -> None:
@@ -1744,11 +2079,15 @@ class GLinetHub(DataUpdateCoordinator[None]):
         self._fan_status = FanStatus.from_api_response(status, config or {})
 
     async def set_fan_temperature(self, temperature: int) -> None:
-        await self._invoke_api(lambda: self.router_api.fan.set_config(temperature))
+        await self._invoke_api(
+            lambda: self.router_api.fan.set_config(temperature), action="set fan temperature"
+        )
         await self.fetch_fan_status()
 
     async def test_fan(self, duration: int = 10) -> None:
-        await self._invoke_api(lambda: self.router_api.fan.set_test(test=True, time=duration))
+        await self._invoke_api(
+            lambda: self.router_api.fan.set_test(test=True, time=duration), action="test fan"
+        )
 
     async def scan_wifi_networks(
         self,
@@ -1802,11 +2141,13 @@ class GLinetHub(DataUpdateCoordinator[None]):
             params["key"] = password
         if bssid:
             params["bssid"] = bssid
-        await self._invoke_api(lambda: self.router_api.repeater.connect(params))
+        await self._invoke_api(
+            lambda: self.router_api.repeater.connect(params), action="connect to wifi"
+        )
         await self.fetch_repeater_status()
 
     async def disconnect_wifi(self) -> None:
-        await self._invoke_api(self.router_api.repeater.disconnect)
+        await self._invoke_api(self.router_api.repeater.disconnect, action="disconnect wifi")
         await self.fetch_repeater_status()
 
     async def fetch_saved_networks(self) -> None:
@@ -1819,7 +2160,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return response or []
 
     async def remove_saved_wifi_network(self, ssid: str) -> None:
-        await self._invoke_api(lambda: self.router_api.repeater.remove_saved_ap(ssid))
+        await self._invoke_api(
+            lambda: self.router_api.repeater.remove_saved_ap(ssid),
+            action="remove saved wifi network",
+        )
         await self.fetch_saved_networks()
 
     async def fetch_sms_messages(self) -> None:
@@ -1856,23 +2200,29 @@ class GLinetHub(DataUpdateCoordinator[None]):
             bus = self._default_modem_bus
             slot = self._default_modem_slot
         if bus is None:
-            raise RuntimeError("No SMS-capable GL.iNet modem was found")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_modem_missing",
+            )
 
         chunks = [text[i : i + 160] for i in range(0, len(text), 160)]
         for chunk in chunks:
             if slot is None:
 
-                async def api_call(c: str = chunk):
+                async def api_call(c: str = chunk) -> Any:
                     return await self.router_api.modem.send_sms(bus, recipient, c)
 
             else:
 
-                async def api_call(c: str = chunk):
+                async def api_call(c: str = chunk) -> Any:
                     return await self.router_api.modem.send_sms(bus, recipient, c, slot=slot)
 
             response = await self._invoke_optional_api(api_call)
             if response is None:
-                raise RuntimeError("The router did not accept the SMS send request")
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="sms_send_rejected",
+                )
 
         await self.fetch_sms_messages()
 
@@ -1884,12 +2234,20 @@ class GLinetHub(DataUpdateCoordinator[None]):
             await self.fetch_cellular_status()
             bus = self._default_modem_bus
         if bus is None:
-            raise RuntimeError("No GL.iNet modem bus is available for SMS removal")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_modem_bus_missing",
+            )
 
-        async def api_call():
+        async def api_call() -> Any:
             return await self.router_api.modem.remove_sms(bus, scope, message_id)
 
-        await self._invoke_optional_api(api_call)
+        response = await self._invoke_optional_api(api_call)
+        if response is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sms_remove_rejected",
+            )
         if scope == 10 and message_id:
             self._sms_messages.pop(message_id, None)
         else:
@@ -1917,7 +2275,9 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return mac_lower not in filter_set
 
     def apply_option_updates(self, new_options: dict[str, Any]) -> bool:
-        self._options.update(new_options)
+        if dict(new_options) == self._options:
+            return False
+        self._options = dict(new_options)
         self._settings = dict(self._entry.data) | new_options
         scan_seconds = int(self._settings.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         self.update_interval = timedelta(seconds=scan_seconds)
@@ -1925,14 +2285,20 @@ class GLinetHub(DataUpdateCoordinator[None]):
 
     @property
     def device_info(self) -> DeviceInfo:
+        connections = {(CONNECTION_NETWORK_MAC, format_mac(self.device_mac))}
+        try:
+            connections.add((CONNECTION_NETWORK_MAC, compute_mac_offset(self.device_mac, 1)))
+        except ValueError:
+            # The late-init MAC lookup has not completed (or failed); skip the
+            # derived address rather than raising from a plain property.
+            pass
         return DeviceInfo(
             identifiers={(DOMAIN, self.router_id)},
-            connections={
-                (CONNECTION_NETWORK_MAC, format_mac(self.device_mac)),
-                (CONNECTION_NETWORK_MAC, compute_mac_offset(self.device_mac, 1)),
-            },
+            connections=connections,
             name=self.hub_name,
             model=self.router_model or "GL.iNet Router",
+            model_id=self._model if self._model != "UNKNOWN" else None,
+            serial_number=self._serial_number if self._serial_number != "UNKNOWN" else None,
             manufacturer="GL.iNet",
             configuration_url=self._host,
             sw_version=self._sw_version,
@@ -1989,7 +2355,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
             return None
         try:
             return decode_firmware_version(version)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     @property
@@ -2096,7 +2462,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return set(monitors)
 
     @property
-    def cellular_status(self) -> dict[str, Any]:
+    def cellular_status(self) -> Any:
         return self._cellular_status
 
     @property
@@ -2297,3 +2663,7 @@ class GLinetHub(DataUpdateCoordinator[None]):
     @property
     def event_cellular_traffic_config_updated(self) -> str:
         return f"{DOMAIN}-cellular-traffic-config-updated-{self._factory_mac}"
+
+    @property
+    def event_cellular_status_updated(self) -> str:
+        return f"{DOMAIN}-cellular-status-updated-{self._factory_mac}"

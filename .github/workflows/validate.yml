@@ -6,13 +6,24 @@ on:
       - main
   pull_request:
 
-permissions: {}
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate-hacs:
     runs-on: "ubuntu-latest"
+    timeout-minutes: 10
     steps:
+      - name: Check out repository
+        uses: "actions/checkout@v7.0.1"
+
       - name: HACS validation
         uses: "hacs/action@main"
         with:
           category: "integration"
+          # The default comment needs pull-requests: write; keep the token read-only.
+          comment: "false"

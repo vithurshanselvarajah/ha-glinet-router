@@ -4,23 +4,43 @@ from typing import Any
 
 from aiohttp import ClientError
 
-from ..const import FIRMWARE_4_9, LONG_TIMEOUT
-from ..exceptions import APIClientError, NonZeroResponse
+from ..const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR, FIRMWARE_4_9, LONG_TIMEOUT
+from ..exceptions import APIClientError, AuthenticationError, NonZeroResponse
 from ..models import ModemInfo
 from .base import BaseModule
+
+
+def _reraise_auth_error(err: NonZeroResponse) -> None:
+    """Let session failures surface so the coordinator can reauthenticate."""
+    if isinstance(err, AuthenticationError):
+        raise err
+
+
+def _cell_rat(cell: dict[str, Any]) -> str | None:
+    """Classify a serving cell as LTE or NR from its reported mode."""
+    mode = str(cell.get("mode") or "").upper()
+    if "NR" in mode:
+        return CELLULAR_RAT_NR
+    if mode:
+        return CELLULAR_RAT_LTE
+    return None
 
 
 class ModemModule(BaseModule):
     async def get_serving_cell(self, bus: str) -> dict[str, Any]:
         """Read the serving cell, excluding neighbour cells, on legacy firmware."""
+        cells = await self.get_serving_cells(bus)
+        return cells[0] if cells else {}
+
+    async def get_serving_cells(self, bus: str) -> list[dict[str, Any]]:
+        """Read every serving cell, excluding neighbour cells, in router order."""
         response = await self._call("modem", "get_cells_info", {"bus": bus})
         cells = response.get("cells") if isinstance(response, dict) else None
         if not isinstance(cells, list):
-            return {}
-        for cell in cells:
-            if isinstance(cell, dict) and cell.get("type") == "servingcell":
-                return cell
-        return {}
+            return []
+        return [
+            cell for cell in cells if isinstance(cell, dict) and cell.get("type") == "servingcell"
+        ]
 
     async def get_status(self) -> dict[str, Any]:
         if await self._uses_modem_49_api:
@@ -36,6 +56,28 @@ class ModemModule(BaseModule):
 
     async def get_sim_config(self, bus: str) -> dict[str, Any]:
         response = await self._call("modem", "get_sim_config", {"bus": bus})
+        return dict(response)
+
+    async def get_slot_config(self, bus: str) -> dict[str, Any]:
+        """Return the dual-SIM slot configuration.
+
+        Firmware 4.8 exposes this as ``slot_config``; the ``sim_switch`` name
+        seen in older notes does not exist and answers ``Method not found``.
+        """
+        response = await self._call("modem", "get_slot_config", {"bus": bus})
+        return dict(response)
+
+    async def set_current_sim(self, bus: str, current_sim: str) -> dict[str, Any]:
+        """Switch the active SIM slot.
+
+        Only ``current_sim`` is sent: the other slot-config fields are failover
+        settings that we must not overwrite just to change the active card.
+        """
+        response = await self._call(
+            "modem",
+            "set_slot_config",
+            {"bus": bus, "current_sim": str(current_sim), "enable_switch": False},
+        )
         return dict(response)
 
     async def get_traffic_config(self, bus: str) -> dict[str, Any]:
@@ -145,7 +187,8 @@ class ModemModule(BaseModule):
         try:
             signals_response = await self._call("modem", "get_signals", {"time": 10})
             signals = _latest_signals_by_slot(dict(signals_response).get("signals", []))
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             signals = {}
 
         network_statuses, network_infos = await self._fetch_networks_49()
@@ -180,11 +223,13 @@ class ModemModule(BaseModule):
     ]:
         try:
             network_status_response = await self._call("modem", "get_network_status", {})
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             network_status_response = {}
         try:
             network_info_response = await self._call("modem", "get_network_info", {})
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             network_info_response = {}
 
         return (
@@ -214,7 +259,8 @@ class ModemModule(BaseModule):
             try:
                 network_status_response = await self._call("modem", "get_network_status", params)
                 network_info_response = await self._call("modem", "get_network_info", params)
-            except NonZeroResponse:
+            except NonZeroResponse as err:
+                _reraise_auth_error(err)
                 return None
             network_status = _first_dict(dict(network_status_response).get("networks"))
             network_info = _first_dict(dict(network_info_response).get("networks"))
@@ -242,6 +288,7 @@ class ModemModule(BaseModule):
                 "ipv6": _normalize_ip_info(network_info.get("ipv6")),
             },
             "cell_info": cell_info,
+            "cellular_rat": _cell_rat(cell_info),
             "traffic_total": network_status.get("traffic_total"),
             "protocol": network_status.get("protocol"),
             "network_interface": network_info.get("network_interface"),
@@ -251,7 +298,7 @@ class ModemModule(BaseModule):
         targets = await self._get_modem_49_targets()
         try:
             network_statuses, network_infos = await self._fetch_networks_49()
-        except (APIClientError, ClientError, TimeoutError, OSError):
+        except APIClientError, ClientError, TimeoutError, OSError:
             network_statuses, network_infos = {}, {}
 
         messages: list[dict[str, Any]] = []
@@ -279,7 +326,8 @@ class ModemModule(BaseModule):
     async def _dispatch_sms_list_49(self, bus: str) -> Any:
         try:
             return await self._call("modem", "get_sms_list", {"bus": bus})
-        except NonZeroResponse:
+        except NonZeroResponse as err:
+            _reraise_auth_error(err)
             return None
 
 
@@ -341,7 +389,7 @@ def _latest_signals_by_slot(signals: Any) -> dict[str, dict[str, Any]]:
 def _signal_timestamp(signal: dict[str, Any]) -> int:
     try:
         return int(signal.get("timestamp", 0))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 

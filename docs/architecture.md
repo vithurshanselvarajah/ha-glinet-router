@@ -7,7 +7,7 @@
 - `custom_components/glinet_router/api`: bundled async API client for `/rpc`.
 - `custom_components/glinet_router/api/models.py`: strongly-typed dataclasses for API responses.
 - `custom_components/glinet_router/config_flow.py`: Home Assistant setup and options flow.
-- `custom_components/glinet_router/hub.py`: runtime state holder and poller.
+- `custom_components/glinet_router/coordinator.py`: runtime state holder and poller (`GLinetHub`), with helpers in `coordinator_helpers.py`.
 - `custom_components/glinet_router/entities`: entity implementations.
 - `custom_components/glinet_router/models.py`: local data models shared by the hub and entities.
 - `custom_components/glinet_router/services.py`: Service registration and handlers.
@@ -17,13 +17,13 @@
 
 1. The config flow validates the router URL and password.
 2. `GLinetHub` authenticates and stores router metadata.
-3. The hub sequentially fetches system status, per-interface WAN status, firmware update metadata, client list, WiFi, fan, LED, WireGuard, OpenVPN, Tailscale, ZeroTier, AdGuard Home, cellular, firewall, parental control, SMS, and repeater state. Using a sequential loop instead of concurrent task execution acts as a native rate-limiter, ensuring the router's lighttpd/nginx server is not overwhelmed with JSON-RPC payloads.
+3. The hub fetches system status, per-interface WAN status, firmware update metadata, client list, WiFi, fan, LED, WireGuard, OpenVPN, Tailscale, ZeroTier, AdGuard Home, cellular, firewall, parental control, SMS, and repeater state. By default it awaits each JSON-RPC call in turn, which acts as a native rate-limiter and keeps the router's lighttpd/nginx server from being overwhelmed. The **Faster updates (parallel fetching)** option switches the same calls to `asyncio.gather` for routers that handle concurrent requests.
 4. Home Assistant entities read their values from the strongly-typed dataclasses in the hub.
 5. Mutating entities and services call the bundled API client, then refresh affected hub state.
 
 ## Polling
 
-The integration uses a user-configurable polling interval (defaulting to 30 seconds, clamped to the 10–300s range by the config flow) managed by a `DataUpdateCoordinator`. This ensures efficient data fetching and automatic entity updates across all platforms without flooding the router.
+The integration polls every 30 seconds by default, managed by a `DataUpdateCoordinator`. The interval is not exposed in the options form, because the value that suits most users is a decision for the integration rather than a per-user setting. An existing `scan_interval` value in the entry options is still honoured, and users who need a different cadence can override it per integration with Home Assistant's custom polling interval support. Automatic entity updates are driven from that single coordinator cycle so the router sees a predictable request rate.
 
 Optional modules (Cellular, SMS, VPNs, WAN policy, AdGuard Home) are handled defensively. If a router does not support an optional API (e.g., no modem present) or if it is disabled in the options flow, the coordinator logs a debug message and skips that data point, ensuring the core integration remains functional.
 
@@ -43,7 +43,7 @@ Per the `runtime-data` quality scale rule, the hub instance is stored on `Config
 
 ## Service Registration
 
-Services are registered in `async_setup_entry` (via `services.async_register_services`) rather than during `async_setup`, so each config entry drives the service registration that owns its router. Services are dynamically added or removed as features are enabled/disabled at the option-flow level, and removal is performed on entry unload.
+Services are registered once in `async_setup` via `services.async_setup_services`, which reads every `glinet_router` config entry and registers or removes each service according to whether any entry has the relevant feature enabled. Adding or removing an entry re-runs that pass, so a second router can enable services the first one did not. The same pass runs on option changes, adding and removing services as features are enabled or disabled.
 
 ## Related Pages
 

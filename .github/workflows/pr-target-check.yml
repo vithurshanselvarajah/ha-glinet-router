@@ -16,6 +16,7 @@ jobs:
   check-target:
     name: Validate PR target branch
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: github.event.pull_request.base.ref == 'main'
     steps:
       - name: Comment and label on wrong-target PR

@@ -3,6 +3,8 @@ from __future__ import annotations
 import types
 from typing import Any
 
+import pytest
+
 from custom_components.glinet_router.const import (
     FEATURE_OVPN_CLIENT,
     FEATURE_WG_CLIENT,
@@ -107,7 +109,7 @@ def _make_hub() -> Any:
 
 
 def test_vpn_tunnels_property_returns_dict() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = _make_hub()._vpn_tunnels
@@ -118,7 +120,7 @@ def test_vpn_tunnels_property_returns_dict() -> None:
 
 
 def test_active_vpn_connections_includes_dashboard_tunnels() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = _make_hub()._vpn_tunnels
@@ -134,7 +136,7 @@ def test_active_vpn_connections_includes_dashboard_tunnels() -> None:
 def test_feature_map_keywords_target_tunnel_unique_ids() -> None:
     import inspect
 
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     source = inspect.getsource(GLinetHub.async_initialize_hub)
     assert "vpn_tunnel/wg" in source
@@ -145,7 +147,7 @@ def test_feature_map_keywords_target_tunnel_unique_ids() -> None:
 
 
 async def test_fetch_vpn_tunnels_routes_through_wg_client_submodule() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = {}
@@ -187,7 +189,7 @@ async def test_fetch_vpn_tunnels_routes_through_wg_client_submodule() -> None:
 
 
 async def test_set_vpn_tunnel_uses_wg_client_vpn_client() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {}
@@ -210,7 +212,7 @@ async def test_set_vpn_tunnel_uses_wg_client_vpn_client() -> None:
 
     hub._api = _StubApi()
 
-    async def _invoke(api_callable: Any) -> Any:
+    async def _invoke(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     hub._invoke_api = _invoke
@@ -228,7 +230,7 @@ async def _async_noop(*_args: Any, **_kwargs: Any) -> None:
 
 
 async def test_fetch_vpn_tunnels_handles_missing_vpn_client_submodule() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = {"keep": "stale"}
@@ -246,7 +248,7 @@ async def test_fetch_vpn_tunnels_handles_missing_vpn_client_submodule() -> None:
 
 
 async def test_fetch_vpn_tunnels_dispatches_update_event() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._vpn_tunnels = {}
@@ -260,7 +262,7 @@ async def test_fetch_vpn_tunnels_dispatches_update_event() -> None:
         captured["signal"] = signal
         captured["payload"] = payload
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     original = hub_module.async_dispatcher_send
     hub_module.async_dispatcher_send = _capture
@@ -313,86 +315,83 @@ async def test_fetch_vpn_tunnels_dispatches_update_event() -> None:
         hub_module.async_dispatcher_send = original
 
 
-def test_reconcile_vpn_tunnels_removes_stale_switches() -> None:
-    import asyncio
-    from unittest.mock import AsyncMock
+async def test_reconcile_vpn_tunnels_removes_stale_switches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock, MagicMock
 
-    removed_states: list[Any] = []
+    import custom_components.glinet_router.entities.switch as switch_module
+
     removed_registry: list[str] = []
 
     class _StubRegistry:
-        def __init__(self) -> None:
-            self.async_remove = self._remove
-
-        def _remove(self, entity_id: str) -> None:
+        def async_remove(self, entity_id: str) -> None:
             removed_registry.append(entity_id)
 
-    class _StubEntity:
-        def __init__(self, tunnel_id: int, entity_id: str) -> None:
-            self._tunnel_id = tunnel_id
-            self.entity_id = entity_id
-            self.async_remove = AsyncMock(
-                side_effect=lambda *, force_remove=False: removed_states.append(
-                    (self._tunnel_id, self.entity_id, force_remove)
-                )
-            )
+    monkeypatch.setattr(
+        switch_module, "async_get_entity_registry", MagicMock(return_value=_StubRegistry())
+    )
 
-    stub_hub = types.SimpleNamespace()
-    stub_hub.vpn_tunnels = {
-        1: types.SimpleNamespace(
-            tunnel_id=1,
-            tunnel_type=VpnTunnelType.WIREGUARD,
-            name="t1",
-        ),
-        2: types.SimpleNamespace(
-            tunnel_id=2,
-            tunnel_type=VpnTunnelType.OPENVPN,
-            name="t2",
-        ),
-    }
+    hub = types.SimpleNamespace(
+        vpn_tunnels={
+            1: types.SimpleNamespace(tunnel_id=1, tunnel_type=VpnTunnelType.WIREGUARD, name="t1"),
+            2: types.SimpleNamespace(tunnel_id=2, tunnel_type=VpnTunnelType.OPENVPN, name="t2"),
+        },
+        feature_enabled=lambda feature: feature in {FEATURE_WG_CLIENT, FEATURE_OVPN_CLIENT},
+        hass=types.SimpleNamespace(),
+    )
 
-    def _feature_enabled(feature: str) -> bool:
-        return feature in {FEATURE_WG_CLIENT, FEATURE_OVPN_CLIENT}
+    def _switch(tunnel_id: int, entity_id: str) -> MagicMock:
+        entity = MagicMock()
+        entity._tunnel_id = tunnel_id
+        entity.entity_id = entity_id
+        entity.async_remove = AsyncMock()
+        return entity
 
-    stub_hub.feature_enabled = _feature_enabled
+    kept = _switch(1, "switch.tunnel_1")
+    stale = _switch(2, "switch.tunnel_2")
+    switches = {1: kept, 2: stale}
+    add_entities = MagicMock()
 
-    class _StubVpnTunnelSwitch:
-        def __init__(self, hub: Any, tunnel: Any, entity_id: str) -> None:
+    await switch_module.async_reconcile_vpn_tunnels(hub, switches, add_entities, current_ids={1})
+
+    stale.async_remove.assert_awaited_once_with(force_remove=True)
+    kept.async_remove.assert_not_awaited()
+    assert removed_registry == ["switch.tunnel_2"]
+    assert 2 not in switches
+    assert 1 in switches
+    add_entities.assert_not_called()
+
+
+async def test_reconcile_vpn_tunnels_adds_a_new_tunnel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    import custom_components.glinet_router.entities.switch as switch_module
+
+    hub = types.SimpleNamespace(
+        vpn_tunnels={
+            3: types.SimpleNamespace(tunnel_id=3, tunnel_type=VpnTunnelType.WIREGUARD, name="t3")
+        },
+        feature_enabled=lambda feature: feature == FEATURE_WG_CLIENT,
+        hass=types.SimpleNamespace(),
+    )
+
+    class _StubSwitch:
+        def __init__(self, _hub: Any, tunnel: Any) -> None:
             self._tunnel_id = tunnel.tunnel_id
-            self._hub = hub
-            self._tunnel = tunnel
-            self.entity_id = entity_id
-            self.async_remove = AsyncMock(
-                side_effect=lambda *, force_remove=False: removed_states.append(
-                    (self._tunnel_id, self.entity_id, force_remove)
-                )
-            )
+            self.entity_id = f"switch.tunnel_{tunnel.tunnel_id}"
+            self.async_remove = AsyncMock()
 
-    entities = [
-        _StubVpnTunnelSwitch(stub_hub, stub_hub.vpn_tunnels[1], "switch.tunnel_1"),
-        _StubVpnTunnelSwitch(stub_hub, stub_hub.vpn_tunnels[2], "switch.tunnel_2"),
-    ]
-    vpn_tunnel_switches: dict[int, Any] = {entity._tunnel_id: entity for entity in entities}
-    registry = _StubRegistry()
+    monkeypatch.setattr(switch_module, "VpnTunnelSwitch", _StubSwitch)
 
-    current_ids = {1}
+    switches: dict[int, Any] = {}
+    added: list[Any] = []
 
-    async def _run_reconcile() -> None:
-        existing_ids = set(vpn_tunnel_switches.keys())
-        stale_ids = existing_ids - current_ids
-        for stale_id in list(stale_ids):
-            entity = vpn_tunnel_switches.pop(stale_id, None)
-            if entity is None:
-                continue
-            await entity.async_remove(force_remove=True)
-            if entity.entity_id:
-                registry.async_remove(entity.entity_id)
+    await switch_module.async_reconcile_vpn_tunnels(
+        hub, switches, lambda entities, _update=True: added.extend(entities)
+    )
 
-    asyncio.run(_run_reconcile())
-
-    assert (2, "switch.tunnel_2", True) in removed_states
-    assert "switch.tunnel_2" in removed_registry
-    assert 2 not in vpn_tunnel_switches
-    assert 1 in vpn_tunnel_switches
-    entities[0].async_remove.assert_not_awaited()
-    entities[1].async_remove.assert_awaited_once()
+    assert 3 in switches
+    assert len(added) == 1

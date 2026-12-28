@@ -2,6 +2,10 @@ send_sms:
   name: Send SMS
   description: Send a text message through a GL.iNet router with SMS support.
   fields:
+    mac:
+      selector:
+        text:
+      required: false
     recipient:
       selector:
         text:
@@ -23,6 +27,15 @@ refresh_clients:
         text:
       required: false
 
+refresh_sms:
+  name: Refresh SMS
+  description: Poll the router for new SMS messages.
+  fields:
+    mac:
+      selector:
+        text:
+      required: false
+
 get_sms:
   name: Get SMS messages
   description: Retrieve all SMS messages from the router. Returns message list in action response.
@@ -36,6 +49,10 @@ remove_sms:
   name: Remove SMS
   description: Deletes SMS messages from the router.
   fields:
+    mac:
+      selector:
+        text:
+      required: false
     scope:
       name: Scope
       description: "The range of SMS to remove (10: Single message, 11: All, 0: All unread, 1: All read, 2: All sent, 12: All received)."
@@ -193,9 +210,11 @@ add_firewall_rule:
     name:
       selector:
         text:
+      required: true
     src:
       selector:
         text:
+      required: true
     src_ip:
       selector:
         text:
@@ -208,9 +227,11 @@ add_firewall_rule:
     proto:
       selector:
         text:
+      required: true
     dest:
       selector:
         text:
+      required: true
     dest_ip:
       selector:
         text:
@@ -220,9 +241,11 @@ add_firewall_rule:
     target:
       selector:
         text:
+      required: true
     enabled:
       selector:
         boolean:
+      default: true
 
 remove_firewall_rule:
   name: Remove firewall rule
@@ -234,6 +257,7 @@ remove_firewall_rule:
     rule_id:
       selector:
         text:
+      required: true
 
 get_firewall_rules:
   name: Get firewall rules
@@ -253,27 +277,35 @@ add_port_forward:
     name:
       selector:
         text:
+      required: true
     src:
       selector:
         text:
+      required: true
     src_dport:
       selector:
         text:
+      required: true
     proto:
       selector:
         text:
+      required: true
     dest:
       selector:
         text:
+      required: true
     dest_ip:
       selector:
         text:
+      required: true
     dest_port:
       selector:
         text:
+      required: true
     enabled:
       selector:
         boolean:
+      default: true
 
 remove_port_forward:
   name: Remove port forward
@@ -299,6 +331,7 @@ set_dmz:
     enabled:
       selector:
         boolean:
+      required: true
     dest_ip:
       selector:
         text:
@@ -321,6 +354,7 @@ set_mcu_battery_config:
     capacity_enabled:
       selector:
         boolean:
+      required: true
     capacity:
       selector:
         number:
@@ -328,22 +362,27 @@ set_mcu_battery_config:
           max: 100
           unit_of_measurement: "%"
           mode: box
+      required: true
     temp_high_enabled:
       selector:
         boolean:
+      required: true
     temp_high:
       selector:
         number:
           mode: box
           unit_of_measurement: "°C"
+      required: true
     temp_low_enabled:
       selector:
         boolean:
+      required: true
     temp_low:
       selector:
         number:
           mode: box
           unit_of_measurement: "°C"
+      required: true
 
 get_mcu_oled_config:
   name: Get MCU OLED config

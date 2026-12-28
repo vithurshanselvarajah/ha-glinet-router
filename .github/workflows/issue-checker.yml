@@ -3,11 +3,13 @@ on:
   issues:
     types: [opened, reopened]
 
+permissions:
+  issues: write
+
 jobs:
   check-template:
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
+    timeout-minutes: 5
     if: |
       github.event.issue.author_association != 'OWNER' &&
       github.event.issue.author_association != 'MEMBER' &&
@@ -15,13 +17,14 @@ jobs:
     steps:
       - name: Check for template markers
         id: check
+        env:
+          # Passed through the environment so the body is never evaluated as shell.
+          ISSUE_BODY: ${{ github.event.issue.body }}
         run: |
-          # The YAML template produces markdown headers for each ID
-          # We check if '### Router model' exists in the issue body
-          if [[ "${{ github.event.issue.body }}" == *"### Router model"* ]] || [[ "${{ github.event.issue.body }}" == *"### Feature description"* ]]; then
-            echo "valid=true" >> $GITHUB_OUTPUT
+          if [[ "$ISSUE_BODY" == *"### Router model"* ]] || [[ "$ISSUE_BODY" == *"### Feature description"* ]]; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
           else
-            echo "valid=false" >> $GITHUB_OUTPUT
+            echo "valid=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Close non-template issue
@@ -29,13 +32,13 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: "Thank you for opening this issue. However, it seems you didn't use the required bug report template. To help us troubleshoot, please [open a new issue using the template](https://github.com/" + context.repo.owner + "/" + context.repo.repo + "/issues/new?template=bug_report.yml) and provide the requested details. This issue will be closed for now."
             });
-            github.rest.issues.update({
+            await github.rest.issues.update({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,

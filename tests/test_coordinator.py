@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import types
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -17,14 +18,14 @@ from custom_components.glinet_router.const import (
     FEATURE_WG_CLIENT,
     FEATURE_WG_SERVER,
 )
-from custom_components.glinet_router.hub import GLinetHub, utcnow
+from custom_components.glinet_router.coordinator import GLinetHub, utcnow
 from custom_components.glinet_router.models import ClientDeviceInfo, RepeaterState, RepeaterStatus
 
 
 def _hub_with_devices() -> GLinetHub:
     hub = GLinetHub.__new__(GLinetHub)
     hub._options = {"consider_home": 0}
-    hub._settings = {}
+    hub._settings = {"consider_home": 0}
     hub._factory_mac = "00:00:00:00:00:00"
     hub._host = "192.168.8.1"
     hub._devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff")}
@@ -40,7 +41,7 @@ def _hub_with_devices() -> GLinetHub:
     return hub
 
 
-async def _invoke_api_empty_clients(_: Any) -> dict[str, dict[str, Any]]:
+async def _invoke_api_empty_clients(_: Any, **__: Any) -> dict[str, dict[str, Any]]:
     return {}
 
 
@@ -80,14 +81,14 @@ async def test_fetch_connected_devices_marks_existing_devices_away_on_empty_clie
     def fake_dispatcher_send(_: Any, event: str) -> None:
         calls.append(event)
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", fake_dispatcher_send)
 
     import homeassistant.helpers.device_registry as dr
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
 
     hub = _hub_with_devices()
@@ -118,6 +119,15 @@ async def test_fetch_tailscale_state_treats_timeout_as_optional() -> None:
 
 async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._sw_version = "4.7.19"
     hub._cached_modem_info = None
     hub._settings = {}
@@ -131,6 +141,10 @@ async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
     ]
 
     async def invoke_optional_api(_: Any) -> dict[str, Any]:
+        # Slot-config reads happen once the modem list is known; answer them
+        # without consuming the scripted responses.
+        if not responses:
+            return {}
         return responses.pop(0)
 
     hub._invoke_optional_api = invoke_optional_api
@@ -158,6 +172,15 @@ async def test_fetch_cellular_status_merges_modem_info_and_status() -> None:
 
 async def test_fetch_cellular_status_extracts_apn() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._sw_version = "4.7.19"
     hub._cached_modem_info = None
     hub._settings = {}
@@ -169,6 +192,10 @@ async def test_fetch_cellular_status_extracts_apn() -> None:
     ]
 
     async def invoke_optional_api(_: Any) -> dict[str, Any]:
+        # Slot-config reads happen once the modem list is known; answer them
+        # without consuming the scripted responses.
+        if not responses:
+            return {}
         return responses.pop(0)
 
     hub._invoke_optional_api = invoke_optional_api
@@ -186,6 +213,15 @@ async def test_fetch_cellular_status_extracts_apn() -> None:
 
 async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._cached_modem_info = None
     hub._settings = {}
     hub._cellular_status = {}
@@ -221,21 +257,14 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
     }
 
     sim_calls: list[str] = []
-    info_calls: list[Any] = []
-    status_calls: list[Any] = []
 
     async def invoke_optional_api(callable_: Any) -> Any:
-        callable_()
-        if callable_ is hub._api.modem.get_info:
-            info_calls.append(callable_)
-            return info_response
-        if callable_ is hub._api.modem.get_status:
-            status_calls.append(callable_)
-            return status_response
-        if callable_.__defaults__ and callable_.__defaults__[0] == "0001:01:00.0":
-            sim_calls.append(str(callable_.__defaults__[0]))
-            return sim_config_response
-        return None
+        result = callable_()
+        return await result if inspect.isawaitable(result) else result
+
+    async def get_slot_config(bus: str) -> Any:
+        sim_calls.append(bus)
+        return {"sim1": {"bus": bus}, "current_sim": "1"}
 
     hub._invoke_optional_api = invoke_optional_api
     hub._api = types.SimpleNamespace(
@@ -243,6 +272,7 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
             get_info=lambda: info_response,
             get_status=lambda: status_response,
             get_sim_config=lambda bus: sim_config_response,
+            get_slot_config=get_slot_config,
             get_traffic_config=lambda bus: {},
         )
     )
@@ -257,6 +287,15 @@ async def test_fetch_cellular_status_fetches_sim_config_on_firmware_4_9() -> Non
 
 async def test_fetch_cellular_status_keeps_4_8_apn_source() -> None:
     hub = GLinetHub.__new__(GLinetHub)
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._slot_configs = {}
+    hub._cellular_rats_seen = set()
+    hub._removed_cellular_rat_keys = set()
+    hub._entity_cleanup_rules = []
+    hub._traffic_sim_data = {}
+    hub._traffic_config_save_to_flash = None
+    hub.hass = MagicMock()
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._cached_modem_info = None
     hub._settings = {}
     hub._cellular_status = {}
@@ -303,6 +342,53 @@ async def test_fetch_cellular_status_keeps_4_8_apn_source() -> None:
     modem = hub.cellular_status["modems"][0]
     assert sim_calls == []
     assert modem["simcard"]["apn"] == "legacy.apn"
+
+
+async def test_remove_sms_keeps_the_message_when_the_router_does_not_answer() -> None:
+    import pytest
+    from homeassistant.exceptions import HomeAssistantError
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {}
+    hub._default_modem_bus = "1-1"
+    hub._sms_messages = {"m1": types.SimpleNamespace(bus="1-1")}
+
+    class Modem:
+        async def remove_sms(self, bus: str, scope: int, message_id: str) -> dict[str, Any]:
+            return {}
+
+    async def invoke_optional_api(_: Any) -> Any:
+        return None
+
+    hub._api = types.SimpleNamespace(modem=Modem())
+    hub._invoke_optional_api = invoke_optional_api
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hub.remove_sms(10, "m1")
+
+    assert err.value.translation_key == "sms_remove_rejected"
+    assert "m1" in hub._sms_messages
+
+
+async def test_remove_sms_drops_the_message_only_on_success() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {}
+    hub._default_modem_bus = "1-1"
+    hub._sms_messages = {"m1": types.SimpleNamespace(bus="1-1")}
+
+    class Modem:
+        async def remove_sms(self, bus: str, scope: int, message_id: str) -> dict[str, Any]:
+            return {"ok": True}
+
+    async def invoke_optional_api(callable_: Any) -> Any:
+        return await callable_()
+
+    hub._api = types.SimpleNamespace(modem=Modem())
+    hub._invoke_optional_api = invoke_optional_api
+
+    await hub.remove_sms(10, "m1")
+
+    assert "m1" not in hub._sms_messages
 
 
 async def test_send_sms_uses_default_modem_bus() -> None:
@@ -602,7 +688,7 @@ async def test_fetch_all_data_runs_tasks_sequentially_by_default(
 
 
 def test_parallel_requests_property_default() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {}
@@ -611,7 +697,7 @@ def test_parallel_requests_property_default() -> None:
 
 def test_parallel_requests_property_explicit_true() -> None:
     from custom_components.glinet_router.const import CONF_PARALLEL_REQUESTS
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_PARALLEL_REQUESTS: True}
@@ -619,7 +705,7 @@ def test_parallel_requests_property_explicit_true() -> None:
 
 
 def test_firmware_version_tuple_decodes_sw_version() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._sw_version = "4.9.0"
@@ -636,7 +722,7 @@ def test_firmware_version_tuple_decodes_sw_version() -> None:
 
 
 def test_is_firmware_4_9_or_above_uses_sw_version() -> None:
-    from custom_components.glinet_router.hub import GLinetHub
+    from custom_components.glinet_router.coordinator import GLinetHub
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._api = None
@@ -872,13 +958,13 @@ async def test_fetch_all_data_runs_upgrade_info_after_a_day(monkeypatch) -> None
     await hub.fetch_all_data()
 
     assert "upgrade" in called
-    assert called[0:6] == ["system", "kmwan", "upgrade", "clients", "fan", "led"]
+    assert called[0:6] == ["system", "kmwan", "clients", "fan", "led", "wifi"]
 
 
 async def test_scan_wifi_networks_stores_results(monkeypatch) -> None:
     hub = GLinetHub.__new__(GLinetHub)
     hub._api = types.SimpleNamespace()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub._settings = {}
     hub._factory_mac = "00:00:00:00:00:00"
     hub.hass = object()
@@ -906,7 +992,7 @@ async def test_scan_wifi_networks_stores_results(monkeypatch) -> None:
     def fake_dispatcher_send(hass: Any, event: str) -> None:
         calls.append(event)
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", fake_dispatcher_send)
 
@@ -942,7 +1028,7 @@ async def test_connect_to_wifi_calls_router_api_and_refreshes_status(monkeypatch
         called.append("fetch_status")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.connect_to_wifi("test-ssid", "pass", remember=False, bssid="aa:bb")
@@ -982,7 +1068,7 @@ async def test_connect_to_open_wifi_omits_empty_optional_fields(monkeypatch) -> 
         called.append("fetch_status")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.connect_to_wifi("open-ssid", "")
@@ -1017,7 +1103,7 @@ async def test_disconnect_wifi_calls_router_api_and_refreshes_status(monkeypatch
         called.append("fetch_status")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.disconnect_wifi()
@@ -1042,7 +1128,7 @@ async def test_set_repeater_band_updates_config(monkeypatch) -> None:
         called.append("fetch_config")
 
     hub._api = RouterApi()
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_config = fake_fetch_repeater_config
 
     await hub.set_repeater_band("5g")
@@ -1063,7 +1149,7 @@ async def test_set_repeater_smart_reconnect_updates_config() -> None:
         called.append("fetch_config")
 
     hub._api = SimpleNamespace(repeater=RepeaterModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_config = fake_fetch_repeater_config
 
     await hub.set_repeater_smart_reconnect(True)
@@ -1088,7 +1174,7 @@ async def test_set_repeater_bare_mode_calls_expected_methods() -> None:
         called.append("fetch_status")
 
     hub._api = SimpleNamespace(repeater=RepeaterModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
     hub.fetch_repeater_status = fake_fetch_repeater_status
 
     await hub.set_repeater_bare_mode(True)
@@ -1137,7 +1223,7 @@ async def test_get_saved_wifi_networks_and_remove_saved_wifi_network(monkeypatch
     class RouterApi:
         repeater = RepeaterModule()
 
-    async def invoke_api(callable: Any) -> Any:
+    async def invoke_api(callable: Any, **_: Any) -> Any:
         return await callable()
 
     hub._api = RouterApi()
@@ -1160,13 +1246,13 @@ async def test_async_initialize_hub_cleans_up_orphaned_entities(monkeypatch) -> 
     hub._sw_version = "4.7.19"
 
     orphan_entry = types.SimpleNamespace(
-        entity_id="sensor.glinet_cellular_signal",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_signal",
+        entity_id="sensor.glinet_adguard_status",
+        unique_id="uid/00:11:22:33:44:55/adguard_status",
         domain="sensor",
     )
     valid_entry = types.SimpleNamespace(
         entity_id="sensor.glinet_uptime",
-        unique_id="glinet_sensor/00:11:22:33:44:55/system_uptime",
+        unique_id="uid/00:11:22:33:44:55/system_uptime",
         domain="sensor",
     )
 
@@ -1187,7 +1273,7 @@ async def test_async_initialize_hub_cleans_up_orphaned_entities(monkeypatch) -> 
 
     await hub.async_initialize_hub()
 
-    mock_er.async_remove.assert_called_once_with("sensor.glinet_cellular_signal")
+    mock_er.async_remove.assert_called_once_with("sensor.glinet_adguard_status")
 
 
 async def test_async_initialize_hub_removes_legacy_cellular_sensors_on_firmware_4_9(
@@ -1207,22 +1293,27 @@ async def test_async_initialize_hub_removes_legacy_cellular_sensors_on_firmware_
 
     legacy_signal = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_signal",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_signal",
+        unique_id="uid/00:11:22:33:44:55/cellular_signal",
         domain="sensor",
     )
     legacy_rssi = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rssi",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rssi",
+        unique_id="uid/00:11:22:33:44:55/cellular_rssi",
         domain="sensor",
     )
     kept_ipv4 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv4",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_ipv4",
+        unique_id="uid/00:11:22:33:44:55/cellular_ipv4",
         domain="sensor",
     )
     kept_rsrp = types.SimpleNamespace(
+        entity_id="sensor.glinet_cellular_rsrp_lte",
+        unique_id="uid/00:11:22:33:44:55/cellular_rsrp_lte",
+        domain="sensor",
+    )
+    superseded_rsrp = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rsrp",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rsrp",
+        unique_id="uid/00:11:22:33:44:55/cellular_rsrp",
         domain="sensor",
     )
 
@@ -1241,6 +1332,7 @@ async def test_async_initialize_hub_removes_legacy_cellular_sensors_on_firmware_
                 legacy_rssi,
                 kept_ipv4,
                 kept_rsrp,
+                superseded_rsrp,
             ]
         ),
     )
@@ -1250,12 +1342,13 @@ async def test_async_initialize_hub_removes_legacy_cellular_sensors_on_firmware_
 
     await hub.async_initialize_hub()
 
-    assert mock_er.async_remove.call_count == 2
+    assert mock_er.async_remove.call_count == 3
     mock_er.async_remove.assert_any_call("sensor.glinet_cellular_signal")
     mock_er.async_remove.assert_any_call("sensor.glinet_cellular_rssi")
+    mock_er.async_remove.assert_any_call("sensor.glinet_cellular_rsrp")
     for call in mock_er.async_remove.call_args_list:
         assert call.args[0] != "sensor.cellular_wan_ipv4"
-        assert call.args[0] != "sensor.glinet_cellular_rsrp"
+        assert call.args[0] != "sensor.glinet_cellular_rsrp_lte"
 
 
 async def test_async_initialize_hub_keeps_legacy_cellular_sensors_on_firmware_4_8(
@@ -1270,14 +1363,14 @@ async def test_async_initialize_hub_keeps_legacy_cellular_sensors_on_firmware_4_
     hub._sw_version = "4.8.3"
     hub._api = None
 
-    legacy_signal = types.SimpleNamespace(
-        entity_id="sensor.glinet_cellular_signal",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_signal",
-        domain="sensor",
-    )
     legacy_rssi = types.SimpleNamespace(
         entity_id="sensor.glinet_cellular_rssi",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_rssi",
+        unique_id="uid/00:11:22:33:44:55/cellular_rssi",
+        domain="sensor",
+    )
+    legacy_network = types.SimpleNamespace(
+        entity_id="sensor.glinet_cellular_network",
+        unique_id="uid/00:11:22:33:44:55/cellular_network",
         domain="sensor",
     )
 
@@ -1290,7 +1383,7 @@ async def test_async_initialize_hub_keeps_legacy_cellular_sensors_on_firmware_4_
     monkeypatch.setattr(
         er,
         "async_entries_for_config_entry",
-        MagicMock(return_value=[legacy_signal, legacy_rssi]),
+        MagicMock(return_value=[legacy_rssi, legacy_network]),
     )
 
     hub.refresh_session_token = _noop
@@ -1315,43 +1408,43 @@ async def test_async_initialize_hub_cleans_up_repeater_entities_when_disabled(
     repeater_entries = [
         types.SimpleNamespace(
             entity_id="sensor.repeater_state",
-            unique_id="glinet_sensor/00:11:22:33:44:55/repeater_state",
+            unique_id="uid/00:11:22:33:44:55/repeater_state",
             domain="sensor",
         ),
         types.SimpleNamespace(
             entity_id="binary_sensor.repeater_connected",
-            unique_id="glinet_binary_sensor/00:11:22:33:44:55/repeater_connected",
+            unique_id="uid/00:11:22:33:44:55/repeater_connected",
             domain="binary_sensor",
         ),
         types.SimpleNamespace(
             entity_id="select.wifi_network",
-            unique_id="glinet_select/00:11:22:33:44:55/wifi_network",
+            unique_id="uid/00:11:22:33:44:55/wifi_network",
             domain="select",
         ),
         types.SimpleNamespace(
             entity_id="select.repeater_band",
-            unique_id="glinet_select/00:11:22:33:44:55/repeater_band",
+            unique_id="uid/00:11:22:33:44:55/repeater_band",
             domain="select",
         ),
         types.SimpleNamespace(
             entity_id="switch.repeater_auto_switch",
-            unique_id="glinet_switch/00:11:22:33:44:55/repeater_auto_switch",
+            unique_id="uid/00:11:22:33:44:55/repeater_auto_switch",
             domain="switch",
         ),
         types.SimpleNamespace(
             entity_id="button.scan_wifi",
-            unique_id="glinet_button/00:11:22:33:44:55/scan_wifi",
+            unique_id="uid/00:11:22:33:44:55/scan_wifi",
             domain="button",
         ),
         types.SimpleNamespace(
             entity_id="button.disconnect_repeater",
-            unique_id="glinet_button/00:11:22:33:44:55/disconnect_repeater",
+            unique_id="uid/00:11:22:33:44:55/disconnect_repeater",
             domain="button",
         ),
     ]
     valid_entry = types.SimpleNamespace(
         entity_id="sensor.glinet_uptime",
-        unique_id="glinet_sensor/00:11:22:33:44:55/system_uptime",
+        unique_id="uid/00:11:22:33:44:55/system_uptime",
         domain="sensor",
     )
 
@@ -1393,22 +1486,22 @@ async def test_async_initialize_hub_cleans_up_unselected_wan_status_sensors(
 
     selected_wan = types.SimpleNamespace(
         entity_id="sensor.ethernet_1_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_wan",
+        unique_id="uid/00:11:22:33:44:55/wan_status_wan",
         domain="sensor",
     )
     selected_legacy_wwan = types.SimpleNamespace(
         entity_id="sensor.repeater_ipv4_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_wwan_ipv4",
+        unique_id="uid/00:11:22:33:44:55/wan_status_wwan_ipv4",
         domain="sensor",
     )
     unselected_secondwan = types.SimpleNamespace(
         entity_id="sensor.ethernet_2_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_secondwan",
+        unique_id="uid/00:11:22:33:44:55/wan_status_secondwan",
         domain="sensor",
     )
     unselected_legacy_wwan = types.SimpleNamespace(
         entity_id="sensor.repeater_ipv6_status",
-        unique_id="glinet_sensor/00:11:22:33:44:55/wan_status_wwan_ipv6",
+        unique_id="uid/00:11:22:33:44:55/wan_status_wwan_ipv6",
         domain="sensor",
     )
 
@@ -1458,17 +1551,17 @@ async def test_async_initialize_hub_cleans_up_unselected_cellular_ip_sensors(
 
     selected_ipv4 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv4",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_ipv4",
+        unique_id="uid/00:11:22:33:44:55/cellular_ipv4",
         domain="sensor",
     )
     unselected_ipv6 = types.SimpleNamespace(
         entity_id="sensor.cellular_wan_ipv6",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_ipv6",
+        unique_id="uid/00:11:22:33:44:55/cellular_ipv6",
         domain="sensor",
     )
     unrelated = types.SimpleNamespace(
         entity_id="sensor.connected_clients",
-        unique_id="glinet_sensor/00:11:22:33:44:55/connected_clients",
+        unique_id="uid/00:11:22:33:44:55/connected_clients",
         domain="sensor",
     )
 
@@ -1512,37 +1605,37 @@ async def test_async_cleanup_cellular_limit_sensors_removes_disabled(monkeypatch
 
     sim1_data_limit = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_1_data_limit",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_data_limit",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_data_limit",
         domain="sensor",
     )
     sim1_days_until_reset = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_1_days_until_reset",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_days_until_reset",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_days_until_reset",
         domain="sensor",
     )
     sim1_traffic_total = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_1_traffic_total",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_1_0_traffic_total",
         domain="sensor",
     )
     sim2_data_limit = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_2_data_limit",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_2_0_data_limit",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_2_0_data_limit",
         domain="sensor",
     )
     sim2_days_until_reset = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_2_days_until_reset",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_2_0_days_until_reset",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_2_0_days_until_reset",
         domain="sensor",
     )
     sim2_traffic_total = types.SimpleNamespace(
         entity_id="sensor.cellular_sim_2_traffic_total",
-        unique_id="glinet_sensor/00:11:22:33:44:55/cellular_traffic_sim_2_0_traffic_total",
+        unique_id="uid/00:11:22:33:44:55/cellular_traffic_sim_2_0_traffic_total",
         domain="sensor",
     )
     unrelated = types.SimpleNamespace(
         entity_id="sensor.connected_clients",
-        unique_id="glinet_sensor/00:11:22:33:44:55/connected_clients",
+        unique_id="uid/00:11:22:33:44:55/connected_clients",
         domain="sensor",
     )
 
@@ -1581,10 +1674,192 @@ async def test_async_cleanup_cellular_limit_sensors_removes_disabled(monkeypatch
     assert "sensor.connected_clients" not in removed
 
 
+def _rat_hub(rats: list[str]) -> GLinetHub:
+    cells = {
+        "lte": {"type": "servingcell", "mode": "LTE FDD", "band": 3, "id": "81202"},
+        "nr": {"type": "servingcell", "mode": "NR5G-NSA", "band": 78},
+    }
+    modem: dict[str, Any] = {"bus": "2-1", "cell_info": {}, "cell_info_lte": {}, "cell_info_nr": {}}
+    for rat in rats:
+        modem[f"cell_info_{rat}"] = cells[rat]
+        modem["cell_info"] = cells[rat]
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
+    hub._settings = {}
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._entity_cleanup_rules = []
+    hub._cellular_status = {"modems": [modem]}
+    hub._cellular_rats_seen = set()
+    hub._cellular_rats_missing = {}
+    hub.hass = MagicMock()
+    return hub
+
+
+def _rat_entries() -> list[Any]:
+    return [
+        types.SimpleNamespace(
+            entity_id=f"sensor.glinet_{key}",
+            unique_id=f"uid/00:11:22:33:44:55/{key}",
+            domain="sensor",
+        )
+        for key in (
+            "cellular_band_lte",
+            "cellular_band_nr",
+            "cellular_rsrp_lte",
+            "cellular_rsrp_nr",
+            "cellular_mode",
+        )
+    ]
+
+
+async def test_async_cleanup_removes_entities_for_radios_not_in_use(monkeypatch) -> None:
+    hub = _rat_hub(["lte"])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    for _ in range(3):
+        hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+
+    removed = {call.args[0] for call in mock_er.async_remove.call_args_list}
+    assert removed == {"sensor.glinet_cellular_band_nr", "sensor.glinet_cellular_rsrp_nr"}
+
+
+async def test_async_cleanup_keeps_both_radios_under_nsa(monkeypatch) -> None:
+    hub = _rat_hub(["lte", "nr"])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+
+    mock_er.async_remove.assert_not_called()
+
+
+async def test_async_cleanup_keeps_entities_when_cell_state_is_unknown(monkeypatch) -> None:
+    hub = _rat_hub([])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+
+    mock_er.async_remove.assert_not_called()
+
+
+async def test_cleanup_tolerates_a_single_poll_without_the_nr_cell(monkeypatch) -> None:
+    """A radio that misses one poll must not lose its entities.
+
+    The modem reports NR5G-NSA, drops it for one refresh while re-registering,
+    then reports it again. Removing the 5G sensors on that first miss left the
+    entities permanently gone because nothing re-adds a removed registry entry.
+    """
+    hub = _rat_hub(["lte", "nr"])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+    mock_er.async_remove.assert_not_called()
+
+    hub._cellular_status = _rat_hub(["lte"])._cellular_status
+    hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+    mock_er.async_remove.assert_not_called()
+
+
+async def test_cleanup_removes_a_radio_that_stays_absent(monkeypatch) -> None:
+    hub = _rat_hub(["lte", "nr"])
+    mock_er = MagicMock()
+    import homeassistant.helpers.entity_registry as er
+
+    monkeypatch.setattr(er, "async_get", lambda _: mock_er)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", MagicMock(return_value=_rat_entries())
+    )
+
+    hub._cellular_status = _rat_hub(["lte"])._cellular_status
+    for _ in range(3):
+        hub._refresh_cellular_rat_cleanup_rule()
+    await hub._async_cleanup_orphaned_sensor_entities()
+
+    removed = {call.args[0] for call in mock_er.async_remove.call_args_list}
+    assert removed == {"sensor.glinet_cellular_band_nr", "sensor.glinet_cellular_rsrp_nr"}
+
+
+async def test_rat_sensors_seen_tracks_every_served_radio() -> None:
+    hub = _rat_hub(["lte", "nr"])
+    hub._refresh_cellular_rat_cleanup_rule()
+
+    assert hub.cellular_rats_seen == {"lte", "nr"}
+
+    hub._cellular_status = _rat_hub(["lte"])._cellular_status
+    hub._refresh_cellular_rat_cleanup_rule()
+
+    assert hub.cellular_rats_seen == {"lte", "nr"}
+
+
+async def test_fetch_cellular_status_dispatches_cellular_status_event(monkeypatch) -> None:
+    import custom_components.glinet_router.coordinator as hub_module
+
+    dispatched: list[str] = []
+    monkeypatch.setattr(
+        hub_module, "async_dispatcher_send", lambda hass, signal: dispatched.append(signal)
+    )
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._sw_version = "4.7.19"
+    hub._settings = {}
+    hub._cached_modem_info = None
+    hub._entity_cleanup_rules = []
+    hub._factory_mac = "00:11:22:33:44:55"
+    hub._api = types.SimpleNamespace(
+        modem=types.SimpleNamespace(
+            get_info=object(), get_status=object(), get_serving_cells=object()
+        )
+    )
+
+    async def invoke_optional_api(_: Any) -> Any:
+        return None
+
+    hub._invoke_optional_api = invoke_optional_api
+    hub.hass = MagicMock()
+    hub.fetch_traffic_config = AsyncMock()
+
+    async def noop_cleanup() -> None:
+        return None
+
+    hub._async_cleanup_orphaned_sensor_entities = noop_cleanup
+
+    await hub.fetch_cellular_status()
+
+    assert hub.event_cellular_status_updated in dispatched
+
+
 async def test_fetch_traffic_config_dispatches_event_when_sim_data_updates(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     dispatched: list[str] = []
     monkeypatch.setattr(
@@ -1639,7 +1914,7 @@ def test_event_cellular_traffic_config_updated_is_per_mac() -> None:
 
 
 async def test_register_periodic_cleanup_registers_interval_tracker(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     captured: dict = {}
 
@@ -1667,45 +1942,46 @@ async def test_register_periodic_cleanup_registers_interval_tracker(monkeypatch)
 
 
 async def test_periodic_cleanup_callback_swallows_transport_errors(monkeypatch) -> None:
+    import custom_components.glinet_router.coordinator as hub_module
+
     hub = GLinetHub.__new__(GLinetHub)
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
 
+    calls: list[str] = []
+
     async def _boom() -> None:
+        calls.append("attempted")
         raise TimeoutError("router unreachable")
 
     hub._async_cleanup_orphaned_sensor_entities = _boom
 
+    # Must not raise: a transient router failure just defers the cleanup.
     await hub._periodic_cleanup_callback(datetime.now())
 
+    assert calls == ["attempted"]
+    assert hub_module._LOGGER is not None
 
-async def test_async_cleanup_orphaned_sensor_entities_runs_with_no_rules() -> None:
+
+async def test_async_cleanup_with_no_rules_never_touches_the_registry(monkeypatch) -> None:
+    import homeassistant.helpers.entity_registry as er
+
     hub = GLinetHub.__new__(GLinetHub)
     hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
     hub._factory_mac = "00:11:22:33:44:55"
     hub._traffic_sim_data = {}
     hub._entity_cleanup_rules = []
-    hub._entity_cleanup_rules = []
     hub.hass = MagicMock()
 
-    mock_er = MagicMock()
-    mock_er.async_remove = MagicMock()
-    import homeassistant.helpers.entity_registry as er
+    mock_registry = MagicMock()
+    monkeypatch.setattr(er, "async_get", MagicMock(return_value=mock_registry))
 
-    monkeypatch_holder = {}
-
-    def _fake_async_get(hass):
-        return mock_er
-
-    async def _noop(*_args, **_kwargs):
-        return None
-
-    monkeypatch_holder["er"] = er
-    # Call without monkeypatching — the rule list is empty so nothing should be removed
     await hub._async_cleanup_orphaned_sensor_entities()
+
+    mock_registry.async_remove.assert_not_called()
 
 
 async def test_fetch_connected_devices_respects_add_all_devices_option(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1719,7 +1995,7 @@ async def test_fetch_connected_devices_respects_add_all_devices_option(monkeypat
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1741,7 +2017,7 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
     monkeypatch,
 ) -> None:
 
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1755,7 +2031,7 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1795,7 +2071,7 @@ async def test_online_client_count_reflects_actual_online_devices_with_zero_cons
 async def test_online_client_count_uses_raw_router_payload_when_discovery_disabled(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1809,7 +2085,7 @@ async def test_online_client_count_uses_raw_router_payload_when_discovery_disabl
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1844,7 +2120,7 @@ async def test_online_client_count_uses_raw_router_payload_when_discovery_disabl
 
 
 async def test_online_client_count_handles_string_online_field(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1858,7 +2134,7 @@ async def test_online_client_count_handles_string_online_field(monkeypatch) -> N
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1886,7 +2162,7 @@ async def test_online_client_count_handles_string_online_field(monkeypatch) -> N
 async def test_online_client_count_uses_raw_total_even_with_stale_tracked_devices(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     monkeypatch.setattr(hub_module, "async_dispatcher_send", _noop_arg)
 
@@ -1899,7 +2175,7 @@ async def test_online_client_count_uses_raw_total_even_with_stale_tracked_device
     hub._all_clients_raw = []
 
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     import homeassistant.helpers.device_registry as dr
 
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
@@ -1941,7 +2217,7 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
     )
     unknown_sensor = types.SimpleNamespace(
         entity_id="sensor.unknown_bandwidth",
-        unique_id="glinet_client_sensor/aa:bb:cc:dd:ee:ff/download",
+        unique_id="uid/client/aa:bb:cc:dd:ee:ff/download",
         domain="sensor",
     )
 
@@ -1960,7 +2236,7 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
 
     # Device does NOT exist in HA — orphan entities should be cleaned up
     mock_dr = MagicMock()
-    mock_dr.async_get_device_by_connection.return_value = None
+    mock_dr.async_get_devices.return_value = []
     monkeypatch.setattr(dr, "async_get", lambda _: mock_dr)
 
     hub.refresh_session_token = _noop
@@ -1996,7 +2272,7 @@ async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entri
     )
     known_sensor = types.SimpleNamespace(
         entity_id="sensor.known_bandwidth",
-        unique_id="glinet_client_sensor/aa:bb:cc:dd:ee:ff/download",
+        unique_id="uid/aa:bb:cc:dd:ee:ff/download",
         domain="sensor",
         original_name=None,
     )
@@ -2042,7 +2318,7 @@ async def test_fetch_wg_server_status(monkeypatch) -> None:
             return {"server": {"status": 1}, "peers": [{"status": 1}, {"status": 0}]}
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.fetch_wg_server_status()
 
@@ -2085,7 +2361,7 @@ async def test_fetch_wg_server_status_counts_peers_without_status_by_handshake(
             }
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.fetch_wg_server_status()
 
@@ -2108,7 +2384,7 @@ async def test_start_wg_server(monkeypatch) -> None:
             return {"server": {"status": 1}}
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.start_wg_server()
     assert "start" in called
@@ -2128,14 +2404,14 @@ async def test_stop_wg_server(monkeypatch) -> None:
             return {"server": {"status": 0}}
 
     hub._api = types.SimpleNamespace(wg_server=WgServerModule())
-    hub._invoke_api = lambda api_callable: api_callable()
+    hub._invoke_api = lambda api_callable, **_: api_callable()
 
     await hub.stop_wg_server()
     assert "stop" in called
 
 
 async def test_cleanup_stale_devices_removes_known_device_entities(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     hub = GLinetHub.__new__(GLinetHub)
     mac = "aa:bb:cc:dd:ee:ff"
@@ -2168,6 +2444,53 @@ async def test_cleanup_stale_devices_removes_known_device_entities(monkeypatch) 
     assert hub._devices == {}
     entity_registry.async_remove.assert_called_once_with("device_tracker.phone")
     device_registry.async_remove_device.assert_called_once_with("device-id")
+
+
+async def test_cleanup_stale_devices_removes_client_sensor_and_switch(monkeypatch) -> None:
+    import custom_components.glinet_router.coordinator as hub_module
+
+    hub = GLinetHub.__new__(GLinetHub)
+    mac = "aa:bb:cc:dd:ee:ff"
+    device = ClientDeviceInfo(mac)
+    device.apply_update({"online": False})
+    device._last_activity = hub_module.utcnow() - hub_module.timedelta(minutes=10)
+    device.is_known = True
+    hub._devices = {mac: device}
+    hub._settings = {CONF_CLEANUP_DEVICES: 5}
+    hub._entry = SimpleNamespace(entry_id="entry")
+    hub.hass = object()
+
+    tracker = SimpleNamespace(entity_id="device_tracker.phone", unique_id=mac)
+    bandwidth = SimpleNamespace(
+        entity_id="sensor.phone_download", unique_id=f"uid/client/{mac}/rx_rate"
+    )
+    internet = SimpleNamespace(
+        entity_id="switch.phone_internet", unique_id=f"uid/client/{mac}/internet_access"
+    )
+    unrelated = SimpleNamespace(
+        entity_id="sensor.router_uptime", unique_id="uid/00:11:22:33:44:55/uptime"
+    )
+
+    entity_registry = MagicMock()
+    device_registry = MagicMock()
+    device_registry.async_get_device_by_connection.return_value = SimpleNamespace(id="device-id")
+
+    monkeypatch.setattr(hub_module.er, "async_get", lambda _: entity_registry)
+    monkeypatch.setattr(
+        hub_module.er,
+        "async_entries_for_config_entry",
+        lambda *_: [tracker, bandwidth, internet, unrelated],
+    )
+    monkeypatch.setattr(hub_module.dr, "async_get", lambda _: device_registry)
+
+    await hub._async_cleanup_stale_devices()
+
+    removed = {call.args[0] for call in entity_registry.async_remove.call_args_list}
+    assert removed == {
+        "device_tracker.phone",
+        "sensor.phone_download",
+        "switch.phone_internet",
+    }
 
 
 async def _noop() -> None:
@@ -2264,7 +2587,7 @@ def test_apply_option_updates_without_scan_interval_keeps_default() -> None:
 
 
 def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
     from custom_components.glinet_router.api.client import GLinetApiClient
 
     captured: dict[str, Any] = {}
@@ -2291,7 +2614,7 @@ def test_create_api_client_passes_verify_ssl_from_settings(monkeypatch) -> None:
 
 
 def test_create_api_client_defaults_verify_ssl_to_false(monkeypatch) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
     from custom_components.glinet_router.api.client import GLinetApiClient
 
     captured: dict[str, Any] = {}
@@ -2308,3 +2631,122 @@ def test_create_api_client_defaults_verify_ssl_to_false(monkeypatch) -> None:
     hub._create_api_client()
 
     assert captured["verify_ssl"] is False
+
+
+async def test_known_devices_from_other_integrations_get_entities() -> None:
+    """A device Home Assistant already knows must not be treated as a stranger.
+
+    "Discover unknown devices" governs devices Home Assistant has never seen.
+    A smart plug or camera hub registered by another integration is already
+    known, so the router should attach to it without that option.
+    """
+    from unittest.mock import MagicMock, patch
+
+    from homeassistant.helpers import device_registry as dr
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub.hass = MagicMock()
+    hub._entry = SimpleNamespace(entry_id="our-entry")
+    hub._options = {"add_all_devices": False}
+    hub._settings = {"add_all_devices": False}
+    hub._devices = {}
+    hub._all_connected_clients = {}
+    hub._all_clients_raw = []
+    hub._api = SimpleNamespace(
+        clients=SimpleNamespace(get_online=AsyncMock(), get_list=AsyncMock())
+    )
+    hub._factory_mac = "AA:BB:CC:DD:EE:FF"
+    hub._settings.setdefault("cleanup_devices", 0)
+
+    known_device = SimpleNamespace(id="dev-1", config_entry_id="someone-else")
+    hub._invoke_api = AsyncMock(
+        side_effect=[
+            {"aa:bb:cc:dd:ee:ff": {"mac": "aa:bb:cc:dd:ee:ff", "online": True}},
+            {"clients": []},
+        ]
+    )
+
+    registry = MagicMock()
+    registry.async_get_devices.return_value = [known_device]
+
+    with (
+        patch.object(dr, "async_get", return_value=registry),
+        patch("custom_components.glinet_router.coordinator.async_dispatcher_send"),
+    ):
+        await hub.fetch_connected_devices()
+
+    assert "aa:bb:cc:dd:ee:ff" in hub._devices
+    assert hub._devices["aa:bb:cc:dd:ee:ff"].is_known is True
+    # The lookup must not be narrowed to this config entry, or devices owned by
+    # other integrations would be treated as strangers.
+    _, kwargs = registry.async_get_devices.call_args
+    assert kwargs.get("config_entry_id") is None, (
+        "the lookup must not be narrowed to this config entry, or devices "
+        "owned by other integrations would be treated as strangers"
+    )
+    assert kwargs["connections"], "the lookup must be by MAC connection"
+
+
+async def test_unknown_devices_stay_hidden_when_discovery_is_off() -> None:
+    from unittest.mock import MagicMock, patch
+
+    from homeassistant.helpers import device_registry as dr
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub.hass = MagicMock()
+    hub._entry = SimpleNamespace(entry_id="our-entry")
+    hub._options = {"add_all_devices": False}
+    hub._settings = {"add_all_devices": False}
+    hub._devices = {}
+    hub._all_connected_clients = {}
+    hub._all_clients_raw = []
+    hub._api = SimpleNamespace(
+        clients=SimpleNamespace(get_online=AsyncMock(), get_list=AsyncMock())
+    )
+    hub._factory_mac = "AA:BB:CC:DD:EE:FF"
+    hub._settings.setdefault("cleanup_devices", 0)
+
+    hub._invoke_api = AsyncMock(
+        side_effect=[
+            {"aa:bb:cc:dd:ee:ff": {"mac": "aa:bb:cc:dd:ee:ff", "online": True}},
+            {"clients": []},
+        ]
+    )
+
+    registry = MagicMock()
+    registry.async_get_devices.return_value = []
+
+    with (
+        patch.object(dr, "async_get", return_value=registry),
+        patch("custom_components.glinet_router.coordinator.async_dispatcher_send"),
+    ):
+        await hub.fetch_connected_devices()
+
+    assert hub._devices == {}, "a stranger must still be ignored"
+
+
+async def test_fetch_slot_configs_queries_the_bus_not_the_cache_key() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._slot_configs = {}
+    hub._modems = {
+        "0001:01:00.0:slot:1": {"bus": "0001:01:00.0", "slot": "1"},
+        "0001:01:00.0:slot:2": {"bus": "0001:01:00.0", "slot": "2"},
+    }
+    queried: list[str] = []
+
+    class Modem:
+        async def get_slot_config(self, bus: str) -> dict[str, Any]:
+            queried.append(bus)
+            return {"sim1": {}, "sim2": {}, "current_sim": "1"}
+
+    async def invoke_optional_api(callable_: Any) -> Any:
+        return await callable_()
+
+    hub._api = types.SimpleNamespace(modem=Modem())
+    hub._invoke_optional_api = invoke_optional_api
+
+    await hub._async_fetch_slot_configs()
+
+    assert queried == ["0001:01:00.0", "0001:01:00.0"]
+    assert set(hub._slot_configs) == {"0001:01:00.0"}
+    assert hub.supports_sim_switch is True

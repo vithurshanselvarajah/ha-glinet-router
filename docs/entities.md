@@ -29,5 +29,6 @@ For entities related to optional features, visit their respective pages:
 | [Firmware Update](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/update-entity) | Native Home Assistant firmware update entity. |
 | [Device Trackers](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/device-trackers) | Per-client device tracking. |
 | [System Sensors](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/system-sensors) | CPU, load, memory, flash, WAN status, and client bandwidth sensors. |
+| [Core Binary Sensors](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/core-binary-sensors) | Fan running, repeater connection state, and parental override binary sensors. |
 | [Core Switches](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/core-switches) | WiFi interface and system LED switches. |
 

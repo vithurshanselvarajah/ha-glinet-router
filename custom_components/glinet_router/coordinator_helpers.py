@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.util.dt import utcnow
 
+from .api.modules.modem import _cell_rat
+from .const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR
+
 if TYPE_CHECKING:
     from homeassistant.helpers.entity_registry import RegistryEntry
 
@@ -21,6 +24,56 @@ def _merge_modem_lists(
         key = _modem_key(modem)
         merged[key] = merged.get(key, {}) | dict(modem)
     return list(merged.values())
+
+
+def _modem_serving_cells(modem: Any) -> list[dict[str, Any]]:
+    """Every serving cell known for one modem, split or unsplit."""
+    if not isinstance(modem, dict):
+        return []
+    split = [modem.get(key) for key in ("cell_info_lte", "cell_info_nr")]
+    split_cells = [cell for cell in split if isinstance(cell, dict) and cell]
+    if split_cells:
+        return split_cells
+    cell = modem.get("cell_info")
+    return [cell] if isinstance(cell, dict) and cell else []
+
+
+def _present_cellular_rats(cellular_status: dict[str, Any]) -> set[str]:
+    """Return the radio access technologies the modem is serving; empty means unknown."""
+    rats: set[str] = set()
+    modems = cellular_status.get("modems") if isinstance(cellular_status, dict) else None
+    if not isinstance(modems, list):
+        return rats
+    for modem in modems:
+        for cell in _modem_serving_cells(modem):
+            rat = _cell_rat(cell)
+            if rat is not None:
+                rats.add(rat)
+    return rats
+
+
+def _merge_cells_by_rat(
+    modem: dict[str, Any],
+    cells: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Map the serving cells returned for one modem onto ``cell_info`` fields."""
+    if not cells:
+        return {"cell_info": modem.get("cell_info") or {}}
+    by_rat: dict[str, dict[str, Any]] = {}
+    for cell in cells:
+        rat = _cell_rat(cell)
+        if rat is not None and rat not in by_rat:
+            by_rat[rat] = cell
+    if not by_rat:
+        return {"cell_info": modem.get("cell_info") or {}}
+    primary = by_rat.get(CELLULAR_RAT_LTE) or by_rat.get(CELLULAR_RAT_NR) or {}
+    update: dict[str, Any] = {
+        "cell_info": primary,
+        "cellular_rat": _cell_rat(primary),
+        "cell_info_lte": by_rat.get(CELLULAR_RAT_LTE, modem.get("cell_info_lte") or {}),
+        "cell_info_nr": by_rat.get(CELLULAR_RAT_NR, modem.get("cell_info_nr") or {}),
+    }
+    return update
 
 
 def _modem_key(modem: dict[str, Any]) -> str:
@@ -75,7 +128,7 @@ def _resolve_access_mode(mode: str) -> str:
 
 
 def _normalise_traffic_config(
-    response: dict[str, Any],
+    response: Any,
     *,
     is_firmware_4_9: bool,
 ) -> list[dict[str, Any]]:
@@ -89,7 +142,7 @@ def _normalise_traffic_config(
             return 0
         try:
             return int(value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return 0
 
     def _coerce_str(value: Any) -> str | None:
@@ -109,7 +162,7 @@ def _normalise_traffic_config(
                 continue
             try:
                 slot = int(slot_raw)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             sim_type = _coerce_int(entry.get("type"))
             traffic_total = _coerce_int(entry.get("traffic_total"))
@@ -142,7 +195,7 @@ def _normalise_traffic_config(
                     continue
                 try:
                     slot = int(slot_raw)
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     continue
                 record = records.setdefault(
                     slot,
@@ -166,7 +219,7 @@ def _normalise_traffic_config(
                 if threshold is not None:
                     try:
                         record["threshold"] = int(threshold)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["threshold"] = _coerce_str(threshold)
                 record["unit"] = _coerce_str(entry.get("unit"))
                 record["reset_period"] = _coerce_str(entry.get("reset_period"))
@@ -174,19 +227,19 @@ def _normalise_traffic_config(
                 if day is not None:
                     try:
                         record["day"] = int(day)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["day"] = _coerce_str(day)
                 hour = entry.get("hour")
                 if hour is not None:
                     try:
                         record["hour"] = int(hour)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["hour"] = _coerce_str(hour)
                 month = entry.get("month")
                 if month is not None:
                     try:
                         record["month"] = int(month)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["month"] = _coerce_str(month)
     else:
         for slot in (1, 2):
@@ -211,7 +264,7 @@ def _normalise_traffic_config(
                 if threshold is not None:
                     try:
                         record["threshold"] = int(threshold)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record["threshold"] = _coerce_str(threshold)
                 record["unit"] = _coerce_str(limit_block.get("unit"))
                 record["reset_period"] = _coerce_str(limit_block.get("reset_period"))
@@ -221,7 +274,7 @@ def _normalise_traffic_config(
                         continue
                     try:
                         record[field] = int(value)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         record[field] = _coerce_str(value)
             records[slot] = record
 
@@ -245,7 +298,7 @@ def _compute_days_until_reset(record: dict[str, Any]) -> int | None:
         day = int(record["day"]) if record.get("day") is not None else 1
         hour = int(record["hour"]) if record.get("hour") is not None else 0
         month = int(record["month"]) if record.get("month") is not None else now.month
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
     try:
@@ -325,7 +378,7 @@ def _compute_days_until_reset(record: dict[str, Any]) -> int | None:
                     day=min(safe_anchor_day, next_days),
                 )
             return (candidate - now).days
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         return None
     return None
 

@@ -1,23 +1,23 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from ..const import FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
-from ..hub import GLinetHub
+from ..const import FEATURE_CELLULAR, FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
+from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 from ..models import ClientDeviceInfo, ScannedNetwork
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+    from ..types import GLinetConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,12 +36,15 @@ API_TO_BAND = {None: BAND_AUTO, "5g": BAND_5GHZ, "2g": BAND_24GHZ}
 
 
 async def async_setup_entry(
-    _: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _: HomeAssistant, entry: GLinetConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    hub: GLinetHub = entry.runtime_data
+    hub = entry.runtime_data
     entities: list[SelectEntity] = []
     if hub.feature_enabled(FEATURE_REPEATER):
         entities.extend([WifiNetworkSelect(hub), RepeaterBandSelect(hub)])
+
+    if hub.feature_enabled(FEATURE_CELLULAR) and hub.supports_sim_switch:
+        entities.append(GLinetSimSlotSelect(hub))
 
     async_add_entities(entities, True)
 
@@ -70,23 +73,23 @@ async def async_setup_entry(
         )
 
 
-class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
-    _attr_has_entity_name = True
-    _attr_name = "WiFi network"
+class WifiNetworkSelect(GLinetEntity, SelectEntity):
+    _attr_translation_key = "wifi_network"
     _attr_icon = "mdi:wifi"
     _attr_current_option: str | None = None
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
         self._selected_ssid: str | None = None
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_select/{self._hub.device_mac}/wifi_network"
+        return f"uid/{self._hub.device_mac}/wifi_network"
 
     @property
+    @override
     def options(self) -> list[str]:
         options_list: list[str] = [NONE_SELECTED]
         seen: set[str] = set()
@@ -118,6 +121,7 @@ class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
         return options_list
 
     @property
+    @override
     def current_option(self) -> str | None:
         status = self._hub.repeater_status
         if status and status.ssid:
@@ -125,6 +129,7 @@ class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
         return self._selected_ssid or NONE_SELECTED
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         scanned = self._hub.scanned_networks
         saved = self._hub.saved_networks
@@ -160,6 +165,7 @@ class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
                 return network
         return None
 
+    @override
     async def async_select_option(self, option: str) -> None:
         if self._is_header(option):
             self._selected_ssid = None
@@ -183,35 +189,73 @@ class WifiNetworkSelect(CoordinatorEntity[GLinetHub], SelectEntity):
             )
 
 
-class RepeaterBandSelect(CoordinatorEntity[GLinetHub], SelectEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Repeater band"
+class RepeaterBandSelect(GLinetEntity, SelectEntity):
+    _attr_translation_key = "repeater_band"
     _attr_icon = "mdi:wifi-settings"
     _attr_options = BAND_OPTIONS
 
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_select/{self._hub.device_mac}/repeater_band"
+        return f"uid/{self._hub.device_mac}/repeater_band"
 
     @property
+    @override
     def current_option(self) -> str | None:
         band = self._hub.repeater_band
         return API_TO_BAND.get(band, BAND_AUTO)
 
+    @override
     async def async_select_option(self, option: str) -> None:
         api_value = BAND_TO_API.get(option)
         await self._hub.set_repeater_band(api_value)
+
+
+SIM_SLOT_OPTIONS = ["SIM 1", "SIM 2"]
+
+
+class GLinetSimSlotSelect(GLinetEntity, SelectEntity):
+    """Pick the active SIM slot on a dual-SIM modem."""
+
+    _attr_translation_key = "sim_slot"
+    _attr_icon = "mdi:sim-alert"
+
+    def __init__(self, hub: GLinetHub) -> None:
+        super().__init__(hub)
+        self._hub = hub
+
+    @property
+    @override
+    def unique_id(self) -> str:
+        return f"uid/{self._hub.device_mac}/sim_slot"
+
+    @property
+    @override
+    def options(self) -> list[str]:
+        return [SIM_SLOT_OPTIONS[slot - 1] for slot in self._hub.installed_sim_slots]
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        slot = self._hub.current_sim_slot
+        if slot is None or slot > len(SIM_SLOT_OPTIONS):
+            return None
+        label = SIM_SLOT_OPTIONS[slot - 1]
+        return label if label in self.options else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        slot = SIM_SLOT_OPTIONS.index(option) + 1
+        await self._hub.async_select_sim_slot(slot)
         self.async_write_ha_state()
 
 
-class GLinetClientParentalGroupSelect(CoordinatorEntity[GLinetHub], SelectEntity):
-    _attr_has_entity_name = True
-    _attr_name = "Parental control group"
+class GLinetClientParentalGroupSelect(GLinetEntity, SelectEntity):
+    _attr_translation_key = "parental_control_group"
     _attr_icon = "mdi:account-child-circle"
 
     def __init__(self, hub: GLinetHub, device: ClientDeviceInfo) -> None:
@@ -225,18 +269,22 @@ class GLinetClientParentalGroupSelect(CoordinatorEntity[GLinetHub], SelectEntity
         )
 
     @property
+    @override
     def unique_id(self) -> str:
-        return f"glinet_select/{self._device.mac}/parental_control_group"
+        return f"uid/client/{self._device.mac}/parental_control_group"
 
     @property
+    @override
     def options(self) -> list[str]:
         return ["None", *[group.name for group in self._hub.parental_groups.values()]]
 
     @property
+    @override
     def current_option(self) -> str | None:
         group = self._hub.parental_group_for_device(self._device.mac)
         return group.name if group else "None"
 
+    @override
     async def async_select_option(self, option: str) -> None:
         group = None if option == "None" else option
         await self._hub.assign_device_to_parental_group(self._device.mac, group)

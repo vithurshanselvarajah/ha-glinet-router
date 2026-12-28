@@ -4,7 +4,7 @@ from typing import Any
 
 from ..const import LONG_TIMEOUT
 from ..models import RouterStatus, SystemInfo
-from ..utils import decode_firmware_version
+from ..utils import as_dict, as_list, decode_firmware_version
 from .base import BaseModule
 
 
@@ -25,10 +25,10 @@ class SystemModule(BaseModule):
 
     async def get_status(self) -> RouterStatus:
         response = await self._call("system", "get_status")
-        status = dict(response)
-        sys_info = status.get("system", {})
+        status = as_dict(response)
+        sys_info = as_dict(status.get("system"))
 
-        def _get(key, default=None):
+        def _get(key: str, default: Any = None) -> Any:
             val = status.get(key)
             if val is None:
                 val = sys_info.get(key)
@@ -36,7 +36,7 @@ class SystemModule(BaseModule):
 
         load_average = _get("load_average") or _get("loadavg") or []
 
-        cpu = status.get("cpu") or sys_info.get("cpu") or {}
+        cpu = as_dict(status.get("cpu") or sys_info.get("cpu"))
         temperature = cpu.get("temperature")
         if temperature is None:
             temperature = cpu.get("temp")
@@ -55,8 +55,8 @@ class SystemModule(BaseModule):
             temperature=temperature,
             flash_total=_get("flash_total", 0),
             flash_free=_get("flash_free", 0),
-            network=status.get("network", []),
-            mcu=dict(status.get("mcu") or sys_info.get("mcu") or {}),
+            network=as_list(status.get("network")),
+            mcu=as_dict(status.get("mcu") or sys_info.get("mcu")),
         )
 
     async def get_load(self) -> dict[str, Any]:

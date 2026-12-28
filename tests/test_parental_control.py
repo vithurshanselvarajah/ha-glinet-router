@@ -9,9 +9,9 @@ from custom_components.glinet_router.const import (
     CONF_ENABLED_FEATURES,
     FEATURE_PARENTAL_CONTROL,
 )
+from custom_components.glinet_router.coordinator import GLinetHub
 from custom_components.glinet_router.entities.select import GLinetClientParentalGroupSelect
 from custom_components.glinet_router.entities.switch import GLinetClientInternetAccessSwitch
-from custom_components.glinet_router.hub import GLinetHub
 from custom_components.glinet_router.models import ClientDeviceInfo, ParentalGroup, ParentalStatus
 from tests.test_api_client import FakeSession
 
@@ -169,7 +169,7 @@ async def test_hub_parental_mutations_call_api_and_refresh() -> None:
         async def set_single_mac(self, mode: str, operate: str, mac: str) -> None:
             calls.append(("set_single_mac", mode, operate, mac))
 
-    async def invoke_api(api_callable: Any) -> Any:
+    async def invoke_api(api_callable: Any, **_: Any) -> Any:
         return await api_callable()
 
     async def refresh_parental() -> None:
@@ -220,8 +220,8 @@ async def test_client_entities_are_associated_with_client_device() -> None:
     switch = GLinetClientInternetAccessSwitch(hub, device)
     select = GLinetClientParentalGroupSelect(hub, device)
 
-    assert switch.unique_id == "glinet_switch/aa:bb/internet_access"
-    assert select.unique_id == "glinet_select/aa:bb/parental_control_group"
+    assert switch.unique_id == "uid/client/aa:bb/internet_access"
+    assert select.unique_id == "uid/client/aa:bb/parental_control_group"
     assert ("mac", "aa:bb") in switch._attr_device_info["connections"]
     assert ("mac", "aa:bb") in select._attr_device_info["connections"]
 
@@ -274,7 +274,7 @@ async def test_fetch_all_data_includes_and_resets_parental_control() -> None:
 async def test_async_initialize_hub_cleans_up_parental_control_entities(
     monkeypatch,
 ) -> None:
-    import custom_components.glinet_router.hub as hub_module
+    import custom_components.glinet_router.coordinator as hub_module
 
     hub = GLinetHub.__new__(GLinetHub)
     hub._settings = {CONF_ENABLED_FEATURES: []}
@@ -287,29 +287,27 @@ async def test_async_initialize_hub_cleans_up_parental_control_entities(
     entries = [
         SimpleNamespace(
             entity_id="switch.parental_control",
-            unique_id="glinet_switch/00:11:22:33:44:55/parental_control",
+            unique_id="uid/00:11:22:33:44:55/parental_control",
             domain="switch",
         ),
         SimpleNamespace(
             entity_id="switch.internet_access",
-            unique_id="glinet_switch/aa:bb:cc:dd:ee:ff/internet_access",
+            unique_id="uid/client/aa:bb:cc:dd:ee:ff/internet_access",
             domain="switch",
         ),
         SimpleNamespace(
             entity_id="select.parental_control_group",
-            unique_id="glinet_select/aa:bb:cc:dd:ee:ff/parental_control_group",
+            unique_id="uid/client/aa:bb:cc:dd:ee:ff/parental_control_group",
             domain="select",
         ),
         SimpleNamespace(
             entity_id="binary_sensor.parental_override",
-            unique_id=(
-                "glinet_binary_sensor/00:11:22:33:44:55/parental_control_group_group1_override"
-            ),
+            unique_id=("uid/00:11:22:33:44:55/parental_control_group_group1_override"),
             domain="binary_sensor",
         ),
         SimpleNamespace(
             entity_id="sensor.uptime",
-            unique_id="glinet_sensor/00:11:22:33:44:55/system_uptime",
+            unique_id="uid/00:11:22:33:44:55/system_uptime",
             domain="sensor",
         ),
     ]

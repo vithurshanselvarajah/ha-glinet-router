@@ -10,4 +10,4 @@ class DiagModule(BaseModule):
             "call", ["diag", "ping", {"addr": address}], self._client.sid
         )
         response = await self._client._send_request(payload, timeout_seconds=LONG_TIMEOUT)
-        return response != []
+        return bool(response) and isinstance(response, list)

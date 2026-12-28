@@ -23,9 +23,9 @@ The modem API uses the same JSON-RPC `/rpc` structure as the rest of the router 
 | --- | --- |
 | `modem/get_info` | Lists modem hardware, bus identifiers, ports, SIM data, SMS support, IMEI, modem name/version/vendor. |
 | `modem/get_status` | Lists modem status, current SIM, SIM registration, carrier, signal, network state, IP data, traffic counters, unread SMS count. |
-| `modem/get_cells_info` | Takes the discovered `bus`; the `get_serving_cell` wrapper selects the `servingcell` entry from `cells`. The hub stores it as `cell_info` for the band and cell-ID sensors. Errors use the existing optional-API handling. No extra request on 4.9+. |
+| `modem/get_cells_info` | Takes the discovered `bus`; `get_serving_cells` returns every `servingcell` entry (NSA reports one LTE anchor and one NR cell, neighbours are dropped). The hub stores them as `cell_info`, plus `cell_info_lte` / `cell_info_nr`, for the per-RAT band, cell-ID and metric sensors. Errors use the existing optional-API handling. No extra request on 4.9+. |
 | `modem/get_sms_list` | Lists SMS messages with identifier, phone number, text, and timestamp. |
-| `modem/get_traffic_config` | Reads the per-SIM cumulative traffic counters and (optional) data-limit configuration. The 4.8 response uses flat keys: `sim{slot}_traffic_total` and `sim{slot}_limit` (`enable`, `threshold`, `unit`, `reset_period`, `day`, `hour`, `month`). |
+| `modem/get_traffic_config` | Reads the per-SIM cumulative traffic counters and (optional) data-limit configuration. The 4.8 response uses flat keys: `sim{slot}_traffic_total` and `sim{slot}_limit` (`enable`, `threshold`, `unit`, `reset_period`, `day`, `hour`, `month`). `threshold` is expressed in the sibling `unit`, so the integration multiplies by 1024ⁿ to publish the `data limit` sensor in bytes; `traffic_total` is already bytes. |
 
 ### Firmware 4.9+
 
@@ -37,7 +37,7 @@ newer from `system/get_info` and normalizes the new responses back into the exis
 | API | Purpose |
 | --- | --- |
 | `modem/get_modem_current_interface` | Discovers active modem interface names. The integration maps names such as `modem_0001_s1` to `bus: "0001", slot: 1`. On the user's 4.9 router the response carries one entry per active SIM slot (e.g. `modem_0001_s1`, `modem_0001_s2`). |
-| `modem/get_signals` | Reads per-slot signal values such as RSRP, RSRQ, SINR, strength, and network type. The integration issues one bodyless call per refresh and indexes the response by slot. |
+| `modem/get_signals` | Reads per-slot signal values such as RSRP, RSRQ, SINR, strength, and network type. The integration issues one call per refresh with `{"time": 10}` and indexes the response by slot. |
 | `modem/get_network_status` (bodyless) | Reads per-slot dial status, ICCID, protocol, and traffic counters. The 4.9 firmware exposes this as a **bodyless** call — the response carries a `networks` array with one entry per active slot. |
 | `modem/get_network_info` (bodyless) | Reads per-slot IP address data (IPv4/IPv6 lease, gateway, DNS), network interface name, and cell information (band, mode, RSRP, RSRQ, SINR). The 4.9 firmware exposes this as a **bodyless** call — the response carries a `networks` array with one entry per active slot. |
 | `modem/get_sim_config` | Reads the per-SIM APN and configuration. The 4.9 firmware exposes this as a **per-bus** call — the integration issues one call per distinct modem bus and merges the ICCID-keyed APN onto each modem's `simcard` record. |
@@ -139,9 +139,9 @@ sensor continues to resolve the value.
 | API | Purpose |
 | --- | --- |
 | `modem/send_sms` | Sends SMS using modem `bus`, `phone_number`, `body`, and `timeout`. On 4.9+ the integration includes `slot` when one was discovered. |
-| `modem/remove_sms` | Deletes SMS. The integration uses `scope: 10` with the message `name` for a single-message delete and includes `slot` on 4.9+ when known. |
+| `modem/remove_sms` | Deletes SMS. The integration sends the modem `bus`, `scope`, and (for a single message) the message `name`; it does not send `slot`. |
 
-## SMS Error Codes
+## Default modem selection
 
 Most modem APIs require `bus`; firmware 4.9+ may also require `slot`. The integration
 selects a default modem by:

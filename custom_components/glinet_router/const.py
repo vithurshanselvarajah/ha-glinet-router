@@ -1,3 +1,8 @@
+from __future__ import annotations
+
+from .api.const import CELLULAR_RAT_LTE as CELLULAR_RAT_LTE
+from .api.const import CELLULAR_RAT_NR as CELLULAR_RAT_NR
+
 DOMAIN = "glinet_router"
 API_PATH = "/rpc"
 INTEGRATION_NAME = "GL.iNet Router"
@@ -40,7 +45,6 @@ FEATURE_ZEROTIER = "zerotier"
 FEATURE_KMWAN = "kmwan"
 FEATURE_MWAN3 = "mwan3"
 FEATURE_ADGUARD = "adguard"
-FEATURE_LED = "led"
 FEATURE_FIREWALL = "firewall"
 FEATURE_MCU_BATTERY = "mcu_battery"
 FEATURE_MCU_OLED = "mcu_oled"
@@ -56,6 +60,9 @@ FEATURE_OPTIONS = [
     FEATURE_OVPN_CLIENT,
     FEATURE_OVPN_SERVER,
     FEATURE_ZEROTIER,
+    FEATURE_KMWAN,
+    FEATURE_MWAN3,
+    FEATURE_ADGUARD,
     FEATURE_FIREWALL,
     FEATURE_MCU_BATTERY,
     FEATURE_MCU_OLED,
@@ -63,11 +70,42 @@ FEATURE_OPTIONS = [
     FEATURE_PLAYGROUND,
 ]
 
+# Features that are useful to most routers and therefore on by default. Anything
+# else in FEATURE_OPTIONS is opt-in.
+OPT_IN_FEATURES = frozenset({FEATURE_ZEROTIER, FEATURE_KMWAN, FEATURE_MWAN3, FEATURE_PLAYGROUND})
+
+DEFAULT_ENABLED_FEATURES = [
+    feature for feature in FEATURE_OPTIONS if feature not in OPT_IN_FEATURES
+]
+
 # Legacy cellular sensors that were dropped in v1.6.1. Firmware 4.9 stopped
 # reporting the underlying values, but firmware 4.8 still provides them, so
 # these sensors stay registered on 4.8 only. Keeping the list in one place
 # makes the registration gate and the entity-registry cleanup agree.
-LEGACY_CELLULAR_SENSOR_KEYS = frozenset({"cellular_signal", "cellular_rssi", "cellular_network"})
+LEGACY_CELLULAR_SENSOR_KEYS = frozenset({"cellular_rssi", "cellular_network"})
+
+CELLULAR_RAT_SENSOR_KEYS: dict[str, str] = {
+    "cellular_band_lte": CELLULAR_RAT_LTE,
+    "cellular_rsrp_lte": CELLULAR_RAT_LTE,
+    "cellular_rsrq_lte": CELLULAR_RAT_LTE,
+    "cellular_sinr_lte": CELLULAR_RAT_LTE,
+    "cellular_band_nr": CELLULAR_RAT_NR,
+    "cellular_rsrp_nr": CELLULAR_RAT_NR,
+    "cellular_rsrq_nr": CELLULAR_RAT_NR,
+    "cellular_sinr_nr": CELLULAR_RAT_NR,
+}
+
+SUPERSEDED_CELLULAR_SENSOR_KEYS = frozenset(
+    {
+        "cellular_cell_id_lte",
+        "cellular_cell_id_nr",
+        "cellular_band",
+        "cellular_rsrp",
+        "cellular_rsrq",
+        "cellular_sinr",
+        "cellular_signal",
+    }
+)
 
 
 SERVICE_GET_SMS = "get_sms"

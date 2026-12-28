@@ -1,30 +1,27 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.exceptions import HomeAssistantError
 
-from ..hub import GLinetHub
-
-_LOGGER = logging.getLogger(__name__)
+from ..const import DOMAIN
+from ..coordinator import GLinetHub
+from ..entity import GLinetEntity
 
 VPN_SETTLE_DELAY = 10
 
 
-class GLinetSwitchBase(CoordinatorEntity[GLinetHub], SwitchEntity):
-    _attr_has_entity_name = True
-
+class GLinetSwitchBase(GLinetEntity, SwitchEntity):
     def __init__(self, hub: GLinetHub) -> None:
         super().__init__(hub)
         self._hub = hub
-        self._attr_device_info = hub.device_info
 
     @property
+    @override
     def entity_category(self) -> EntityCategory:
         return EntityCategory.CONFIG
 
@@ -33,26 +30,33 @@ class GLinetSwitchBase(CoordinatorEntity[GLinetHub], SwitchEntity):
         op: Callable[..., Awaitable[Any]],
         failure_label: str,
         *args: Any,
-    ) -> bool:
-        try:
-            await op(*args)
-        except OSError:
-            _LOGGER.exception("%s", failure_label)
-            return False
-        await self._hub.async_request_refresh()
-        return True
+    ) -> None:
+        await self._apply(op, failure_label, *args)
 
     async def _safe_set_with_delay(
         self,
         op: Callable[..., Awaitable[Any]],
         failure_label: str,
         *args: Any,
-    ) -> bool:
-        try:
-            await op(*args)
-        except OSError:
-            _LOGGER.exception("%s", failure_label)
-            return False
+    ) -> None:
+        await self._apply(op, failure_label, *args, refresh=False)
         await asyncio.sleep(VPN_SETTLE_DELAY)
         await self._hub.async_request_refresh()
-        return True
+
+    async def _apply(
+        self,
+        op: Callable[..., Awaitable[Any]],
+        failure_label: str,
+        *args: Any,
+        refresh: bool = True,
+    ) -> None:
+        try:
+            await op(*args)
+        except (OSError, HomeAssistantError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="switch_action_failed",
+                translation_placeholders={"action": failure_label, "error": str(err)},
+            ) from err
+        if refresh:
+            await self._hub.async_request_refresh()

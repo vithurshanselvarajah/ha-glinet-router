@@ -29,7 +29,7 @@ Forward incoming SMS messages from your GL.iNet router to Home Assistant as pers
 ## YAML
 
 ```yaml
-alias: test
+alias: SMS notification
 description: ""
 triggers:
   - seconds: "30"

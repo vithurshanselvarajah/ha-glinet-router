@@ -1,10 +1,10 @@
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
 from custom_components.glinet_router.api.client import (
     GLinetApiClient,
-    _decode_firmware_version,
     _extract_response_data,
 )
 from custom_components.glinet_router.api.exceptions import (
@@ -15,6 +15,7 @@ from custom_components.glinet_router.api.exceptions import (
     UnsuccessfulRequest,
 )
 from custom_components.glinet_router.api.models import WifiInterfaceInfo
+from custom_components.glinet_router.api.utils import decode_firmware_version
 
 
 class FakeResponse:
@@ -77,7 +78,7 @@ def test_decode_firmware_version_normalizes_to_four_numbers(
     version: str,
     expected: tuple[int, int, int, int],
 ) -> None:
-    assert _decode_firmware_version(version) == expected
+    assert decode_firmware_version(version) == expected
 
 
 async def test_extract_response_data_returns_result() -> None:
@@ -123,6 +124,47 @@ async def test_extract_response_data_rejects_unexpected_payload_shape() -> None:
 
     with pytest.raises(APIClientError):
         await _extract_response_data(response)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"jsonrpc": "2.0", "error": {"code": 0, "message": "nope"}},
+        {"jsonrpc": "2.0", "error": "boom"},
+        {"jsonrpc": "2.0", "error": None},
+        ["not", "a", "dict"],
+        "plain text",
+    ],
+)
+async def test_extract_response_data_never_treats_an_error_as_success(payload) -> None:
+    with pytest.raises(APIClientError):
+        await _extract_response_data(FakeResponse(payload))
+
+
+async def test_get_online_skips_clients_without_a_mac() -> None:
+    client = GLinetApiClient("http://router/rpc", FakeSession([]), sid="sid-1")
+    client.clients.get_list = AsyncMock(
+        return_value={
+            "clients": [
+                {"name": "no mac", "online": True},
+                {"mac": "aa:bb:cc:dd:ee:ff", "online": True},
+            ]
+        }
+    )
+
+    assert await client.clients.get_online() == {
+        "aa:bb:cc:dd:ee:ff": {"mac": "aa:bb:cc:dd:ee:ff", "online": True}
+    }
+
+
+async def test_diag_ping_requires_a_non_empty_list() -> None:
+    client = GLinetApiClient("http://router/rpc", FakeSession([]), sid="sid-1")
+    client._send_request = AsyncMock(return_value=None)
+    assert await client.diag.ping("192.168.8.1") is False
+    client._send_request = AsyncMock(return_value={})
+    assert await client.diag.ping("192.168.8.1") is False
+    client._send_request = AsyncMock(return_value=[{"seq": 1}])
+    assert await client.diag.ping("192.168.8.1") is True
 
 
 async def test_get_online_clients_filters_offline_clients() -> None:
@@ -412,6 +454,7 @@ async def test_modem_status_uses_49_slot_endpoints_for_new_firmware() -> None:
                 },
                 "network": {"ipv4": {"ip": "10.0.0.2"}, "ipv6": {}},
                 "cell_info": {"mode": "NR5G-SA TDD", "band": 78},
+                "cellular_rat": "nr",
                 "traffic_total": "1024",
                 "protocol": None,
                 "network_interface": "modem_cpu",
@@ -677,12 +720,12 @@ async def test_custom_call_sends_expected_payloads() -> None:
 @pytest.mark.parametrize(
     ("verify_ssl", "expected_ssl"),
     [
-        (True, None),
+        (True, True),
         (False, False),
     ],
 )
 async def test_send_request_forwards_verify_ssl_to_session(
-    verify_ssl: bool, expected_ssl: bool | None
+    verify_ssl: bool, expected_ssl: bool
 ) -> None:
     session = FakeSession([{"jsonrpc": "2.0", "result": {"ok": True}, "id": 0}])
     client = GLinetApiClient("http://router/rpc", session, verify_ssl=verify_ssl)

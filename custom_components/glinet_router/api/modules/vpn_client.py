@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from aiohttp import ClientError
+
+from ..exceptions import APIClientError
 from .base import BaseModule
 
 
@@ -11,7 +14,12 @@ class VpnClientModule(BaseModule):
         return dict(response)
 
     async def get_tunnel(self) -> dict[str, Any]:
-        response = await self._call("vpn-client", "get_tunnel")
+        try:
+            response = await self._call("vpn-client", "get_tunnel")
+        except APIClientError, ClientError, TimeoutError, OSError:
+            # Older firmware has no dashboard tunnels; treat it as "none" so the
+            # caller falls back to the per-peer configuration path.
+            return {"tunnels": [], "default_tunnels": []}
         return dict(response)
 
     async def set_tunnel(

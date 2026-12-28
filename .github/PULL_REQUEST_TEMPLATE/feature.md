@@ -17,7 +17,7 @@ about: Add a new user-facing feature to the integration
 <!-- List the files / modules / entities you changed. -->
 - `custom_components/glinet_router/api/modules/...`
 - `custom_components/glinet_router/entities/...`
-- `custom_components/glinet_router/hub.py`
+- `custom_components/glinet_router/coordinator.py`
 - `docs/...`
 
 ## Router / firmware support

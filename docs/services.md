@@ -8,7 +8,10 @@ For full parameter details, visit the optional feature page for each service gro
 
 | Service Group | Feature Page |
 | --- | --- |
+
+> Services that return data (`get_sms`, `get_firewall_rules`, the `kmwan_*_get_*` and `mwan3_*_get_*` actions) are registered as response-only actions: call them from `action:` and read the result from the service response.
 | `send_sms`, `get_sms`, `remove_sms`, `refresh_sms` | [SMS](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/sms) |
+| `refresh_clients` | [Refresh Clients](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/refresh-clients) |
 | `scan_wifi`, `connect_wifi`, `disconnect_wifi`, `get_saved_networks`, `remove_saved_network` | [Repeater](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/repeater) |
 | `add_firewall_rule`, `remove_firewall_rule`, `get_firewall_rules` | [Firewall Rules](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/firewall-rules) |
 | `add_port_forward`, `remove_port_forward` | [Port Forwards](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/port-forwards) |
