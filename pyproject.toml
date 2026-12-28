@@ -41,7 +41,6 @@ test = [
 [tool.ruff]
 target-version = "py314"
 line-length = 100
-exclude = ["stubs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "BLE", "RUF"]
