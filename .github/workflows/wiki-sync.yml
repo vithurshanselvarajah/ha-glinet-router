@@ -21,6 +21,7 @@ jobs:
   sync-content-to-wiki:
     if: always() && format('refs/heads/{0}', github.event.repository.default_branch) == github.ref && github.event_name != 'gollum'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Sync docs folder to wiki
@@ -35,12 +36,17 @@ jobs:
   sync-wiki-to-docs:
     if: github.event_name == 'gollum'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v7.0.1
         with:
           token: ${{ secrets.WIKI_SYNC_SECRET }}
           ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
 
       - name: Check Home.md exists before reverse sync
         id: safe
@@ -55,8 +61,17 @@ jobs:
         shell: bash
 
       - name: Create sync branch
-        run: git checkout -b "$SYNC_CHANGES_REPO_NAME"
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.WIKI_SYNC_SECRET }}
+        run: |
+          set -euo pipefail
+          # Start from a clean remote branch every run, otherwise the second
+          # sync fails to fast-forward and the push is rejected.
+          git remote set-url origin \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin --delete "$SYNC_CHANGES_REPO_NAME" || true
+          git checkout -B "$SYNC_CHANGES_REPO_NAME"
 
       - name: Sync Wiki to Docs
         uses: newrelic/wiki-sync-action@v1.0.1
@@ -67,6 +82,23 @@ jobs:
           gitAuthorName: ${{ env.GIT_AUTHOR_NAME }}
           gitAuthorEmail: ${{ env.GIT_AUTHOR_EMAIL }}
           branch: ${{ env.SYNC_CHANGES_REPO_NAME }}
+
+      - name: Report pages the wiki no longer has
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The reverse sync mirrors the wiki, so a page deleted there is deleted
+          # from docs/ too. Surface the list in the job summary for review.
+          deleted=$(git status --porcelain | awk '$1 == "D" {print $2}')
+          if [ -n "$deleted" ]; then
+            {
+              echo "## Pages removed by this wiki sync"
+              echo
+              echo '```'
+              echo "$deleted"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Create pull request
         uses: repo-sync/pull-request@v2

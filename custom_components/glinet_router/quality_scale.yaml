@@ -37,12 +37,20 @@ rules:
   entity-device-class: done
   entity-disabled-by-default: done
   entity-event-setup: done
-  entity-translations: done
+  entity-translations:
+    comment: >-
+      All descriptions and switches use translation_key. A few dynamic entities
+      (per-interface WAN status, uptime) still derive their name from state.
+    status: done
   entity-unavailable: done
   entity-unique-id: done
   exception-translations: done
   has-entity-name: done
-  icon-translations: done
+  icon-translations:
+    comment: >-
+      icons.json covers the sensor and select platforms; binary_sensor, button
+      and switch set their icons in code.
+    status: done
   inject-websession: done
   integration-owner: done
   log-when-unavailable: done
@@ -52,8 +60,12 @@ rules:
   repair-issues: done
   runtime-data: done
   stale-devices: done
-  strict-typing: done
+  strict-typing:
+    comment: mypy runs in --strict mode in CI (see mypy.ini and ci.yml).
+    status: done
   test-before-configure: done
   test-before-setup: done
-  test-coverage: done
+  test-coverage:
+    comment: CI enforces --cov-fail-under=95 (currently ~97%).
+    status: done
   unique-config-entry: done

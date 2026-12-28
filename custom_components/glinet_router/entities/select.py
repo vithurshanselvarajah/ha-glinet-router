@@ -5,9 +5,8 @@ from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import DeviceInfo
 
 from ..const import FEATURE_CELLULAR, FEATURE_PARENTAL_CONTROL, FEATURE_REPEATER
 from ..coordinator import GLinetHub

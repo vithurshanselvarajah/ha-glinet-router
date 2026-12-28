@@ -7,10 +7,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Test and lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -36,7 +41,11 @@ jobs:
         run: python -m compileall -q custom_components tests
 
       - name: Run tests
-        run: python -m pytest -q
+        run: |
+          python -m pytest -q \
+            --cov=custom_components/glinet_router \
+            --cov-report=term-missing \
+            --cov-fail-under=95
 
       - name: Run Ruff
         run: ruff check custom_components tests

@@ -101,7 +101,7 @@ class GLinetFirmwareUpdateEntity(GLinetEntity, UpdateEntity):
             return None
 
     def _firmware_install_payload(self) -> dict[str, Any] | None:
-        from .coordinator import _FIRMWARE_INFO_ALIASES
+        from .coordinator_helpers import _FIRMWARE_INFO_ALIASES
 
         info = self._hub.upgrade_info
         payload: dict[str, Any] = {

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from ..const import FIRMWARE_4_9
 from ..utils import as_dict, as_dict_list
 from .base import BaseModule
-from .vpn_client import VpnClientModule
+from .vpn_client import VpnClientModule as VpnClientModule
 
 if TYPE_CHECKING:
     from ..client import GLinetApiClient

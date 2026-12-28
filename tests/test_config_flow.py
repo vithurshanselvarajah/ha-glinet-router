@@ -912,6 +912,54 @@ async def test_reconfigure_flow_recovers_from_cannot_connect(hass, mock_setup_en
     assert result["reason"] == "reconfigure_successful"
 
 
+async def test_reconfigure_flow_recovers_from_invalid_auth(hass, mock_setup_entry) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+    with _patch_flow(InvalidAuth()):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"host": "http://10.0.0.9", "password": "bad", "verify_ssl": False},
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_reconfigure_flow_recovers_from_an_unexpected_error(
+    hass, mock_setup_entry
+) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options=ENTRY_DATA,
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+    with _patch_flow(RuntimeError("boom")):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"host": "http://10.0.0.9", "password": "x", "verify_ssl": False},
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
+
+
 async def test_reconfigure_flow_rejects_a_different_router(hass) -> None:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 

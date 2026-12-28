@@ -853,8 +853,7 @@ def _repeater_state_attributes(hub: GLinetHub) -> dict[str, Any] | None:
     return attrs if attrs else None
 
 
-def _repeater_state_is(hub: GLinetHub, states: set) -> bool:
-
+def _repeater_state_is(hub: GLinetHub, states: set[RepeaterState]) -> bool:
     status = hub.repeater_status
     return status is not None and status.state in states
 

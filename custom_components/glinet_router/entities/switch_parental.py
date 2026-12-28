@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any, override
 
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 
 from ..coordinator import GLinetHub
 from ..models import ClientDeviceInfo, ParentalGroup

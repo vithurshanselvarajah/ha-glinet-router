@@ -229,6 +229,32 @@ def _runtime_service_requirements() -> dict[str, tuple[set[str], set[str]]]:
     return requirements
 
 
+REPO = Path(__file__).resolve().parents[1]
+
+
+def test_mypy_runs_in_strict_mode() -> None:
+    config = (REPO / "mypy.ini").read_text()
+    assert "strict = true" in config
+    # The per-module section must name the module the way mypy resolves it,
+    # otherwise a tightening rule silently applies to nothing.
+    assert "[mypy-glinet_router.*]" in config
+    assert "[mypy-custom_components." not in config
+
+
+def test_ci_enforces_coverage_and_strict_typing() -> None:
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    assert "--cov-fail-under=" in ci
+    assert "mypy --config-file mypy.ini" in ci
+
+
+def test_security_scans_cover_the_development_branch() -> None:
+    for name in ("bandit.yml", "codeql.yml"):
+        workflow = (REPO / ".github" / "workflows" / name).read_text()
+        # Every PR targets development, so a scan limited to main never runs.
+        assert "branches: [ main ]" not in workflow, name
+        assert "branches: [ \"main\" ]" not in workflow, name
+
+
 def test_services_yaml_matches_the_runtime_schemas() -> None:
     import yaml
 

@@ -160,3 +160,37 @@ async def test_tls_issue_is_created_only_when_verification_is_on(hass, monkeypat
     entry.data = {"host": "http://192.168.8.1", "verify_ssl": False}
     integration._async_sync_tls_issue(hass, entry)
     delete.assert_called_once_with(hass, integration.DOMAIN, "tls_verification_abc123")
+
+
+async def test_entry_change_listener_reapplies_services(hass, monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    from homeassistant.config_entries import ConfigEntryChange
+
+    import custom_components.glinet_router as integration
+
+    setup_services = MagicMock()
+    monkeypatch.setattr(
+        "custom_components.glinet_router.services.async_setup_services", setup_services
+    )
+
+    captured: dict[str, object] = {}
+
+    def _capture(_hass, signal, listener):
+        captured["signal"] = signal
+        captured["listener"] = listener
+        return MagicMock()
+
+    monkeypatch.setattr(integration, "async_dispatcher_connect", _capture)
+    await integration.async_setup(hass, {})
+    setup_services.assert_called_once_with(hass)
+
+    listener = captured["listener"]
+    setup_services.reset_mock()
+
+    listener(ConfigEntryChange.ADDED, MagicMock())
+    setup_services.assert_called_once_with(hass)
+
+    setup_services.reset_mock()
+    listener(ConfigEntryChange.UPDATED, MagicMock())
+    setup_services.assert_not_called()

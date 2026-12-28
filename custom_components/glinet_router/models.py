@@ -64,7 +64,7 @@ class RepeaterStatus:
     bare_mode: bool | None = None
 
     @classmethod
-    def from_api_response(cls, data: dict) -> RepeaterStatus:
+    def from_api_response(cls, data: dict[str, Any]) -> RepeaterStatus:
         ipv4 = data.get("ipv4") or {}
         dns_list = ipv4.get("dns")
         state = data.get("state", 0)
@@ -97,7 +97,9 @@ class FanStatus:
     warn_temperature: int | None = None
 
     @classmethod
-    def from_api_response(cls, status: dict, config: dict) -> FanStatus:
+    def from_api_response(
+        cls, status: dict[str, Any], config: dict[str, Any]
+    ) -> FanStatus:
         return cls(
             running=status.get("status", False),
             speed=status.get("speed"),
@@ -120,7 +122,7 @@ class ScannedNetwork:
     device: str | None = None
 
     @classmethod
-    def from_api_response(cls, data: dict) -> ScannedNetwork:
+    def from_api_response(cls, data: dict[str, Any]) -> ScannedNetwork:
         encryption = data.get("encryption") or {}
         return cls(
             ssid=data.get("ssid", ""),
@@ -182,7 +184,9 @@ class VpnTunnel:
     is_default: bool = False
 
     @classmethod
-    def from_api_response(cls, data: dict, *, is_default: bool = False) -> VpnTunnel:
+    def from_api_response(
+        cls, data: dict[str, Any], *, is_default: bool = False
+    ) -> VpnTunnel:
         via = data.get("via") or {}
         raw_type = via.get("type") or data.get("type")
         try:
@@ -238,7 +242,7 @@ class WireGuardServerStatus:
     tx_bytes: int = 0
 
     @classmethod
-    def from_api_response(cls, data: dict) -> WireGuardServerStatus:
+    def from_api_response(cls, data: dict[str, Any]) -> WireGuardServerStatus:
         server = data.get("server") or {}
         peers = data.get("peers") or []
         connected_count = sum(is_wg_peer_online(p) for p in peers)
@@ -277,7 +281,9 @@ class OpenVpnServerStatus:
     tx_bytes: int = 0
 
     @classmethod
-    def from_api_response(cls, data: dict, users: list[dict]) -> OpenVpnServerStatus:
+    def from_api_response(
+        cls, data: dict[str, Any], users: list[dict[str, Any]]
+    ) -> OpenVpnServerStatus:
         status = data.get("status")
         return cls(
             enabled=status == 1,
@@ -300,7 +306,9 @@ class ZeroTierStatus:
     wan_ip: str | None
 
     @classmethod
-    def from_api_response(cls, config: dict, status: dict) -> ZeroTierStatus:
+    def from_api_response(
+        cls, config: dict[str, Any], status: dict[str, Any]
+    ) -> ZeroTierStatus:
         return cls(
             enabled=config.get("enable", False),
             network_id=config.get("id"),
@@ -317,7 +325,7 @@ class AdGuardStatus:
     dns_enabled: bool
 
     @classmethod
-    def from_api_response(cls, data: dict) -> AdGuardStatus:
+    def from_api_response(cls, data: dict[str, Any]) -> AdGuardStatus:
         return cls(
             enabled=data.get("enabled", False),
             dns_enabled=data.get("dns_enabled", False),
@@ -343,10 +351,10 @@ class ParentalGroup:
     brief: bool = False
     active_rule_id: str | None = None
     active_schedule_ids: list[str] = field(default_factory=list)
-    raw: dict = field(default_factory=dict)
+    raw: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_api_response(cls, data: dict) -> ParentalGroup:
+    def from_api_response(cls, data: dict[str, Any]) -> ParentalGroup:
         group_id = str(data.get("id") or data.get("group_id") or data.get(".name") or "")
         name = str(data.get("name") or data.get("alias") or group_id)
         macs = _mac_list(
@@ -375,7 +383,7 @@ class ParentalGroup:
             raw=dict(data),
         )
 
-    def with_updates(self, **updates: object) -> dict:
+    def with_updates(self, **updates: object) -> dict[str, Any]:
         data = dict(self.raw)
         data.update(updates)
         data["id"] = self.id
@@ -408,15 +416,15 @@ class ParentalStatus:
     mode: int | None = None
     groups: dict[str, ParentalGroup] = field(default_factory=dict)
     time_valid: bool | None = None
-    raw_config: dict = field(default_factory=dict)
-    raw_status: dict = field(default_factory=dict)
+    raw_config: dict[str, Any] = field(default_factory=dict)
+    raw_status: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_api_response(
         cls,
-        config: dict | None,
-        status: dict | None,
-        mode: dict | None = None,
+        config: dict[str, Any] | None,
+        status: dict[str, Any] | None,
+        mode: dict[str, Any] | None = None,
     ) -> ParentalStatus:
         config = config or {}
         status = status or {}
@@ -583,7 +591,9 @@ class ClientDeviceInfo:
         self._total_tx: int | None = None
         self._is_known = True
 
-    def apply_update(self, dev_info: dict | None = None, consider_home: int = 0) -> None:
+    def apply_update(
+        self, dev_info: dict[str, Any] | None = None, consider_home: int = 0
+    ) -> None:
         now = dt_util.utcnow()
         if dev_info:
             alias = str(dev_info.get("alias", "")).strip()

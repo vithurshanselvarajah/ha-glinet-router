@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from .api.const import CELLULAR_RAT_LTE, CELLULAR_RAT_NR
+from .api.const import CELLULAR_RAT_LTE as CELLULAR_RAT_LTE
+from .api.const import CELLULAR_RAT_NR as CELLULAR_RAT_NR
 
 DOMAIN = "glinet_router"
 API_PATH = "/rpc"
