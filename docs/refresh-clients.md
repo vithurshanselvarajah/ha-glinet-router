@@ -28,6 +28,10 @@ action: glinet_router.refresh_clients
 - When Home Assistant device tracker states appear stale.
 - After a router reboot to align the state with the current client list.
 
+## Requirements
+
+The action reports an error when **Track devices** is off for the targeted router, because the client list is not polled in that case. Enable device tracking in the integration options first.
+
 ## Related Pages
 
 - [Targeting a Specific Router](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/router-targeting)

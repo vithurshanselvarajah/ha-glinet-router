@@ -122,6 +122,8 @@ async def async_setup_entry(
 
     @callback
     def register_client_sensors() -> None:
+        if not hub.track_devices:
+            return
         new_entities: list[SensorEntity] = []
         for mac, device in hub.tracked_devices.items():
             for description in CLIENT_BANDWIDTH_SENSORS + CLIENT_DIAGNOSTIC_SENSORS:

@@ -10,6 +10,20 @@ However, you can enable the **Discover unknown devices** option during integrati
 
 To restrict which unknown devices are discovered, you can use the **Unknown Devices Filter Mode** (whitelist or blacklist). You can select devices from the dropdown (available in the options flow) or manually specify MAC addresses.
 
+## Disabling Device Tracking
+
+Each router and access point is configured separately, so tracking is switched off per config entry. Set **Track devices** to off in the setup form, the options flow, or the reconfigure flow to turn it off for that router only.
+
+With tracking off:
+
+- The client list is no longer polled, which removes two JSON-RPC calls per refresh cycle.
+- No device tracker, per-client bandwidth/diagnostic sensor, parental control select, or internet access switch is created for this router.
+- The `connected_clients`, `wan_download_rate`, `wan_upload_rate`, `wan_download_total` and `wan_upload_total` sensors are not registered, because they are derived from the client list.
+- The entities this entry created for clients are removed on the next reload. A client device is only removed from the device registry when this integration is its sole owner; when another integration (the mobile app, ESPHome, and so on) also provides the device, only the GL.iNet entities are removed and the device stays.
+- The `refresh_clients` action reports an error until tracking is re-enabled.
+
+Switching tracking back on re-creates the entities against the same client devices.
+
 ## Tracked Data
 
 The tracker monitors:

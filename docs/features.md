@@ -13,7 +13,7 @@ The following capabilities are always available regardless of optional feature s
 - **WiFi Controls**: Switches to enable/disable each configured WiFi interface.
 - **System LED**: Switch to toggle the router's physical status LED.
 - **Reboot Control**: Button to restart the router immediately.
-- **Device Tracking**: Monitors connected clients — MAC address, name/alias, IP address, interface type, and last-seen timestamp. Includes a cleanup mechanism for stale offline devices.
+- **Device Tracking**: Monitors connected clients — MAC address, name/alias, IP address, interface type, and last-seen timestamp. Includes a cleanup mechanism for stale offline devices, and can be switched off per router to skip the client polling and remove the per-client entities.
 - **Connected Clients Count**: Sensor showing total currently active tracked clients.
 - **Client Diagnostics**: Per-client download rate, upload rate, and IP address sensors attached to each tracked client device.
 - **Unknown Device Management**: Discover unknown devices, auto-cleanup rules, allow/blocklist controls, and manual MAC address entries. See [Unknown Device Management](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/unknown-devices).
@@ -60,6 +60,7 @@ When adding the GL.iNet integration or modifying it via the **Configure** menu, 
 - **Manual MAC Address List (One per line)**: Manually enter MAC addresses (one per line) of unknown devices to whitelist or blacklist.
 - **WAN Status Monitors**: Select which WAN interface/protocol combinations to monitor (e.g., `Ethernet 1 IPv4`, `Cellular IPv4`). Defaults to all detected interfaces for both IPv4 and IPv6. Deselect individual entries to hide those sensors and reduce polling overhead.
 - **Enabled Features**: Select which optional modules to activate for this router instance, including optional WAN policy controls.
+- **Track devices**: Create a device tracker and per-client sensors for the clients the router reports. Turning it off stops the client list from being polled and removes the entities this integration created for clients. See [Device Trackers](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/device-trackers).
 
 ## Authentication & Session Management
 

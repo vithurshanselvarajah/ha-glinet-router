@@ -50,12 +50,14 @@ from .const import (
     CONF_ENABLED_FEATURES,
     CONF_PARALLEL_REQUESTS,
     CONF_SCAN_INTERVAL,
+    CONF_TRACK_DEVICES,
     CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
     CONF_UNKNOWN_DEVICES_FILTER_MODE,
     CONF_UNKNOWN_DEVICES_FILTER_SELECT,
     CONF_VERIFY_SSL,
     CONF_WAN_STATUS_MONITORS,
     DEFAULT_PARALLEL_REQUESTS,
+    DEFAULT_TRACK_DEVICES,
     DEFAULT_USERNAME,
     DOMAIN,
     FEATURE_ADGUARD,
@@ -242,6 +244,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
         return feature in self.enabled_features
 
     @property
+    def track_devices(self) -> bool:
+        return bool(self._settings.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES))
+
+    @property
     def parallel_requests(self) -> bool:
         return bool(self._settings.get(CONF_PARALLEL_REQUESTS, DEFAULT_PARALLEL_REQUESTS))
 
@@ -254,6 +260,57 @@ class GLinetHub(DataUpdateCoordinator[None]):
             if len(parts) >= 4 and parts[2]:
                 return parts[2]
         return None
+
+    @staticmethod
+    def _is_client_entity(entry: RegistryEntry) -> bool:
+        """True for the per-client entities this entry created for a tracker.
+
+        Trackers are always ours, but a tracked client often belongs to another
+        integration (the phone app, ESPHome). Only the entities this entry owns
+        may be removed when tracking is turned off; the client device itself is
+        left to the integration that brought it in.
+        """
+        if entry.domain == TRACKER_DOMAIN:
+            return True
+        return GLinetHub._extract_mac_from_entry(entry) is not None
+
+    def _async_purge_client_entities(self) -> None:
+        """Remove every per-client entity this entry created.
+
+        Used when device tracking is switched off. The clients stay in the
+        device registry when another integration owns them, so re-enabling
+        tracking recreates the entities against the same devices.
+        """
+        entity_registry = er.async_get(self.hass)
+        device_registry = dr.async_get(self.hass)
+        entries = er.async_entries_for_config_entry(entity_registry, self._entry.entry_id)
+        seen_devices: set[str] = set()
+        for entry in entries:
+            if not self._is_client_entity(entry):
+                continue
+            mac = self._extract_mac_from_entry(entry)
+            _LOGGER.debug(
+                "Removing entity %s (device tracking disabled)",
+                entry.entity_id,
+            )
+            entity_registry.async_remove(entry.entity_id)
+            if mac is None:
+                continue
+            device = device_registry.async_get_device_by_connection(
+                (CONNECTION_NETWORK_MAC, format_mac(mac)),
+                self._entry.entry_id,
+            )
+            if device is None or device.id in seen_devices or len(device.config_entries) > 1:
+                continue
+            seen_devices.add(device.id)
+            _LOGGER.debug(
+                "Removing tracked client %s (device tracking disabled)",
+                device.name or mac,
+            )
+            device_registry.async_remove_device(device.id)
+        self._devices = {}
+        self._all_connected_clients = {}
+        self._all_clients_raw = []
 
     def _wan_status_entity_selected(self, unique_id: str) -> bool:
         prefix = f"uid/{self.device_mac}/"
@@ -386,6 +443,10 @@ class GLinetHub(DataUpdateCoordinator[None]):
                 "internet_access",
             ],
         }
+
+        if not self.track_devices:
+            self._async_purge_client_entities()
+            track_entries = [entry for entry in track_entries if not self._is_client_entity(entry)]
 
         for entry in track_entries:
             removed = False
@@ -560,10 +621,14 @@ class GLinetHub(DataUpdateCoordinator[None]):
         tasks: list[Awaitable[Any]] = [
             self.fetch_system_status(),
             self.fetch_kmwan_status(),
-            self.fetch_connected_devices(),
-            self.fetch_fan_status(),
-            self.fetch_led_status(),
         ]
+        if self.track_devices:
+            tasks.append(self.fetch_connected_devices())
+        else:
+            self._devices = {}
+            self._all_connected_clients = {}
+            self._all_clients_raw = []
+        tasks.extend([self.fetch_fan_status(), self.fetch_led_status()])
         if self._wifi_supported:
             tasks.append(self.fetch_wifi_interfaces())
         now = utcnow()

@@ -25,6 +25,7 @@ from .const import (
     CONF_ENABLED_FEATURES,
     CONF_PARALLEL_REQUESTS,
     CONF_TITLE,
+    CONF_TRACK_DEVICES,
     CONF_UNKNOWN_DEVICES_FILTER_MANUAL,
     CONF_UNKNOWN_DEVICES_FILTER_MODE,
     CONF_UNKNOWN_DEVICES_FILTER_SELECT,
@@ -33,6 +34,7 @@ from .const import (
     DEFAULT_ENABLED_FEATURES,
     DEFAULT_PARALLEL_REQUESTS,
     DEFAULT_PASSWORD,
+    DEFAULT_TRACK_DEVICES,
     DEFAULT_UNKNOWN_DEVICES_FILTER_MODE,
     DEFAULT_URL,
     DEFAULT_USERNAME,
@@ -173,6 +175,10 @@ def _config_schema(
                 multiple=True,
             )
         ),
+        probatio.Optional(
+            CONF_TRACK_DEVICES,
+            default=defaults.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES),
+        ): bool,
         probatio.Optional(CONF_ADD_ALL_DEVICES, default=False): bool,
         probatio.Optional(
             CONF_CLEANUP_DEVICES,
@@ -318,6 +324,7 @@ async def process_user_input(
                 CONF_WAN_STATUS_MONITORS,
                 _default_wan_status_monitors(hub.wan_interfaces),
             ),
+            CONF_TRACK_DEVICES: data.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES),
             CONF_ADD_ALL_DEVICES: data.get(CONF_ADD_ALL_DEVICES, False),
             CONF_CLEANUP_DEVICES: data.get(CONF_CLEANUP_DEVICES, 0),
             CONF_UNKNOWN_DEVICES_FILTER_MODE: data.get(
@@ -478,12 +485,17 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(
                     entry,
                     data_updates=data,
+                    options={
+                        **entry.options,
+                        CONF_TRACK_DEVICES: user_input[CONF_TRACK_DEVICES],
+                    },
                 )
 
         current = {
             CONF_HOST: entry.data[CONF_HOST],
             CONF_PASSWORD: entry.data.get(CONF_PASSWORD, DEFAULT_PASSWORD),
             CONF_VERIFY_SSL: entry.data.get(CONF_VERIFY_SSL, False),
+            CONF_TRACK_DEVICES: entry.options.get(CONF_TRACK_DEVICES, DEFAULT_TRACK_DEVICES),
         }
         return self.async_show_form(
             step_id="reconfigure",
@@ -497,6 +509,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                         ),
                         probatio.Required(CONF_VERIFY_SSL, default=False): bool,
+                        probatio.Optional(
+                            CONF_TRACK_DEVICES,
+                            default=DEFAULT_TRACK_DEVICES,
+                        ): bool,
                     }
                 ),
                 current,

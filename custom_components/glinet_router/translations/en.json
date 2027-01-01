@@ -10,6 +10,7 @@
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
           "enabled_features": "Enabled features",
+          "track_devices": "Track devices (entities for connected clients)",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
           "cleanup_devices": "Auto-cleanup unknown devices",
@@ -24,6 +25,7 @@
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
           "consider_home": "Set how many seconds a client can be offline before it is marked away.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
+          "track_devices": "Create a device tracker and per-client sensors for clients the router reports. Turn this off to stop polling the client list and remove the entities this integration created for clients. Devices owned by other integrations stay in Home Assistant, and only this integration's entities are removed.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
           "cleanup_devices": "Set this to 0 to disable automatic cleanup. Any other number is treated as minutes; unknown discovered devices are removed after that period if they remain offline or disconnected.",
@@ -77,6 +79,7 @@
           "verify_ssl": "Verify SSL Certificate",
           "consider_home": "Away Delay",
           "enabled_features": "Enabled features",
+          "track_devices": "Track devices (entities for connected clients)",
           "wan_status_monitors": "Monitored WAN status sensors",
           "add_all_devices": "Discover unknown devices",
           "cleanup_devices": "Auto-cleanup unknown devices",
@@ -91,6 +94,7 @@
           "verify_ssl": "Validate the router's TLS certificate. Enable this only if your router uses a valid certificate.",
           "consider_home": "Set how many seconds a client can be offline before it is marked away.",
           "enabled_features": "Choose the integration feature groups to set up. Disabled feature groups will not create their related entities or services.",
+          "track_devices": "Create a device tracker and per-client sensors for clients the router reports. Turn this off to stop polling the client list and remove the entities this integration created for clients. Devices owned by other integrations stay in Home Assistant, and only this integration's entities are removed.",
           "wan_status_monitors": "Choose the interface and IP version checks to monitor. Known router interface IDs are shown with friendly names, such as Ethernet 1 and Repeater. GL.iNet reports 0 as up and 1 as down.",
           "add_all_devices": "Automatically track and create entities for every device connected to the router, including those not yet integrated into Home Assistant.",
           "cleanup_devices": "Set this to 0 to disable automatic cleanup. Any other number is treated as minutes; unknown discovered devices are removed after that period if they remain offline or disconnected.",
@@ -702,6 +706,9 @@
     },
     "sms_remove_rejected": {
       "message": "The router did not confirm the SMS deletion, so it was kept."
+    },
+    "device_tracking_disabled": {
+      "message": "Device tracking is disabled for router {mac}. Enable it in the integration options first."
     }
   },
   "issues": {
