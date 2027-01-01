@@ -35,7 +35,7 @@ test = [
     # home-assistant-bluetooth leaves habluetooth unpinned, so a fresh install
     # resolves a version without recover_adapter, which the HA test plugin
     # patches. Pin what HA's own bluetooth component pins.
-    "habluetooth==7.1.2",
+    "habluetooth==10.0.1",
 ]
 
 [tool.ruff]
