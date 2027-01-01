@@ -3,6 +3,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+from homeassistant.exceptions import ServiceValidationError
+
 from custom_components.glinet_router.const import (
     ATTR_ALL_BAND,
     ATTR_BLOCK,
@@ -739,6 +742,7 @@ async def test_refresh_clients_service_handler_calls_hub_methods() -> None:
 
     class Hub:
         device_mac = "00:11:22:33:44:55"
+        track_devices = True
 
         async def fetch_connected_devices(self) -> None:
             calls.append(("fetch_connected_devices", None))
@@ -757,6 +761,31 @@ async def test_refresh_clients_service_handler_calls_hub_methods() -> None:
         ("fetch_connected_devices", None),
         ("async_request_refresh", None),
     ]
+
+
+async def test_refresh_clients_service_reports_disabled_tracking() -> None:
+    calls: list[str] = []
+
+    class Hub:
+        device_mac = "00:11:22:33:44:55"
+        track_devices = False
+
+        async def fetch_connected_devices(self) -> None:
+            calls.append("fetch_connected_devices")
+
+        async def async_request_refresh(self) -> None:
+            calls.append("async_request_refresh")
+
+    entry = DummyEntry()
+    entry.runtime_data = Hub()
+    hass = DummyHass([entry])
+    async_setup_services(hass)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.handlers[SERVICE_REFRESH_CLIENTS](SimpleNamespace(data={}))
+
+    assert err.value.translation_key == "device_tracking_disabled"
+    assert calls == []
 
 
 def _invoke_hass(features, hub=None):

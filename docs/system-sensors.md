@@ -46,6 +46,11 @@ client list. Rates come straight from the router's `rx`/`tx` fields and are
 them from poll-to-poll deltas. Byte counters are rounded to the nearest
 kilobyte so the recorder stores a row only when the value meaningfully changes.
 
+Both sections above are derived from the client list, so **Connected clients**,
+the four WAN traffic sensors, and every per-client sensor are absent while
+**Track devices** is off for that router. See
+[Device Trackers](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/device-trackers).
+
 ## Related Pages
 
 - [Entity Reference parent page](https://github.com/vithurshanselvarajah/ha-glinet-router/wiki/entities)

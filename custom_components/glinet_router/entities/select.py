@@ -53,6 +53,8 @@ async def async_setup_entry(
 
         @callback
         def register_new_devices() -> None:
+            if not hub.track_devices:
+                return
             new_entities = [
                 GLinetClientParentalGroupSelect(hub, device)
                 for mac, device in hub.tracked_devices.items()

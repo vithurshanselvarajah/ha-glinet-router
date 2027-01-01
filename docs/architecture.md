@@ -17,7 +17,7 @@
 
 1. The config flow validates the router URL and password.
 2. `GLinetHub` authenticates and stores router metadata.
-3. The hub fetches system status, per-interface WAN status, firmware update metadata, client list, WiFi, fan, LED, WireGuard, OpenVPN, Tailscale, ZeroTier, AdGuard Home, cellular, firewall, parental control, SMS, and repeater state. By default it awaits each JSON-RPC call in turn, which acts as a native rate-limiter and keeps the router's lighttpd/nginx server from being overwhelmed. The **Faster updates (parallel fetching)** option switches the same calls to `asyncio.gather` for routers that handle concurrent requests.
+3. The hub fetches system status, per-interface WAN status, firmware update metadata, client list, WiFi, fan, LED, WireGuard, OpenVPN, Tailscale, ZeroTier, AdGuard Home, cellular, firewall, parental control, SMS, and repeater state. By default it awaits each JSON-RPC call in turn, which acts as a native rate-limiter and keeps the router's lighttpd/nginx server from being overwhelmed. The **Faster updates (parallel fetching)** option switches the same calls to `asyncio.gather` for routers that handle concurrent requests. The client list is only fetched when **Track devices** is on for that entry.
 4. Home Assistant entities read their values from the strongly-typed dataclasses in the hub.
 5. Mutating entities and services call the bundled API client, then refresh affected hub state.
 

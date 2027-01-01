@@ -23,6 +23,7 @@ from custom_components.glinet_router.config_flow import (
 )
 from custom_components.glinet_router.const import (
     CONF_PARALLEL_REQUESTS,
+    CONF_TRACK_DEVICES,
     CONF_VERIFY_SSL,
     CONF_WAN_STATUS_MONITORS,
     DEFAULT_PARALLEL_REQUESTS,
@@ -1000,3 +1001,86 @@ async def test_dhcp_rediscovers_a_known_router_at_a_new_address(hass) -> None:
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert entry.data["host"] == "http://10.0.0.55"
+
+
+async def test_process_user_input_defaults_track_devices_to_true(monkeypatch) -> None:
+    def fake_init(self, host: str, hass: Any, verify_ssl: bool = False) -> None:
+        self.host = host
+        self.username = DEFAULT_USERNAME
+        self.router_mac = "00:00:00:00:00:00"
+        self.router_model = "mr200"
+        self.wan_interfaces = ["wan"]
+
+    async def fake_check_reachable(self) -> bool:
+        return True
+
+    async def fake_attempt_login(self, password: str) -> bool:
+        return True
+
+    monkeypatch.setattr(SetupHub, "__init__", fake_init)
+    monkeypatch.setattr(SetupHub, "check_reachable", fake_check_reachable)
+    monkeypatch.setattr(SetupHub, "attempt_login", fake_attempt_login)
+
+    result = await process_user_input(
+        {"host": "http://router", "password": "secret"},
+        types.SimpleNamespace(),
+    )
+
+    assert result["options"][CONF_TRACK_DEVICES] is True
+
+
+async def test_process_user_input_stores_track_devices_choice(monkeypatch) -> None:
+    def fake_init(self, host: str, hass: Any, verify_ssl: bool = False) -> None:
+        self.host = host
+        self.username = DEFAULT_USERNAME
+        self.router_mac = "00:00:00:00:00:00"
+        self.router_model = "mr200"
+        self.wan_interfaces = ["wan"]
+
+    async def fake_check_reachable(self) -> bool:
+        return True
+
+    async def fake_attempt_login(self, password: str) -> bool:
+        return True
+
+    monkeypatch.setattr(SetupHub, "__init__", fake_init)
+    monkeypatch.setattr(SetupHub, "check_reachable", fake_check_reachable)
+    monkeypatch.setattr(SetupHub, "attempt_login", fake_attempt_login)
+
+    result = await process_user_input(
+        {"host": "http://router", "password": "secret", CONF_TRACK_DEVICES: False},
+        types.SimpleNamespace(),
+    )
+
+    assert result["options"][CONF_TRACK_DEVICES] is False
+
+
+async def test_reconfigure_flow_updates_track_devices(hass, mock_setup_entry) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="00:11:22:33:44:55",
+        data=CONNECTION_DATA,
+        options={**ENTRY_DATA, "enabled_features": ["cellular"], CONF_TRACK_DEVICES: True},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "reconfigure"
+    assert "track_devices" in result["data_schema"].schema
+
+    with _patch_flow():
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                "host": CONNECTION_DATA["host"],
+                "password": CONNECTION_DATA["password"],
+                "verify_ssl": False,
+                CONF_TRACK_DEVICES: False,
+            },
+        )
+
+    assert entry.options[CONF_TRACK_DEVICES] is False
+    assert entry.options["enabled_features"] == ["cellular"]

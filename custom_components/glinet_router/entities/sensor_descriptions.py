@@ -985,7 +985,21 @@ def _serving_rat_present(hub: GLinetHub, rat: str) -> bool:
     return bool(_cellular_rat_cell(hub, rat))
 
 
+CLIENT_AGGREGATE_SENSOR_KEYS = frozenset(
+    {
+        "connected_clients",
+        "wan_download_rate",
+        "wan_upload_rate",
+        "wan_download_total",
+        "wan_upload_total",
+    }
+)
+
+
 def _sensor_is_enabled(hub: GLinetHub, description: HubSensorEntityDescription) -> bool:
+    if description.key in CLIENT_AGGREGATE_SENSOR_KEYS and not hub.track_devices:
+        return False
+
     if description.key in {"cellular_ipv4", "cellular_ipv6"}:
         if not hub.feature_enabled(FEATURE_CELLULAR):
             return False

@@ -12,6 +12,7 @@ from custom_components.glinet_router.const import (
     CONF_CLEANUP_DEVICES,
     CONF_ENABLED_FEATURES,
     CONF_SCAN_INTERVAL,
+    CONF_TRACK_DEVICES,
     CONF_VERIFY_SSL,
     CONF_WAN_STATUS_MONITORS,
     FEATURE_REPEATER,
@@ -2252,6 +2253,68 @@ async def test_async_initialize_hub_cleans_up_unknown_devices(monkeypatch) -> No
     mock_dr.async_remove_device.assert_not_called()
 
 
+def _tracker_entry(**overrides) -> types.SimpleNamespace:
+    fields = {
+        "entity_id": "device_tracker.known",
+        "unique_id": "aa:bb:cc:dd:ee:ff",
+        "domain": "device_tracker",
+        "original_name": None,
+        "device_id": None,
+    }
+    fields.update(overrides)
+    return types.SimpleNamespace(**fields)
+
+
+def test_restored_tracker_name_prefers_original_name() -> None:
+    """Entries created before the device_info change keep their own name."""
+    device_registry = MagicMock()
+
+    name = GLinetHub._restored_tracker_name(
+        _tracker_entry(original_name="Phone", device_id="dev"), device_registry
+    )
+
+    assert name == "Phone"
+    device_registry.async_get.assert_not_called()
+
+
+def test_restored_tracker_name_falls_back_to_its_device() -> None:
+    """Trackers no longer carry a name, so read it from the attached device."""
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = types.SimpleNamespace(name="Phone", name_by_user=None)
+
+    name = GLinetHub._restored_tracker_name(_tracker_entry(device_id="dev"), device_registry)
+
+    assert name == "Phone"
+    device_registry.async_get.assert_called_once_with("dev")
+
+
+def test_restored_tracker_name_prefers_the_user_device_name() -> None:
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = types.SimpleNamespace(
+        name="Phone", name_by_user="Kitchen Phone"
+    )
+
+    name = GLinetHub._restored_tracker_name(_tracker_entry(device_id="dev"), device_registry)
+
+    assert name == "Kitchen Phone"
+
+
+def test_restored_tracker_name_handles_a_missing_device() -> None:
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = None
+
+    assert (
+        GLinetHub._restored_tracker_name(_tracker_entry(device_id="gone"), device_registry) is None
+    )
+
+
+def test_restored_tracker_name_handles_an_unattached_entry() -> None:
+    device_registry = MagicMock()
+
+    assert GLinetHub._restored_tracker_name(_tracker_entry(), device_registry) is None
+    device_registry.async_get.assert_not_called()
+
+
 async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entries(
     monkeypatch,
 ) -> None:
@@ -2269,6 +2332,7 @@ async def test_async_initialize_hub_keeps_devices_shared_with_other_config_entri
         unique_id="aa:bb:cc:dd:ee:ff",
         domain="device_tracker",
         original_name=None,
+        device_id=None,
     )
     known_sensor = types.SimpleNamespace(
         entity_id="sensor.known_bandwidth",
@@ -2750,3 +2814,113 @@ async def test_fetch_slot_configs_queries_the_bus_not_the_cache_key() -> None:
     assert queried == ["0001:01:00.0", "0001:01:00.0"]
     assert set(hub._slot_configs) == {"0001:01:00.0"}
     assert hub.supports_sim_switch is True
+
+
+def test_track_devices_defaults_to_true() -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {}
+
+    assert hub.track_devices is True
+
+
+async def test_fetch_all_data_skips_the_client_list_when_tracking_is_off(monkeypatch) -> None:
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._settings = {CONF_ENABLED_FEATURES: [], CONF_TRACK_DEVICES: False}
+    hub._entry = types.SimpleNamespace(entry_id="test_entry", async_on_unload=lambda fn: None)
+    hub._host = "192.168.8.1"
+    hub._last_upgrade_check = None
+    hub.hass = object()
+    hub._api = types.SimpleNamespace(logged_in=True)
+    hub._wifi_supported = False
+    hub.fetch_upgrade_info = AsyncMock()
+    hub.fetch_sms_messages = AsyncMock()
+    hub.refresh_session_token = _noop
+    hub._devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff")}
+    hub._all_connected_clients = {"aa:bb:cc:dd:ee:ff": {"rx": 5}}
+    hub._all_clients_raw = [{"mac": "aa:bb:cc:dd:ee:ff", "online": True}]
+
+    called: list[str] = []
+
+    for attr in (
+        "fetch_system_status",
+        "fetch_kmwan_status",
+        "fetch_connected_devices",
+        "fetch_fan_status",
+        "fetch_led_status",
+    ):
+
+        async def _fetch(attr: str = attr) -> None:
+            called.append(attr)
+
+        setattr(hub, attr, _fetch)
+
+    await hub.fetch_all_data()
+
+    assert "fetch_connected_devices" not in called
+    assert "fetch_system_status" in called
+    assert hub._devices == {}
+    assert hub._all_connected_clients == {}
+    assert hub._all_clients_raw == []
+
+
+async def test_purge_client_entities_keeps_devices_owned_by_other_integrations(
+    monkeypatch,
+) -> None:
+    import custom_components.glinet_router.coordinator as hub_module
+
+    hub = GLinetHub.__new__(GLinetHub)
+    hub._entry = SimpleNamespace(entry_id="entry")
+    hub.hass = object()
+    hub._devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff")}
+    hub._all_connected_clients = {"aa:bb:cc:dd:ee:ff": {"rx": 1}}
+    hub._all_clients_raw = [{"mac": "aa:bb:cc:dd:ee:ff", "online": True}]
+
+    shared_mac = "aa:bb:cc:dd:ee:ff"
+    own_mac = "11:22:33:44:55:66"
+    tracker = SimpleNamespace(
+        entity_id="device_tracker.phone", unique_id=shared_mac, domain="device_tracker"
+    )
+    sensor = SimpleNamespace(
+        entity_id="sensor.phone_rx", unique_id=f"uid/client/{shared_mac}/rx_rate", domain="sensor"
+    )
+    own_tracker = SimpleNamespace(
+        entity_id="device_tracker.tablet", unique_id=own_mac, domain="device_tracker"
+    )
+    own_sensor = SimpleNamespace(
+        entity_id="sensor.tablet_rx", unique_id=f"uid/client/{own_mac}/rx_rate", domain="sensor"
+    )
+    unrelated = SimpleNamespace(
+        entity_id="sensor.router_uptime", unique_id="uid/00:11:22:33:44:55/uptime", domain="sensor"
+    )
+
+    entity_registry = MagicMock()
+    device_registry = MagicMock()
+
+    def _device(connection, _entry_id):
+        return {
+            ("mac", shared_mac): SimpleNamespace(
+                id="shared", name="Phone", config_entries={"entry", "mobile"}
+            ),
+            ("mac", own_mac): SimpleNamespace(id="own", name="Tablet", config_entries={"entry"}),
+        }[connection]
+
+    device_registry.async_get_device_by_connection.side_effect = _device
+
+    monkeypatch.setattr(hub_module.er, "async_get", lambda _: entity_registry)
+    monkeypatch.setattr(
+        hub_module.er,
+        "async_entries_for_config_entry",
+        lambda *_: [tracker, sensor, own_tracker, own_sensor, unrelated],
+    )
+    monkeypatch.setattr(hub_module.dr, "async_get", lambda _: device_registry)
+
+    hub._async_purge_client_entities()
+
+    removed = {call.args[0] for call in entity_registry.async_remove.call_args_list}
+    assert removed == {
+        "device_tracker.phone",
+        "sensor.phone_rx",
+        "device_tracker.tablet",
+        "sensor.tablet_rx",
+    }
+    assert [call.args[0] for call in device_registry.async_remove_device.call_args_list] == ["own"]

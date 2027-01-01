@@ -185,6 +185,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def async_refresh_clients(call: ServiceCall) -> None:
         hub = _get_hub(hass, call.data)
+        if not hub.track_devices:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="device_tracking_disabled",
+                translation_placeholders={"mac": hub.device_mac},
+            )
         await hub.fetch_connected_devices()
         await hub.async_request_refresh()
 

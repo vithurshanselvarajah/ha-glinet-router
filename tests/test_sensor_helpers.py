@@ -1005,6 +1005,7 @@ def test_register_cellular_rat_sensors_adds_only_applicable_radios() -> None:
                 }
             ]
         },
+        track_devices=True,
     )
     registered: set[str] = set()
     added: list[str] = []
@@ -1052,6 +1053,7 @@ def test_register_cellular_rat_sensors_restores_a_removed_radio() -> None:
             wan_status_monitors=None,
             kmwan_status={"interfaces": []},
             cellular_status={"modems": [modem]},
+            track_devices=True,
         )
 
     registered: set[str] = set()

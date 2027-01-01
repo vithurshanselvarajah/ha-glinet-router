@@ -17,6 +17,7 @@ from custom_components.glinet_router.const import (
 )
 from custom_components.glinet_router.entities import binary_sensor as binary_platform
 from custom_components.glinet_router.entities import button as button_platform
+from custom_components.glinet_router.entities import device_tracker as device_tracker_platform
 from custom_components.glinet_router.entities import select as select_platform
 from custom_components.glinet_router.entities import sensor as sensor_platform
 from custom_components.glinet_router.entities import switch as switch_platform
@@ -482,3 +483,62 @@ async def test_limit_sensor_callback_skips_disabled_feature() -> None:
     callback()
 
     add.assert_not_called()
+
+
+def _tracking_off_hub():
+    from custom_components.glinet_router.models import ClientDeviceInfo
+
+    hub = _hub(features=[FEATURE_PARENTAL_CONTROL])
+    hub.track_devices = False
+    hub.tracked_devices = {"aa:bb:cc:dd:ee:ff": ClientDeviceInfo("aa:bb:cc:dd:ee:ff", "Phone")}
+    return hub
+
+
+def _registered_ids(add):
+    return {
+        entity.unique_id
+        for call in add.call_args_list
+        for entity in call.args
+        if hasattr(entity, "unique_id")
+    }
+
+
+async def test_device_tracker_platform_creates_nothing_when_tracking_is_off() -> None:
+    hub = _tracking_off_hub()
+    add = MagicMock()
+
+    await device_tracker_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    assert _registered_ids(add) == set()
+
+
+async def test_client_sensors_are_not_created_when_tracking_is_off() -> None:
+    hub = _tracking_off_hub()
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    assert not any("uid/client/" in unique_id for unique_id in _registered_ids(add))
+
+
+async def test_client_parental_entities_are_not_created_when_tracking_is_off() -> None:
+    hub = _tracking_off_hub()
+
+    select_add = MagicMock()
+    await select_platform.async_setup_entry(MagicMock(), _entry(hub), select_add)
+    switch_add = MagicMock()
+    await switch_platform.async_setup_entry(MagicMock(), _entry(hub), switch_add)
+
+    assert not any("uid/client/" in uid for uid in _registered_ids(select_add))
+    assert not any("uid/client/" in uid for uid in _registered_ids(switch_add))
+
+
+async def test_client_aggregate_sensors_are_not_created_when_tracking_is_off() -> None:
+    hub = _hub(features=[])
+    hub.track_devices = False
+    add = MagicMock()
+
+    await sensor_platform.async_setup_entry(MagicMock(), _entry(hub), add)
+
+    registered = _registered_ids(add)
+    assert not any(key in registered for key in ("/connected_clients", "/wan_download_rate"))
